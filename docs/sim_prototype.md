@@ -59,7 +59,7 @@ npm test                                 # 테스트 10개
 
 ## Smash 작전 실행 결과
 
-![Smash](img/smash.svg)
+![Smash](img/smash.png)
 
 | 선수 | 루트 | 그린 선에서 벗어난 최대 거리 | 꺾는 시각 | 꺾는 지점 오차 |
 |---|---|---|---|---|

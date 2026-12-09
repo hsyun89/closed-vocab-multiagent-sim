@@ -1,0 +1,23 @@
+{
+  "name": "Cover 2",
+  "note": "딥 2명, 언더니스 5명의 지역 수비와 4인 러시. 위치를 적지 않은 수비수는 그 역할의 실제 중앙값 위치에 선다.",
+  "defenders": [],
+  "zone": {
+    "coverage": "cover2",
+    "defenders": [
+      { "slot": "FS", "position": "FS", "role": "deep_half_left" },
+      { "slot": "SS", "position": "SS", "role": "deep_half_right" },
+      { "slot": "RC", "position": "CB", "role": "flat_left" },
+      { "slot": "LC", "position": "CB", "role": "flat_right" },
+      { "slot": "W", "position": "OLB", "role": "hook_left" },
+      { "slot": "M", "position": "MLB", "role": "hook_middle" },
+      { "slot": "S", "position": "OLB", "role": "hook_right" }
+    ]
+  },
+  "rushers": [
+    { "slot": "LE", "position": "DE", "dx": -5.2 },
+    { "slot": "DT1", "position": "DT", "dx": -1.3 },
+    { "slot": "DT2", "position": "DT", "dx": 1.3 },
+    { "slot": "RE", "position": "DE", "dx": 5.2 }
+  ]
+}

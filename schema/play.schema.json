@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "play.schema.json",
+  "title": "Play (draft v0)",
+  "description": "플레이북 DSL 초안. 좌표 단위는 야드. x는 볼 기준 좌우(+는 오른쪽), y는 LOS 기준 깊이(+는 공격 진행 방향).",
+  "type": "object",
+  "required": ["id", "name", "side", "formation", "assignments"],
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "side": { "enum": ["offense", "defense"] },
+    "format": { "enum": ["11v11", "7v7", "flag5", "flag7"], "default": "11v11" },
+    "formation": {
+      "type": "object",
+      "required": ["players"],
+      "properties": {
+        "name": { "type": "string" },
+        "players": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["slot", "position", "align"],
+            "properties": {
+              "slot": { "type": "string", "description": "작전 내 고유 ID. 예: X, Y, Z, H, F, QB, LT" },
+              "position": { "type": "string" },
+              "align": { "$ref": "#/$defs/anchoredPoint" }
+            }
+          }
+        }
+      }
+    },
+    "motions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["slot", "to"],
+        "properties": {
+          "slot": { "type": "string" },
+          "to": { "$ref": "#/$defs/anchoredPoint" },
+          "type": { "enum": ["shift", "motion", "jet"] }
+        }
+      }
+    },
+    "assignments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["slot", "task"],
+        "properties": {
+          "slot": { "type": "string" },
+          "task": {
+            "oneOf": [
+              { "$ref": "#/$defs/route" },
+              { "$ref": "#/$defs/block" },
+              { "$ref": "#/$defs/carry" },
+              { "$ref": "#/$defs/pass" }
+            ]
+          }
+        }
+      }
+    },
+    "coachingPoints": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "anchoredPoint": {
+      "type": "object",
+      "required": ["anchor", "dx", "dy"],
+      "properties": {
+        "anchor": { "enum": ["ball", "hash_near", "hash_far", "numbers_near", "numbers_far", "sideline_near", "slot"] },
+        "anchorSlot": { "type": "string", "description": "anchor가 slot일 때 기준 선수" },
+        "dx": { "type": "number" },
+        "dy": { "type": "number" }
+      }
+    },
+    "route": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "const": "route" },
+        "template": { "enum": ["flat", "slant", "hitch", "out", "in", "dig", "curl", "comeback", "corner", "post", "go", "wheel", "seam", "drag", "custom"] },
+        "stemDepth": { "type": "number" },
+        "breakAngleDeg": { "type": "number" },
+        "waypoints": { "type": "array", "items": { "$ref": "#/$defs/anchoredPoint" } },
+        "tempo": { "enum": ["full", "controlled", "settle"], "default": "full" },
+        "options": {
+          "type": "array",
+          "description": "옵션 루트 분기. 조건이 맞으면 해당 template으로 바뀐다.",
+          "items": {
+            "type": "object",
+            "required": ["if", "then"],
+            "properties": {
+              "if": { "enum": ["leverage_inside", "leverage_outside", "off_coverage", "press", "middle_open", "middle_closed"] },
+              "then": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "required": ["kind", "scheme"],
+      "properties": {
+        "kind": { "const": "block" },
+        "scheme": { "enum": ["inside_zone", "outside_zone", "power", "counter", "man", "pass_pro_slide", "pass_pro_man", "chip_release"] },
+        "direction": { "enum": ["left", "right", "none"] },
+        "rule": { "type": "string", "description": "예: covered_playside_gap, uncovered_climb" }
+      }
+    },
+    "carry": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "const": "carry" },
+        "aimPoint": { "$ref": "#/$defs/anchoredPoint" },
+        "readKey": { "type": "string", "description": "읽을 수비수 정의. 예: first_DL_outside_TE" },
+        "allowCutback": { "type": "boolean", "default": true }
+      }
+    },
+    "pass": {
+      "type": "object",
+      "required": ["kind", "drop", "progression"],
+      "properties": {
+        "kind": { "const": "pass" },
+        "drop": { "enum": ["quick", "3step", "5step", "7step", "play_action", "rollout_left", "rollout_right"] },
+        "progression": { "type": "array", "items": { "type": "string" }, "description": "읽는 순서(slot 목록)" },
+        "hotRead": {
+          "type": "object",
+          "properties": {
+            "trigger": { "enum": ["blitz_unaccounted", "pressure_time"] },
+            "target": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

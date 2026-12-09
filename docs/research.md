@@ -38,7 +38,7 @@
 
 $$\dot{p}=v,\quad \dot{v}=a,\quad \|a\|\le a_{\max},\quad \|v\|\le v_{\max}$$
 
-- **방향 전환 비용:** $v' = v(1-k\theta/\pi)$. k는 Agility 능력치에 반비례합니다.
+- **방향 전환:** 횡가속 한계 $s|\omega| \le a_{lat}$로 처리합니다. 처음 가정한 선형 감속식 $v' = v(1-k\theta/\pi)$는 데이터와 맞지 않아 버렸습니다. 근거는 [l0_calibration.md](l0_calibration.md)에 있습니다.
 - **반응 지연:** τ_react는 Awareness 능력치로 정합니다.
 - **경로 추종:** waypoint에는 Pure Pursuit를, 상대와 겨루는 상황에는 짧은 구간 MPC를 씁니다.
 - **수치 보정:** NFL Big Data Bowl 트래킹 데이터(10Hz)를 사용합니다.

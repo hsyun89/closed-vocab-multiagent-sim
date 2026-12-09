@@ -7,7 +7,7 @@ export function renderSvg(r: SimResult, title: string): string {
   const X = (x: number) => (x * S).toFixed(1);
   const Y = (y: number) => ((r.setup.losY + ahead - y) * S).toFixed(1);
   const o: string[] = [];
-  o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${(W * S).toFixed(0)} ${(back + ahead) * S + 30}" font-family="sans-serif">`);
+  o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${(W * S).toFixed(0)}" height="${(back + ahead) * S + 30}" viewBox="0 0 ${(W * S).toFixed(0)} ${(back + ahead) * S + 30}" font-family="sans-serif">`);
   o.push(`<rect width="100%" height="100%" fill="#2e7d4f"/>`);
   for (let d = -5; d <= ahead; d += 5) {
     const y = Y(r.setup.losY + d);

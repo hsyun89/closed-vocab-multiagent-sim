@@ -36,3 +36,12 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 3. L2 (QB 읽기, 볼 캐리어, Hungarian 배정)와 확률적 경합 판정
 4. 몬테카를로 검증과 골든 테스트 스위트
 5. 트래킹 데이터 보정과 잔차 학습: "실제 선수 같은 느낌" 강화
+
+## 연구 결과
+
+- [docs/l0_calibration.md](docs/l0_calibration.md): 포지션별 운동 파라미터 보정
+- [docs/route_templates.md](docs/route_templates.md): 루트 템플릿과 선 인식 방식 검증
+- [params/](params/): 시뮬레이터가 읽을 수치 (운동 파라미터, 루트 기본 모양)
+- [examples/smash.json](examples/smash.json): 스키마로 쓴 작전 예시
+
+`data/` 폴더는 저장소에 올리지 않습니다. 데이터 출처는 nflverse 공개 릴리스와 NFL Big Data Bowl(Kaggle)입니다.

@@ -22,6 +22,8 @@ npm test                                 # 테스트 10개
 | `src/tempo.ts` | 템포 규칙. 그린 루트의 깊이로 루트마다 실행 방식을 정합니다. |
 | `src/tempo_fit.ts` | 템포 규칙을 실제 루트에 맞춥니다. |
 | `src/replay.ts` | 실제 루트 재현 검증. |
+| `src/coverage.ts` | 대인 수비수. 리시버 궤적을 받아 수비수 궤적을 냅니다. |
+| `src/coverage_fit.ts` | 대인 수비 규칙을 실제 쌍에 맞추고 검증합니다. |
 
 ## 운동 모델
 

@@ -46,9 +46,21 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 
 `data/` 폴더는 저장소에 올리지 않습니다. 데이터 출처는 nflverse 공개 릴리스와 NFL Big Data Bowl(Kaggle)입니다.
 
+| 폴더 | 출처 | 내용 | 쓰는 곳 |
+|---|---|---|---|
+| `data/bdb` | Big Data Bowl 2026 | 드래프트된 선수의 경기 궤적, 컴바인 궤적 | 운동 한계, 루트, 템포 규칙 |
+| `data/bdb2023` | Big Data Bowl 2023 | 2021 시즌 1~8주 패스 플레이, 22명 궤적, PFF 역할과 블로킹 기록 | 대인 수비, QB, 패스 프로텍션 |
+| `data/bdb2021` | Big Data Bowl 2021 | 2018 시즌 패스 플레이, QB와 리시버와 커버리지 수비수 궤적, 루트 이름 | 커버리지 |
+| `data/bdb2022` | Big Data Bowl 2022 | 2018~2020 시즌 펀트와 킥오프, 22명 궤적 | 오픈필드 볼캐리어와 추격 |
+| `data/bdb2020` | Big Data Bowl 2020 | 2017~2019 시즌 런 플레이의 핸드오프 순간 한 장면과 결과 야드 | 런 결과 분포 |
+| `data/bdb2019` | Big Data Bowl 2019 | 2017 시즌 91경기의 모든 플레이, 22명 궤적 (핸드오프 4,281개) | 런 블로킹 |
+
+Big Data Bowl 2024와 2025의 데이터는 Kaggle에서 내려갔습니다 (2026년 12월 확인). 2019 데이터는 NFL 공식 저장소에 1경기만 남아 있고, 나머지 90경기는 그 저장소의 포크에서 받았습니다. 연구 검증용으로만 씁니다.
+
 ## 시뮬레이션 코어
 
 - [sim/](sim/): 플레이북 DSL을 실행하는 헤드리스 시뮬레이터 (TypeScript, Node 24 이상, 외부 패키지 없음)
 - [docs/sim_prototype.md](docs/sim_prototype.md): 구조, 보정 결과, 한계
 - [docs/replay_validation.md](docs/replay_validation.md): 실제 루트 재현 검증 (위치 오차 평균 0.85야드)
 - [docs/tempo_rule.md](docs/tempo_rule.md): 루트 깊이로 속도를 정하는 규칙과 지연 출발
+- [docs/man_coverage.md](docs/man_coverage.md): 대인 수비수 규칙과 실제 쌍 5,495개 검증

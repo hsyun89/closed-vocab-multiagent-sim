@@ -62,3 +62,17 @@ export function simulate(play: Play, opt: SimOptions): SimResult {
 
 /** 기본 실행 방식. calibrate.ts가 실제 GO 루트의 중앙값 경로에 맞춘 값이다. */
 export const DEFAULT_EFFORT: Effort = { reactionDelay: 0.05, accelScale: 0.55, cruiseSpeed: 7.25, cornerTolerance: 0.6 };
+
+/** 꺾은선 하나를 한 선수가 따라 뛴다. 재현 검증과 사용자 정의 루트에 쓴다. */
+export function followPath(route: CompiledRoute, lim: MotionLimits, effort: Effort, duration: number, dt = 0.02, recordEvery = 5): Frame[] {
+  const path = new Path(route.points);
+  let state: MoverState = { pos: { ...route.points[0] }, vel: { x: 0, y: 0 }, progress: 0 };
+  const frames: Frame[] = [];
+  const steps = Math.round(duration / dt);
+  for (let k = 0; k <= steps; k++) {
+    const t = k * dt;
+    if (k % recordEvery === 0) frames.push({ t: +t.toFixed(3), pos: { ...state.pos }, speed: Math.hypot(state.vel.x, state.vel.y) });
+    if (t >= effort.reactionDelay) state = stepAlongPath(state, route, path, lim, effort, dt);
+  }
+  return frames;
+}

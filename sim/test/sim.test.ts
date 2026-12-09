@@ -107,3 +107,10 @@ test("임무가 없는 선수와 블로커는 지금 단계에서 움직이지 �
   const lt = run(smash).players.find((p) => p.slot === "LT")!;
   assert.deepEqual(lt.frames[0].pos, lt.frames[lt.frames.length - 1].pos);
 });
+
+test("선 단순화: 직선 위의 점은 버리고 꺾이는 점은 남긴다", async () => {
+  const { rdp } = await import("../src/rdp.ts");
+  const pts = [0, 1, 2, 3, 4, 5].map((y) => ({ x: 0, y })).concat([1, 2, 3].map((x) => ({ x, y: 5 })));
+  assert.deepEqual(rdp(pts, 0.5), [0, 5, 8]);
+  assert.deepEqual(rdp([{ x: 0, y: 0 }, { x: 0.1, y: 1 }, { x: 0, y: 2 }], 0.5), [0, 2]);
+});

@@ -1,0 +1,10 @@
+{
+  "note": "보통의 루트 실행 방식. sim/src/calibrate.ts가 실제 루트 중앙값 경로에 맞춘 값이다 (WR 기준).",
+  "effort": {
+    "reactionDelay": 0.05,
+    "accelScale": 0.55,
+    "cruiseSpeed": 7.25,
+    "cornerTolerance": 0.6
+  },
+  "go_fit_rmse_yd": 0.094
+}

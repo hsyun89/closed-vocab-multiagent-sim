@@ -13,10 +13,10 @@
       { "slot": "RT", "position": "T",  "align": { "anchor": "ball", "dx": 3,    "dy": -0.5 } },
       { "slot": "QB", "position": "QB", "align": { "anchor": "ball", "dx": 0,   "dy": -5 } },
       { "slot": "F",  "position": "RB", "align": { "anchor": "slot", "anchorSlot": "QB", "dx": 1.5, "dy": 0 } },
-      { "slot": "X",  "position": "WR", "align": { "anchor": "numbers_far",  "dx": 0, "dy": 0 } },
+      { "slot": "X",  "position": "WR", "align": { "anchor": "numbers_left",  "dx": 0, "dy": 0 } },
       { "slot": "H",  "position": "WR", "align": { "anchor": "slot", "anchorSlot": "LT", "dx": -6, "dy": -1 } },
       { "slot": "Y",  "position": "WR", "align": { "anchor": "slot", "anchorSlot": "RT", "dx": 6,  "dy": -1 } },
-      { "slot": "Z",  "position": "WR", "align": { "anchor": "numbers_near", "dx": 0, "dy": 0 } }
+      { "slot": "Z",  "position": "WR", "align": { "anchor": "numbers_right", "dx": 0, "dy": 0 } }
     ]
   },
   "assignments": [

@@ -142,23 +142,27 @@
         "anchor": {
           "enum": [
             "ball",
-            "hash_near",
-            "hash_far",
-            "numbers_near",
-            "numbers_far",
-            "sideline_near",
+            "hash_left",
+            "hash_right",
+            "numbers_left",
+            "numbers_right",
+            "sideline_left",
+            "sideline_right",
             "slot"
-          ]
+          ],
+          "description": "기준점. left와 right는 공격팀이 바라보는 방향 기준이다."
         },
         "anchorSlot": {
           "type": "string",
           "description": "anchor가 slot일 때 기준 선수"
         },
         "dx": {
-          "type": "number"
+          "type": "number",
+          "description": "기준점에서 오른쪽으로 떨어진 거리(야드). 왼쪽은 음수."
         },
         "dy": {
-          "type": "number"
+          "type": "number",
+          "description": "스크리미지 라인에서 공격 방향으로 떨어진 거리(야드). 뒤쪽은 음수. anchor가 slot이면 그 선수 기준."
         }
       }
     },

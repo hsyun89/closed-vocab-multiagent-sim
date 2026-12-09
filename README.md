@@ -45,3 +45,8 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 - [examples/smash.json](examples/smash.json): 스키마로 쓴 작전 예시
 
 `data/` 폴더는 저장소에 올리지 않습니다. 데이터 출처는 nflverse 공개 릴리스와 NFL Big Data Bowl(Kaggle)입니다.
+
+## 시뮬레이션 코어
+
+- [sim/](sim/): 플레이북 DSL을 실행하는 헤드리스 시뮬레이터 (TypeScript, Node 24 이상, 외부 패키지 없음)
+- [docs/sim_prototype.md](docs/sim_prototype.md): 구조, 보정 결과, 한계

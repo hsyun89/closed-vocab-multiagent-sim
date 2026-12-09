@@ -8,6 +8,7 @@ import { cornerSpeed } from "../src/kinematics.ts";
 import { loadLimits, simulate } from "../src/sim.ts";
 import { routeFidelity } from "../src/fidelity.ts";
 import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
+import { coverReceiver, DEFAULT_MAN_RULE } from "../src/coverage.ts";
 
 const root = new URL("../../", import.meta.url);
 const limits = loadLimits(new URL("params/l0_kinematics.json", root).pathname.replace(/^\/(\w:)/, "$1"));
@@ -146,4 +147,28 @@ test("지연 출발: delay만큼 늦게 움직이기 시작하고 그 뒤 움직
   assert.equal(b[12].speed, 0);            // 1.2초: 아직 서 있다 (기본 반응 0.3초 + 지연 1초)
   assert.ok(a[12].speed > 2);
   for (let i = 0; i + 10 < b.length; i++) assert.ok(Math.hypot(a[i].pos.x - b[i + 10].pos.x, a[i].pos.y - b[i + 10].pos.y) < 1e-6);
+});
+
+test("대인 수비: 기본값은 params/man_coverage.json과 같다", () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL("params/man_coverage.json", root), "utf8")).rule, DEFAULT_MAN_RULE);
+});
+
+test("대인 수비: 결정론적이고, 운동 한계를 지키며, 리시버를 놓치지 않는다", () => {
+  const lim = limits.CB;
+  for (const shape of [
+    { stem: { depth: 0 }, breaks: [] },                              // go
+    { stem: { depth: 10 }, breaks: [{ directionDeg: -70 }] },        // in
+    { stem: { depth: 6 }, breaks: [{ directionDeg: -160, settle: true }] }, // hitch
+  ] as RouteShape[]) {
+    const rec = run(single(shape), 4).players[0].frames.map((f) => f.pos);
+    for (const cushion of [1.5, 7]) {
+      const start = { x: rec[0].x - 0.5, y: rec[0].y + cushion };
+      const d = coverReceiver(rec, start, lim);
+      assert.deepEqual(d, coverReceiver(rec, start, lim));
+      for (let i = 1; i < d.length; i++) assert.ok(Math.hypot(d[i].x - d[i - 1].x, d[i].y - d[i - 1].y) / 0.1 <= lim.vMax + 1e-6, "속도 상한");
+      const sep = d.map((p, i) => Math.hypot(p.x - rec[i].x, p.y - rec[i].y));
+      assert.ok(sep[sep.length - 1] < 6, `4초 뒤 거리 ${sep[sep.length - 1].toFixed(2)}`);
+      assert.ok(d[d.length - 1].y >= d[0].y - 3, "리시버를 따라 움직인다");
+    }
+  }
 });

@@ -1,11 +1,17 @@
 {
   "name": "Cover 1 (man free) vs 2x2",
-  "note": "대인 수비수만 적는다. 딥 세이프티와 패스 러시는 아직 시뮬레이터에 없다.",
+  "note": "대인 수비수와 4인 러시. 딥 세이프티는 아직 시뮬레이터에 없다. 러셔의 위치는 실제 중앙값(엣지: 공에서 5.2야드, 안쪽: 1.3야드, 깊이 1야드)을 따랐다.",
   "defenders": [
     { "slot": "LC", "position": "CB", "covers": "Z", "cushion": 6, "inside": 0.5 },
     { "slot": "RC", "position": "CB", "covers": "X", "cushion": 6, "inside": 0.5 },
-    { "slot": "N",  "position": "CB", "covers": "Y", "cushion": 4, "inside": 1 },
+    { "slot": "N", "position": "CB", "covers": "Y", "cushion": 4, "inside": 1 },
     { "slot": "SS", "position": "SS", "covers": "H", "cushion": 5, "inside": 1 },
-    { "slot": "W",  "position": "OLB", "covers": "F", "cushion": 9, "inside": 0 }
+    { "slot": "W", "position": "OLB", "covers": "F", "cushion": 9, "inside": 0 }
+  ],
+  "rushers": [
+    { "slot": "LE", "position": "DE", "dx": -5.2 },
+    { "slot": "DT1", "position": "DT", "dx": -1.3 },
+    { "slot": "DT2", "position": "DT", "dx": 1.3 },
+    { "slot": "RE", "position": "DE", "dx": 5.2 }
   ]
 }

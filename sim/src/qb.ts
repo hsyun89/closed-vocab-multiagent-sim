@@ -13,6 +13,7 @@ export interface QbRule {
   airTime: { a: number; b: number; c: number }; // 체공 시간 = a + b*d + c*d^2 (d는 QB에서 도착점까지 야드)
   completionBySeparation: [number, number][];   // 공 도착 순간 수비수와의 거리 → 실제 성공률
   catchRadius: number;     // 공 도착 순간 리시버가 이 안에 있어야 잡는다(야드). 가정
+  pressureRelease: number; // 압박을 느낀 뒤 공을 던지기까지 걸리는 시간(초). sackRadius와 함께, 색 비율이 실제와 비슷해지도록 고른 값
 }
 
 export const DEFAULT_QB_RULE: QbRule = {
@@ -27,7 +28,7 @@ export const DEFAULT_QB_RULE: QbRule = {
   },
   readDwell: 0.5, openSeparation: 2, airTime: { a: 0.282, b: 0.022, c: 0.000486 },
   completionBySeparation: [[0.5, 0.427], [1.5, 0.694], [2.5, 0.816], [4, 0.891], [7, 0.93]],
-  catchRadius: 1,
+  catchRadius: 1, pressureRelease: 0.1,
 };
 
 export const airTime = (dist: number, rule: QbRule = DEFAULT_QB_RULE) => rule.airTime.a + rule.airTime.b * dist + rule.airTime.c * dist * dist;

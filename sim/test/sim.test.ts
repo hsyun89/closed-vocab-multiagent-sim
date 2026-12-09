@@ -11,6 +11,7 @@ import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
 import { coverReceiver, DEFAULT_MAN_RULE } from "../src/coverage.ts";
 import { airTime, completionProbability, decideRead, DEFAULT_QB_RULE } from "../src/qb.ts";
 import { simulatePassPlay, type DefenseCall } from "../src/passplay.ts";
+import { assignBlockers, DEFAULT_RUSH_RULE, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
 
 const root = new URL("../../", import.meta.url);
 const limits = loadLimits(new URL("params/l0_kinematics.json", root).pathname.replace(/^\/(\w:)/, "$1"));
@@ -217,4 +218,49 @@ test("패스 플레이: Smash를 대인 수비 상대로 스냅부터 공 도착
   // 공의 평균 속도는 실제 범위 안이다 (9~23 yd/s)
   const v = p.airYards / (p.arriveTime - p.throwTime);
   assert.ok(v > 9 && v < 24, `ball speed ${v.toFixed(1)}`);
+});
+
+test("패스 러시: 기본값은 params/pass_rush.json과 같다", () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL("params/pass_rush.json", root), "utf8")).rule, DEFAULT_RUSH_RULE);
+});
+
+test("패스 프로텍션 배정: 러셔마다 블로커가 한 명씩 붙고, 남는 블로커는 가까운 러셔를 같이 막는다", () => {
+  const rushers = [-5.2, -1.3, 1.3, 5.2].map((x) => ({ x, y: 1 }));
+  const blockers = [-3.1, -1.5, 0, 1.5, 3.1].map((x) => ({ x, y: -1 }));
+  const plan = assignBlockers(rushers, blockers);
+  assert.deepEqual(plan.map((p) => p[0]), [0, 1, 3, 4]);
+  assert.equal(plan.flat().length, 5);
+  assert.equal(new Set(plan.flat()).size, 5);
+  assert.ok(plan[1].includes(2) || plan[2].includes(2), "센터는 안쪽 러셔를 같이 막는다");
+});
+
+test("패스 러시: 블로커가 막으면 러셔가 QB에 늦게 닿고, 벗겨 내면 빨리 닿는다", () => {
+  const dAt = (blocked: boolean, shedAfter?: number) => {
+    const rushers: Rusher[] = [{ pos: { x: 5.2, y: 1 }, vel: { x: 0, y: 0 }, cls: "edge", lim: limits.EDGE, blockers: blocked ? [0] : [], shedAfter }];
+    const blockers: Blocker[] = [{ pos: { x: 3.1, y: -1 }, vel: { x: 0, y: 0 }, lim: limits.OL }];
+    const qb = { x: 0, y: -7.5 };
+    for (let k = 0; k < 125; k++) stepRush(rushers, blockers, qb, DEFAULT_RUSH_RULE, 0.02); // 2.5초
+    return Math.hypot(rushers[0].pos.x - qb.x, rushers[0].pos.y - qb.y);
+  };
+  assert.ok(dAt(false) < 1, "막는 선수가 없으면 2.5초 안에 닿는다");
+  assert.ok(dAt(true) > 3, `막으면 떨어져 있다 (${dAt(true).toFixed(1)})`);
+  assert.ok(dAt(true, 0.3) < dAt(true) - 1, "일찍 벗겨 내면 훨씬 가깝다");
+});
+
+test("패스 플레이: 시드가 같으면 결과가 같고, 러셔가 블로커를 벗겨 내면 압박이나 색이 나온다", () => {
+  const defense: DefenseCall = JSON.parse(readFileSync(new URL("examples/defense_man_free.json", root), "utf8"));
+  const go = (seed?: number) => simulatePassPlay(smash, defense, { setup, duration: 5, limits, seed });
+  assert.deepEqual(go(3), go(3));
+  const calm = go();
+  assert.equal(calm.pressureTime, undefined);
+  assert.equal(calm.beaten.length, 0);
+  let pressured = 0, sacks = 0;
+  for (let s = 0; s < 200; s++) {
+    const r = go(s);
+    if (r.pressureTime !== undefined) { pressured++; assert.ok(r.beaten.length > 0); assert.ok(r.sack || r.pass!.reason === "pressure" || r.pass!.throwTime <= r.pressureTime + 0.11); }
+    if (r.sack) { sacks++; assert.equal(r.pass, undefined); }
+  }
+  // 실제: 던지기 전 압박 약 29%, 색 6.5%
+  assert.ok(pressured > 30 && pressured < 90, `압박 ${pressured}/200`);
+  assert.ok(sacks > 2 && sacks < 40, `색 ${sacks}/200`);
 });

@@ -1,6 +1,6 @@
 import type { Frame, PlayerTrace, SimResult } from "./sim.ts";
 
-export interface SvgExtras { defenders?: PlayerTrace[]; ball?: Frame[]; throwTime?: number; arriveTime?: number; note?: string }
+export interface SvgExtras { rushers?: PlayerTrace[]; defenders?: PlayerTrace[]; ball?: Frame[]; throwTime?: number; arriveTime?: number; note?: string }
 import { NFL_FIELD } from "./field.ts";
 
 /** 시뮬레이션 결과를 위에서 본 그림으로 그린다. 점선은 그린 루트, 실선은 실제로 뛴 궤적, 점은 1초 간격. */
@@ -24,11 +24,12 @@ export function renderSvg(r: SimResult, title: string, extra: SvgExtras = {}): s
       o.push(`<polyline points="${p.frames.map((f) => `${X(f.pos.x)},${Y(f.pos.y)}`).join(" ")}" fill="none" stroke="#ffeb3b" stroke-width="2.5"/>`);
       for (const f of p.frames) if (f.t > 0 && Math.abs(f.t - Math.round(f.t)) < 1e-6) o.push(`<circle cx="${X(f.pos.x)}" cy="${Y(f.pos.y)}" r="3" fill="#ff7043"/>`);
     }
+    if (!p.route && p.frames.length > 1) o.push(`<polyline points="${p.frames.map((f) => `${X(f.pos.x)},${Y(f.pos.y)}`).join(" ")}" fill="none" stroke="#90caf9" stroke-width="2"/>`);
     const s = p.frames[0].pos;
     o.push(`<circle cx="${X(s.x)}" cy="${Y(s.y)}" r="7" fill="#1a237e" stroke="#fff" stroke-width="1.5"/>`);
     o.push(`<text x="${X(s.x)}" y="${(+Y(s.y) + 3.5).toFixed(1)}" fill="#fff" font-size="9" text-anchor="middle">${p.slot}</text>`);
   }
-  for (const d of extra.defenders ?? []) {
+  for (const d of [...(extra.defenders ?? []), ...(extra.rushers ?? [])]) {
     o.push(`<polyline points="${d.frames.map((f) => `${X(f.pos.x)},${Y(f.pos.y)}`).join(" ")}" fill="none" stroke="#ef5350" stroke-width="2"/>`);
     for (const f of d.frames) if (f.t > 0 && Math.abs(f.t - Math.round(f.t)) < 1e-6) o.push(`<circle cx="${X(f.pos.x)}" cy="${Y(f.pos.y)}" r="2.5" fill="#b71c1c"/>`);
     const s = d.frames[0].pos;

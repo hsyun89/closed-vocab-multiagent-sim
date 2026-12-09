@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test test/*.test.ts",
     "run:smash": "node src/cli.ts ../examples/smash.json",
+    "run:smash-vs-man": "node src/cli_pass.ts ../examples/smash.json ../examples/defense_man_free.json",
     "calibrate": "node src/calibrate.ts",
     "tempo:fit": "node src/tempo_fit.ts",
     "coverage:fit": "node src/coverage_fit.ts",

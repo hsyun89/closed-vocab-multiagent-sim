@@ -6,7 +6,7 @@ import { DEFAULT_RULE, effortFor, type TempoRule } from "./tempo.ts";
 import { Path, stepAlongPath, type Effort, type MotionLimits, type MoverState } from "./kinematics.ts";
 
 // 데이터에 없는 포지션(QB, RB, FB)은 가까운 그룹의 값을 빌려 쓴다. 가정이며 보정된 값이 아니다.
-const POSITION_GROUP: Record<string, string> = {
+export const POSITION_GROUP: Record<string, string> = {
   WR: "WR", TE: "TE", C: "OL", G: "OL", T: "OL", QB: "TE", RB: "S", FB: "LB",
   DT: "DL", NT: "DL", DE: "EDGE", OLB: "LB", ILB: "LB", MLB: "LB", CB: "CB", FS: "S", SS: "S",
 };

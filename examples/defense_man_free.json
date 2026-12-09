@@ -1,0 +1,11 @@
+{
+  "name": "Cover 1 (man free) vs 2x2",
+  "note": "대인 수비수만 적는다. 딥 세이프티와 패스 러시는 아직 시뮬레이터에 없다.",
+  "defenders": [
+    { "slot": "LC", "position": "CB", "covers": "Z", "cushion": 6, "inside": 0.5 },
+    { "slot": "RC", "position": "CB", "covers": "X", "cushion": 6, "inside": 0.5 },
+    { "slot": "N",  "position": "CB", "covers": "Y", "cushion": 4, "inside": 1 },
+    { "slot": "SS", "position": "SS", "covers": "H", "cushion": 5, "inside": 1 },
+    { "slot": "W",  "position": "OLB", "covers": "F", "cushion": 9, "inside": 0 }
+  ]
+}

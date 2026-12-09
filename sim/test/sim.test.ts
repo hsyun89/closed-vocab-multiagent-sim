@@ -9,6 +9,8 @@ import { loadLimits, simulate } from "../src/sim.ts";
 import { routeFidelity } from "../src/fidelity.ts";
 import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
 import { coverReceiver, DEFAULT_MAN_RULE } from "../src/coverage.ts";
+import { airTime, completionProbability, decideRead, DEFAULT_QB_RULE } from "../src/qb.ts";
+import { simulatePassPlay, type DefenseCall } from "../src/passplay.ts";
 
 const root = new URL("../../", import.meta.url);
 const limits = loadLimits(new URL("params/l0_kinematics.json", root).pathname.replace(/^\/(\w:)/, "$1"));
@@ -171,4 +173,48 @@ test("대인 수비: 결정론적이고, 운동 한계를 지키며, 리시버�
       assert.ok(d[d.length - 1].y >= d[0].y - 3, "리시버를 따라 움직인다");
     }
   }
+});
+
+test("공의 비행: 체공 시간은 거리에 따라 늘고 실제 구간별 중앙값과 0.15초 안으로 맞는다", () => {
+  for (const [d, real] of [[7.5, 0.5], [12.5, 0.6], [17.5, 0.8], [23, 1.0], [35, 1.6], [45, 2.3]]) assert.ok(Math.abs(airTime(d) - real) <= 0.15, `${d}yd: ${airTime(d).toFixed(2)} vs ${real}`);
+  assert.ok(airTime(10) < airTime(20) && airTime(20) < airTime(40));
+});
+
+test("패스 성공률: 수비수가 멀수록 높다", () => {
+  const p = [0, 1, 2, 3, 5, 10].map((s) => completionProbability(s));
+  for (let i = 1; i < p.length; i++) assert.ok(p[i] >= p[i - 1]);
+  assert.ok(p[0] > 0.3 && p[p.length - 1] < 1);
+});
+
+test("읽기 순서: 열린 첫 리시버에게 던지고, 아무도 열리지 않으면 마지막에 가장 열린 리시버에게 던진다", () => {
+  const prog = ["A", "B"];
+  const v = (a: number, b: number) => [{ slot: "A", separation: a }, { slot: "B", separation: b }];
+  assert.equal(decideRead(1.0, 2.0, prog, v(5, 5)).throwTo, undefined);       // 아직 드롭백 중
+  assert.equal(decideRead(2.0, 2.0, prog, v(5, 0)).throwTo, "A");             // 첫 리시버가 열림
+  assert.equal(decideRead(2.2, 2.0, prog, v(1, 5)).throwTo, undefined);       // 첫 리시버를 보는 중, 막힘
+  assert.equal(decideRead(2.6, 2.0, prog, v(1, 5)).throwTo, "B");             // 두 번째로 넘어감
+  assert.equal(decideRead(3.1, 2.0, prog, v(1.5, 1)).throwTo, "A");           // 끝까지 막힘: 그나마 열린 쪽
+});
+
+test("패스 플레이: Smash를 대인 수비 상대로 스냅부터 공 도착까지 실행한다", () => {
+  const defense: DefenseCall = JSON.parse(readFileSync(new URL("examples/defense_man_free.json", root), "utf8"));
+  const go = () => simulatePassPlay(smash, defense, { setup, duration: 5, limits });
+  const r = go();
+  assert.deepEqual(r, go());
+  // QB는 샷건 5step 깊이까지 물러나 멈춘다
+  const qb = r.players.find((p) => p.slot === "QB")!, last = qb.frames[qb.frames.length - 1];
+  assert.ok(Math.abs(setup.losY - last.pos.y - DEFAULT_QB_RULE.dropDepth.shotgun["5step"]) < 0.3);
+  assert.ok(r.setTime > 1.5 && r.setTime < 3);
+  const p = r.pass!;
+  assert.ok(p, "패스를 던진다");
+  assert.ok(smash.assignments.some((a) => a.slot === "QB" && (a.task as { progression: string[] }).progression.includes(p.target)));
+  assert.ok(p.throwTime >= r.setTime && p.arriveTime > p.throwTime);
+  assert.ok(p.completionProbability > 0.3 && p.completionProbability < 1);
+  // 공은 던지기 전에는 QB에게, 도착한 뒤에는 리시버에게 있다
+  const at = (t: number) => Math.round(t * 10), rec = r.players.find((x) => x.slot === p.target)!;
+  assert.deepEqual(r.ball[at(p.throwTime)].pos, qb.frames[at(p.throwTime)].pos);
+  assert.ok(Math.hypot(r.ball[at(p.arriveTime)].pos.x - rec.frames[at(p.arriveTime)].pos.x, r.ball[at(p.arriveTime)].pos.y - rec.frames[at(p.arriveTime)].pos.y) < 1e-6);
+  // 공의 평균 속도는 실제 범위 안이다 (9~23 yd/s)
+  const v = p.airYards / (p.arriveTime - p.throwTime);
+  assert.ok(v > 9 && v < 24, `ball speed ${v.toFixed(1)}`);
 });

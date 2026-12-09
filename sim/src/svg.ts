@@ -1,8 +1,10 @@
-import type { SimResult } from "./sim.ts";
+import type { Frame, PlayerTrace, SimResult } from "./sim.ts";
+
+export interface SvgExtras { defenders?: PlayerTrace[]; ball?: Frame[]; throwTime?: number; arriveTime?: number; note?: string }
 import { NFL_FIELD } from "./field.ts";
 
 /** 시뮬레이션 결과를 위에서 본 그림으로 그린다. 점선은 그린 루트, 실선은 실제로 뛴 궤적, 점은 1초 간격. */
-export function renderSvg(r: SimResult, title: string): string {
+export function renderSvg(r: SimResult, title: string, extra: SvgExtras = {}): string {
   const S = 14, back = 9, ahead = 20, W = NFL_FIELD.width;
   const X = (x: number) => (x * S).toFixed(1);
   const Y = (y: number) => ((r.setup.losY + ahead - y) * S).toFixed(1);
@@ -26,9 +28,24 @@ export function renderSvg(r: SimResult, title: string): string {
     o.push(`<circle cx="${X(s.x)}" cy="${Y(s.y)}" r="7" fill="#1a237e" stroke="#fff" stroke-width="1.5"/>`);
     o.push(`<text x="${X(s.x)}" y="${(+Y(s.y) + 3.5).toFixed(1)}" fill="#fff" font-size="9" text-anchor="middle">${p.slot}</text>`);
   }
+  for (const d of extra.defenders ?? []) {
+    o.push(`<polyline points="${d.frames.map((f) => `${X(f.pos.x)},${Y(f.pos.y)}`).join(" ")}" fill="none" stroke="#ef5350" stroke-width="2"/>`);
+    for (const f of d.frames) if (f.t > 0 && Math.abs(f.t - Math.round(f.t)) < 1e-6) o.push(`<circle cx="${X(f.pos.x)}" cy="${Y(f.pos.y)}" r="2.5" fill="#b71c1c"/>`);
+    const s = d.frames[0].pos;
+    o.push(`<rect x="${(+X(s.x) - 7).toFixed(1)}" y="${(+Y(s.y) - 7).toFixed(1)}" width="14" height="14" fill="#b71c1c" stroke="#fff" stroke-width="1.5"/>`);
+    o.push(`<text x="${X(s.x)}" y="${(+Y(s.y) + 3.5).toFixed(1)}" fill="#fff" font-size="8" text-anchor="middle">${d.slot}</text>`);
+  }
+  if (extra.ball && extra.throwTime !== undefined && extra.arriveTime !== undefined) {
+    const fl = extra.ball.filter((f) => f.t >= extra.throwTime! - 1e-9 && f.t <= extra.arriveTime! + 1e-9);
+    if (fl.length >= 2) {
+      o.push(`<polyline points="${fl.map((f) => `${X(f.pos.x)},${Y(f.pos.y)}`).join(" ")}" fill="none" stroke="#8d6e63" stroke-width="2" stroke-dasharray="2 3"/>`);
+      const e = fl[fl.length - 1].pos;
+      o.push(`<ellipse cx="${X(e.x)}" cy="${Y(e.y)}" rx="6" ry="4" fill="#6d4c41" stroke="#fff" stroke-width="1"/>`);
+    }
+  }
   const by = (back + ahead) * S;
   o.push(`<rect x="0" y="${by}" width="100%" height="30" fill="#1b1b1b"/>`);
-  o.push(`<text x="8" y="${by + 19}" fill="#fff" font-size="12">${title}  |  dashed: drawn route, solid: simulated path, dots: every 1s</text>`);
+  o.push(`<text x="8" y="${by + 19}" fill="#fff" font-size="12">${title}  |  ${extra.note ?? "dashed: drawn route, solid: simulated path, dots: every 1s"}</text>`);
   o.push(`</svg>`);
   return o.join("\n");
 }

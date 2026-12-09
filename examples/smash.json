@@ -1,0 +1,40 @@
+{
+  "id": "example-smash-2x2",
+  "name": "Smash (2x2, Shotgun)",
+  "side": "offense",
+  "format": "11v11",
+  "formation": {
+    "name": "Shotgun 2x2",
+    "players": [
+      { "slot": "C",  "position": "C",  "align": { "anchor": "ball", "dx": 0,   "dy": 0 } },
+      { "slot": "LG", "position": "G",  "align": { "anchor": "ball", "dx": -1.5, "dy": 0 } },
+      { "slot": "RG", "position": "G",  "align": { "anchor": "ball", "dx": 1.5,  "dy": 0 } },
+      { "slot": "LT", "position": "T",  "align": { "anchor": "ball", "dx": -3,   "dy": -0.5 } },
+      { "slot": "RT", "position": "T",  "align": { "anchor": "ball", "dx": 3,    "dy": -0.5 } },
+      { "slot": "QB", "position": "QB", "align": { "anchor": "ball", "dx": 0,   "dy": -5 } },
+      { "slot": "F",  "position": "RB", "align": { "anchor": "slot", "anchorSlot": "QB", "dx": 1.5, "dy": 0 } },
+      { "slot": "X",  "position": "WR", "align": { "anchor": "numbers_far",  "dx": 0, "dy": 0 } },
+      { "slot": "H",  "position": "WR", "align": { "anchor": "slot", "anchorSlot": "LT", "dx": -6, "dy": -1 } },
+      { "slot": "Y",  "position": "WR", "align": { "anchor": "slot", "anchorSlot": "RT", "dx": 6,  "dy": -1 } },
+      { "slot": "Z",  "position": "WR", "align": { "anchor": "numbers_near", "dx": 0, "dy": 0 } }
+    ]
+  },
+  "assignments": [
+    { "slot": "X", "task": { "kind": "route", "label": "Hitch",  "shape": { "stem": { "depth": 6 },  "breaks": [ { "directionDeg": -160, "settle": true } ] } } },
+    { "slot": "Z", "task": { "kind": "route", "label": "Hitch",  "shape": { "stem": { "depth": 6 },  "breaks": [ { "directionDeg": -160, "settle": true } ] } } },
+    { "slot": "H", "task": { "kind": "route", "label": "Corner", "shape": { "stem": { "depth": 10 }, "breaks": [ { "directionDeg": 30 } ] } } },
+    { "slot": "Y", "task": { "kind": "route", "label": "Corner", "shape": { "stem": { "depth": 10 }, "breaks": [ { "directionDeg": 30 } ] } } },
+    { "slot": "F", "task": { "kind": "route", "label": "Check release", "shape": { "stem": { "depth": 3 }, "breaks": [ { "directionDeg": 180, "settle": true } ] } } },
+    { "slot": "LT", "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "LG", "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "C",  "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "RG", "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "RT", "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "QB", "task": { "kind": "pass", "drop": "5step", "progression": ["Y", "Z", "F"],
+                              "hotRead": { "trigger": "blitz_unaccounted", "target": "Z" } } }
+  ],
+  "coachingPoints": [
+    "코너백을 읽는다. 코너백이 내려앉으면 Corner, 깊이 물러나면 Hitch.",
+    "Cover 2를 상대로 가장 효과적이다."
+  ]
+}

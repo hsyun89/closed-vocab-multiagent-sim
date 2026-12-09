@@ -7,7 +7,7 @@
 - **Formation:** 좌표는 절대 좌표가 아니라 기준점에 대한 상대 좌표로 저장합니다.
   기준점은 볼, 스크리미지 라인(LOS), 해시, 넘버, 다른 선수입니다. 그래서 좌우 반전과 해시 위치 변화에 그대로 적용됩니다.
 - **Assignment:** 선수별 임무는 정해진 종류(primitive)의 조합입니다.
-  - `Route`: stem, break_depth, break_angle, 속도 프로필, 옵션 분기 규칙
+  - `Route`: 모양은 스템 깊이와 꺾임 목록(방향 각도, 거리, 멈춤 여부)으로 저장합니다. 이름은 표시용 라벨이고 실행에는 쓰지 않습니다. 근거는 [route_templates.md](route_templates.md)에 있습니다.
   - `Block`: scheme(zone/gap/man/pass_pro), 규칙
   - `Carry`: aiming point, 읽을 키 수비수, 컷백 허용 여부
   - `Pass`: 드롭 스텝 수, 읽는 순서, 핫 리드 조건

@@ -1,0 +1,14 @@
+{
+  "note": "루트 이름을 고르면 채워지는 기본 모양. 값은 params/route_templates.json의 중앙값을 반올림한 것이며, 깊이는 선수 정렬 위치 기준이다. HITCH의 꺾임 방향은 측정값이 아니라 정의로 정했다.",
+  "defaults": {
+    "GO":     { "stem": { "depth": 0 }, "breaks": [] },
+    "HITCH":  { "stem": { "depth": 6 },  "breaks": [ { "directionDeg": -160, "settle": true } ] },
+    "SLANT":  { "stem": { "depth": 4 },  "breaks": [ { "directionDeg": -55 } ] },
+    "CROSS":  { "stem": { "depth": 5 },  "breaks": [ { "directionDeg": -65 } ] },
+    "IN":     { "stem": { "depth": 10 }, "breaks": [ { "directionDeg": -55 } ] },
+    "OUT":    { "stem": { "depth": 6 },  "breaks": [ { "directionDeg": 70 } ] },
+    "POST":   { "stem": { "depth": 10 }, "breaks": [ { "directionDeg": -30 } ] },
+    "CORNER": { "stem": { "depth": 10 }, "breaks": [ { "directionDeg": 30 } ] },
+    "FLAT":   { "stem": { "depth": 1 },  "breaks": [ { "directionDeg": 65 } ] }
+  }
+}

@@ -1,29 +1,67 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "play.schema.json",
-  "title": "Play (draft v0)",
+  "title": "Play (draft v1)",
   "description": "플레이북 DSL 초안. 좌표 단위는 야드. x는 볼 기준 좌우(+는 오른쪽), y는 LOS 기준 깊이(+는 공격 진행 방향).",
   "type": "object",
-  "required": ["id", "name", "side", "formation", "assignments"],
+  "required": [
+    "id",
+    "name",
+    "side",
+    "formation",
+    "assignments"
+  ],
   "properties": {
-    "id": { "type": "string" },
-    "name": { "type": "string" },
-    "side": { "enum": ["offense", "defense"] },
-    "format": { "enum": ["11v11", "7v7", "flag5", "flag7"], "default": "11v11" },
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "side": {
+      "enum": [
+        "offense",
+        "defense"
+      ]
+    },
+    "format": {
+      "enum": [
+        "11v11",
+        "7v7",
+        "flag5",
+        "flag7"
+      ],
+      "default": "11v11"
+    },
     "formation": {
       "type": "object",
-      "required": ["players"],
+      "required": [
+        "players"
+      ],
       "properties": {
-        "name": { "type": "string" },
+        "name": {
+          "type": "string"
+        },
         "players": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["slot", "position", "align"],
+            "required": [
+              "slot",
+              "position",
+              "align"
+            ],
             "properties": {
-              "slot": { "type": "string", "description": "작전 내 고유 ID. 예: X, Y, Z, H, F, QB, LT" },
-              "position": { "type": "string" },
-              "align": { "$ref": "#/$defs/anchoredPoint" }
+              "slot": {
+                "type": "string",
+                "description": "작전 내 고유 ID. 예: X, Y, Z, H, F, QB, LT"
+              },
+              "position": {
+                "type": "string"
+              },
+              "align": {
+                "$ref": "#/$defs/anchoredPoint"
+              }
             }
           }
         }
@@ -33,11 +71,24 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["slot", "to"],
+        "required": [
+          "slot",
+          "to"
+        ],
         "properties": {
-          "slot": { "type": "string" },
-          "to": { "$ref": "#/$defs/anchoredPoint" },
-          "type": { "enum": ["shift", "motion", "jet"] }
+          "slot": {
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/$defs/anchoredPoint"
+          },
+          "type": {
+            "enum": [
+              "shift",
+              "motion",
+              "jet"
+            ]
+          }
         }
       }
     },
@@ -45,52 +96,145 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["slot", "task"],
+        "required": [
+          "slot",
+          "task"
+        ],
         "properties": {
-          "slot": { "type": "string" },
+          "slot": {
+            "type": "string"
+          },
           "task": {
             "oneOf": [
-              { "$ref": "#/$defs/route" },
-              { "$ref": "#/$defs/block" },
-              { "$ref": "#/$defs/carry" },
-              { "$ref": "#/$defs/pass" }
+              {
+                "$ref": "#/$defs/route"
+              },
+              {
+                "$ref": "#/$defs/block"
+              },
+              {
+                "$ref": "#/$defs/carry"
+              },
+              {
+                "$ref": "#/$defs/pass"
+              }
             ]
           }
         }
       }
     },
-    "coachingPoints": { "type": "array", "items": { "type": "string" } }
+    "coachingPoints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
   },
   "$defs": {
     "anchoredPoint": {
       "type": "object",
-      "required": ["anchor", "dx", "dy"],
+      "required": [
+        "anchor",
+        "dx",
+        "dy"
+      ],
       "properties": {
-        "anchor": { "enum": ["ball", "hash_near", "hash_far", "numbers_near", "numbers_far", "sideline_near", "slot"] },
-        "anchorSlot": { "type": "string", "description": "anchor가 slot일 때 기준 선수" },
-        "dx": { "type": "number" },
-        "dy": { "type": "number" }
+        "anchor": {
+          "enum": [
+            "ball",
+            "hash_near",
+            "hash_far",
+            "numbers_near",
+            "numbers_far",
+            "sideline_near",
+            "slot"
+          ]
+        },
+        "anchorSlot": {
+          "type": "string",
+          "description": "anchor가 slot일 때 기준 선수"
+        },
+        "dx": {
+          "type": "number"
+        },
+        "dy": {
+          "type": "number"
+        }
       }
     },
     "route": {
       "type": "object",
-      "required": ["kind"],
+      "required": [
+        "kind",
+        "shape"
+      ],
       "properties": {
-        "kind": { "const": "route" },
-        "template": { "enum": ["flat", "slant", "hitch", "out", "in", "dig", "curl", "comeback", "corner", "post", "go", "wheel", "seam", "drag", "custom"] },
-        "stemDepth": { "type": "number" },
-        "breakAngleDeg": { "type": "number" },
-        "waypoints": { "type": "array", "items": { "$ref": "#/$defs/anchoredPoint" } },
-        "tempo": { "enum": ["full", "controlled", "settle"], "default": "full" },
+        "kind": {
+          "const": "route"
+        },
+        "label": {
+          "type": "string",
+          "description": "표시용 이름 (예: Corner). 실행에는 쓰지 않는다. 실행은 shape만 따른다."
+        },
+        "depthReference": {
+          "enum": [
+            "los",
+            "alignment"
+          ],
+          "default": "los",
+          "description": "깊이를 재는 기준."
+        },
+        "release": {
+          "enum": [
+            "free",
+            "inside",
+            "outside"
+          ],
+          "default": "free"
+        },
+        "shape": {
+          "$ref": "#/$defs/routeShape"
+        },
+        "waypoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/anchoredPoint"
+          },
+          "description": "shape로 표현할 수 없는 사용자 정의 루트. 있으면 shape보다 우선한다."
+        },
+        "tempo": {
+          "enum": [
+            "full",
+            "controlled"
+          ],
+          "default": "full"
+        },
         "options": {
           "type": "array",
-          "description": "옵션 루트 분기. 조건이 맞으면 해당 template으로 바뀐다.",
+          "description": "옵션 루트 분기. 조건이 맞으면 shape를 then으로 바꾼다.",
           "items": {
             "type": "object",
-            "required": ["if", "then"],
+            "required": [
+              "if",
+              "then"
+            ],
             "properties": {
-              "if": { "enum": ["leverage_inside", "leverage_outside", "off_coverage", "press", "middle_open", "middle_closed"] },
-              "then": { "type": "string" }
+              "if": {
+                "enum": [
+                  "leverage_inside",
+                  "leverage_outside",
+                  "off_coverage",
+                  "press",
+                  "middle_open",
+                  "middle_closed"
+                ]
+              },
+              "then": {
+                "$ref": "#/$defs/routeShape"
+              },
+              "label": {
+                "type": "string"
+              }
             }
           }
         }
@@ -98,36 +242,155 @@
     },
     "block": {
       "type": "object",
-      "required": ["kind", "scheme"],
+      "required": [
+        "kind",
+        "scheme"
+      ],
       "properties": {
-        "kind": { "const": "block" },
-        "scheme": { "enum": ["inside_zone", "outside_zone", "power", "counter", "man", "pass_pro_slide", "pass_pro_man", "chip_release"] },
-        "direction": { "enum": ["left", "right", "none"] },
-        "rule": { "type": "string", "description": "예: covered_playside_gap, uncovered_climb" }
+        "kind": {
+          "const": "block"
+        },
+        "scheme": {
+          "enum": [
+            "inside_zone",
+            "outside_zone",
+            "power",
+            "counter",
+            "man",
+            "pass_pro_slide",
+            "pass_pro_man",
+            "chip_release"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "left",
+            "right",
+            "none"
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "description": "예: covered_playside_gap, uncovered_climb"
+        }
       }
     },
     "carry": {
       "type": "object",
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "properties": {
-        "kind": { "const": "carry" },
-        "aimPoint": { "$ref": "#/$defs/anchoredPoint" },
-        "readKey": { "type": "string", "description": "읽을 수비수 정의. 예: first_DL_outside_TE" },
-        "allowCutback": { "type": "boolean", "default": true }
+        "kind": {
+          "const": "carry"
+        },
+        "aimPoint": {
+          "$ref": "#/$defs/anchoredPoint"
+        },
+        "readKey": {
+          "type": "string",
+          "description": "읽을 수비수 정의. 예: first_DL_outside_TE"
+        },
+        "allowCutback": {
+          "type": "boolean",
+          "default": true
+        }
       }
     },
     "pass": {
       "type": "object",
-      "required": ["kind", "drop", "progression"],
+      "required": [
+        "kind",
+        "drop",
+        "progression"
+      ],
       "properties": {
-        "kind": { "const": "pass" },
-        "drop": { "enum": ["quick", "3step", "5step", "7step", "play_action", "rollout_left", "rollout_right"] },
-        "progression": { "type": "array", "items": { "type": "string" }, "description": "읽는 순서(slot 목록)" },
+        "kind": {
+          "const": "pass"
+        },
+        "drop": {
+          "enum": [
+            "quick",
+            "3step",
+            "5step",
+            "7step",
+            "play_action",
+            "rollout_left",
+            "rollout_right"
+          ]
+        },
+        "progression": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "읽는 순서(slot 목록)"
+        },
         "hotRead": {
           "type": "object",
           "properties": {
-            "trigger": { "enum": ["blitz_unaccounted", "pressure_time"] },
-            "target": { "type": "string" }
+            "trigger": {
+              "enum": [
+                "blitz_unaccounted",
+                "pressure_time"
+              ]
+            },
+            "target": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "routeShape": {
+      "type": "object",
+      "description": "루트의 모양. 스템을 달린 뒤 꺾임을 순서대로 실행한다. 방향 각도는 정면(공격 방향)이 0, 바깥(사이드라인 쪽)이 +, 안쪽이 -, 뒤로 돌아오면 ±180에 가깝다.",
+      "required": [
+        "stem"
+      ],
+      "properties": {
+        "stem": {
+          "type": "object",
+          "required": [
+            "depth"
+          ],
+          "properties": {
+            "depth": {
+              "type": "number",
+              "description": "첫 꺾임까지의 깊이(야드). 꺾임이 없으면 계속 달린다."
+            },
+            "directionDeg": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90,
+              "default": 0
+            }
+          }
+        },
+        "breaks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "directionDeg"
+            ],
+            "properties": {
+              "directionDeg": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "length": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "다음 꺾임까지 달리는 거리(야드). 마지막 꺾임에서 생략하면 계속 달린다."
+              },
+              "settle": {
+                "type": "boolean",
+                "default": false,
+                "description": "꺾은 뒤 멈춰서 QB를 본다 (hitch, curl)."
+              }
+            }
           }
         }
       }

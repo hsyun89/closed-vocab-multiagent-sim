@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import type { Play, RouteShape } from "../src/types.ts";
+import { resolveAlignments } from "../src/field.ts";
+import { compileRoute } from "../src/route.ts";
+import { cornerSpeed } from "../src/kinematics.ts";
+import { DEFAULT_EFFORT, loadLimits, simulate } from "../src/sim.ts";
+import { routeFidelity } from "../src/fidelity.ts";
+
+const root = new URL("../../", import.meta.url);
+const limits = loadLimits(new URL("params/l0_kinematics.json", root).pathname.replace(/^\/(\w:)/, "$1"));
+const smash: Play = JSON.parse(readFileSync(new URL("examples/smash.json", root), "utf8"));
+const setup = { ballX: 160 / 6, losY: 30 };
+const run = (play: Play, duration = 4, recordEvery = 5) => simulate(play, { setup, duration, effort: DEFAULT_EFFORT, limits, recordEvery });
+const single = (shape: RouteShape, anchor: "numbers_left" | "numbers_right" = "numbers_right"): Play => ({
+  id: "t", name: "t", side: "offense",
+  formation: { players: [{ slot: "Z", position: "WR", align: { anchor, dx: 0, dy: 0 } }] },
+  assignments: [{ slot: "Z", task: { kind: "route", shape } }],
+});
+
+test("정렬: 기준점과 다른 선수 기준 위치를 계산한다", () => {
+  const a = resolveAlignments(smash, setup);
+  assert.equal(a.size, 11);
+  assert.deepEqual(a.get("QB"), { x: setup.ballX, y: 25 });
+  assert.ok(Math.abs(a.get("H")!.x - (setup.ballX - 9)) < 1e-9);
+  assert.ok(a.get("X")!.x < a.get("H")!.x && a.get("Y")!.x < a.get("Z")!.x);
+});
+
+test("루트 컴파일: 바깥 방향은 볼에서 멀어지는 쪽이다 (좌우 대칭)", () => {
+  const shape: RouteShape = { stem: { depth: 10 }, breaks: [{ directionDeg: 30 }] };
+  const R = compileRoute({ kind: "route", shape }, { x: 40, y: 30 }, setup);
+  const L = compileRoute({ kind: "route", shape }, { x: setup.ballX * 2 - 40, y: 30 }, setup);
+  assert.ok(R.points[2].x > R.points[1].x && L.points[2].x < L.points[1].x);
+  assert.ok(Math.abs(R.points[1].y - 40) < 1e-9);
+  assert.ok(Math.abs((R.points[2].x - setup.ballX) + (L.points[2].x - setup.ballX)) < 1e-6);
+});
+
+test("루트 컴파일: 사이드라인 밖으로 나가지 않는다", () => {
+  const r = compileRoute({ kind: "route", shape: { stem: { depth: 5 }, breaks: [{ directionDeg: 90 }] } }, { x: 45, y: 30 }, setup);
+  assert.ok(r.points.every((p) => p.x <= 160 / 3 - 1 + 1e-9));
+});
+
+test("꺾는 지점 속도: 각도가 클수록 느리다", () => {
+  assert.ok(cornerSpeed(0.5, 6.5, 0.6) > cornerSpeed(1.0, 6.5, 0.6));
+  assert.ok(cornerSpeed(1.0, 6.5, 0.6) > cornerSpeed(2.0, 6.5, 0.6));
+  assert.equal(cornerSpeed(0, 6.5, 0.6), Infinity);
+});
+
+test("결정론: 같은 입력은 같은 결과를 낸다", () => {
+  assert.deepEqual(run(smash), run(smash));
+});
+
+test("운동 한계: 속도, 가속, 횡가속 한계를 넘지 않는다", () => {
+  const lim = limits.WR;
+  for (const shape of [
+    { stem: { depth: 10 }, breaks: [{ directionDeg: -55 }] },
+    { stem: { depth: 6 }, breaks: [{ directionDeg: 70 }] },
+    { stem: { depth: 6 }, breaks: [{ directionDeg: -160, settle: true }] },
+    { stem: { depth: 12 }, breaks: [{ directionDeg: -30, length: 6 }, { directionDeg: 35 }] },
+  ] as RouteShape[]) {
+    const fr = run(single(shape), 5, 1).players[0].frames; // 0.02초 간격
+    for (let i = 1; i < fr.length; i++) {
+      const dt = fr[i].t - fr[i - 1].t;
+      const v0 = { x: (fr[i].pos.x - fr[i - 1].pos.x) / dt, y: (fr[i].pos.y - fr[i - 1].pos.y) / dt };
+      assert.ok(Math.hypot(v0.x, v0.y) <= lim.vMax + 1e-6, "속도 상한");
+      if (i < 2) continue;
+      const v1 = { x: (fr[i - 1].pos.x - fr[i - 2].pos.x) / dt, y: (fr[i - 1].pos.y - fr[i - 2].pos.y) / dt };
+      const s1 = Math.hypot(v1.x, v1.y), s0 = Math.hypot(v0.x, v0.y);
+      const at = (s0 - s1) / dt;
+      assert.ok(at <= lim.a0 + 1e-6 && at >= -lim.dMax - 1e-6, `접선 가속 ${at.toFixed(2)}`);
+      if (s1 > 0.6) {
+        const a = { x: (v0.x - v1.x) / dt, y: (v0.y - v1.y) / dt };
+        const lat = Math.abs(a.x * v1.y - a.y * v1.x) / s1;
+        assert.ok(lat <= lim.aLat * 1.05 + 1e-6, `횡가속 ${lat.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test("의도 충실도: 그린 루트에서 1야드 이상 벗어나지 않고, 꺾는 지점을 0.5야드 안으로 지난다", () => {
+  for (const p of run(smash).players) {
+    const f = routeFidelity(p);
+    if (!f) continue;
+    assert.ok(f.maxDeviation < 1.0, `${p.slot} deviation ${f.maxDeviation}`);
+    for (const m of f.breakMiss) assert.ok(m < 0.5, `${p.slot} break miss ${m}`);
+  }
+});
+
+test("멈추는 루트: hitch는 끝점 근처에서 정지한다", () => {
+  const r = run(single({ stem: { depth: 6 }, breaks: [{ directionDeg: -160, settle: true }] }), 5).players[0];
+  const last = r.frames[r.frames.length - 1], end = r.route!.points[2];
+  assert.equal(last.speed, 0);
+  assert.ok(Math.hypot(last.pos.x - end.x, last.pos.y - end.y) < 0.25);
+});
+
+test("좌우 대칭: 같은 작전의 양쪽 리시버는 거울상으로 움직인다", () => {
+  const r = run(smash);
+  const X = r.players.find((p) => p.slot === "X")!, Z = r.players.find((p) => p.slot === "Z")!;
+  for (let i = 0; i < X.frames.length; i++) {
+    assert.ok(Math.abs((X.frames[i].pos.x - setup.ballX) + (Z.frames[i].pos.x - setup.ballX)) < 1e-6);
+    assert.ok(Math.abs(X.frames[i].pos.y - Z.frames[i].pos.y) < 1e-6);
+  }
+});
+
+test("임무가 없는 선수와 블로커는 지금 단계에서 움직이지 않는다", () => {
+  const lt = run(smash).players.find((p) => p.slot === "LT")!;
+  assert.deepEqual(lt.frames[0].pos, lt.frames[lt.frames.length - 1].pos);
+});

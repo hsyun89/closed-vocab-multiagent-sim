@@ -13,6 +13,7 @@
     "tempo:fit": "node src/tempo_fit.ts",
     "coverage:fit": "node src/coverage_fit.ts",
     "rush:fit": "node src/rush_fit.ts",
+    "zone:fit": "node src/zone_fit.ts",
     "replay": "node src/replay.ts"
   }
 }

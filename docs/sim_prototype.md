@@ -25,6 +25,8 @@ npm test                                 # 테스트 10개
 | `src/coverage.ts` | 대인 수비수. 리시버 궤적을 받아 수비수 궤적을 냅니다. |
 | `src/coverage_fit.ts` | 대인 수비 규칙을 실제 쌍에 맞추고 검증합니다. |
 | `src/qb.ts` | QB 드롭백 값, 체공 시간, 읽기 판단, 성공 확률. |
+| `src/zone.ts` | 지역 수비수(Cover 2, Cover 3)와 역할별 자리. |
+| `src/zone_fit.ts` | 지역 수비 규칙을 실제 플레이에 맞추고 검증합니다. |
 | `src/protection.ts` | 패스 러셔와 블로커, 블록 배정, 시드 난수. |
 | `src/rush_fit.ts` | 러시 규칙을 실제 플레이에 맞추고 검증합니다. |
 | `src/passplay.ts` | 루트, 대인 수비, 패스 러시, QB, 공을 합쳐 패스 플레이를 실행합니다. |

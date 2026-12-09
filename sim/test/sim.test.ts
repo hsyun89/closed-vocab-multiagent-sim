@@ -11,6 +11,7 @@ import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
 import { coverReceiver, DEFAULT_MAN_RULE } from "../src/coverage.ts";
 import { airTime, completionProbability, decideRead, DEFAULT_QB_RULE } from "../src/qb.ts";
 import { simulatePassPlay, type DefenseCall } from "../src/passplay.ts";
+import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES } from "../src/zone.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -263,4 +264,38 @@ test("패스 플레이: 시드가 같으면 결과가 같고, 러셔가 블로�
   // 실제: 던지기 전 압박 약 29%, 색 6.5%
   assert.ok(pressured > 30 && pressured < 90, `압박 ${pressured}/200`);
   assert.ok(sacks > 2 && sacks < 40, `색 ${sacks}/200`);
+});
+
+test("지역 수비: 기본값은 params/zone_coverage.json과 같고, 좌우 역할은 대칭이다", () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL("params/zone_coverage.json", root), "utf8")).rule, DEFAULT_ZONE_RULE);
+  for (const roles of Object.values(ZONE_ROLES))
+    for (const [name, r] of Object.entries(roles)) {
+      if (!name.endsWith("_left")) continue;
+      const m = roles[name.replace("_left", "_right")];
+      assert.deepEqual([r.landmark.x, r.landmark.depth, r.start.x, r.start.depth], [-m.landmark.x, m.landmark.depth, -m.start.x, m.start.depth]);
+    }
+});
+
+test("지역 수비: 리시버가 없으면 자기 자리로 내려가고, 딥 수비수는 구역 안 리시버보다 깊이 선다", () => {
+  const origin = { x: 0, y: 0 }, far = [Array.from({ length: 41 }, () => ({ x: 40, y: -5 }))];
+  const hook = ZONE_ROLES.cover2.hook_middle;
+  const alone = playZone(far, { x: hook.start.x, y: hook.start.depth }, hook, origin, limits.LB);
+  assert.ok(Math.hypot(alone[40].x - hook.landmark.x, alone[40].y - hook.landmark.depth) < 0.5);
+  assert.deepEqual(alone[5], alone[0], "읽는 동안은 움직이지 않는다");
+  const deep = ZONE_ROLES.cover2.deep_half_right;
+  const go = [Array.from({ length: 41 }, (_, i) => ({ x: 10, y: Math.min(i * 0.75, 30) }))]; // 직선으로 30야드
+  const d = playZone(go, { x: deep.start.x, y: deep.start.depth }, deep, origin, limits.S);
+  for (let i = 0; i <= 40; i++) assert.ok(d[i].y > go[0][i].y, `${i / 10}초에 리시버보다 얕다`);
+});
+
+test("Smash: 코너 루트는 Cover 2에서 Cover 3보다 더 열린다", () => {
+  const sep = (file: string) => {
+    const defense: DefenseCall = JSON.parse(readFileSync(new URL(`examples/${file}`, root), "utf8"));
+    const r = simulatePassPlay(smash, defense, { setup, duration: 5, limits });
+    assert.equal(r.defenders.length, 7);
+    assert.equal(r.pass!.target, "Y");
+    return r.pass!.separationAtArrival;
+  };
+  const c2 = sep("defense_cover2.json"), c3 = sep("defense_cover3.json");
+  assert.ok(c2 > 4 && c3 < 3.5 && c2 > c3 + 1, `Cover 2 ${c2.toFixed(1)}, Cover 3 ${c3.toFixed(1)}`);
 });

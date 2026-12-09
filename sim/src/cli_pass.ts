@@ -50,5 +50,5 @@ mkdirSync(outDir, { recursive: true });
 const stem = `${basename(playFile).replace(/\.json$/, "")}_vs_${basename(defFile).replace(/\.json$/, "")}`;
 writeFileSync(join(outDir, `${stem}.trace.json`), JSON.stringify(r));
 writeFileSync(join(outDir, `${stem}.svg`), renderSvg(r, `${play.name} vs ${defense.name}`, { defenders: r.defenders, rushers: r.rushers, ball: r.ball, throwTime: p?.throwTime, arriveTime: p?.arriveTime,
-  note: p ? `pass to ${p.target} at ${p.throwTime.toFixed(1)}s, ${(100 * p.completionProbability).toFixed(0)}% | blue: offense, red: man defenders, brown: ball` : r.sack ? `sack at ${r.sack.t.toFixed(1)}s by ${r.sack.by}` : "no pass" }));
+  note: p ? `pass to ${p.target} at ${p.throwTime.toFixed(1)}s, ${(100 * p.completionProbability).toFixed(0)}% | blue: offense, red: defense, brown: ball` : r.sack ? `sack at ${r.sack.t.toFixed(1)}s by ${r.sack.by}` : "no pass" }));
 console.log(`wrote sim/out/${stem}.svg`);

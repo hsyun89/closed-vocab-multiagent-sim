@@ -3,6 +3,7 @@
 import type { PassTask, Play, Vec } from "./types.ts";
 import { followPath, POSITION_GROUP, simulate, type Frame, type PlayerTrace, type SimOptions, type SimResult } from "./sim.ts";
 import { coverReceiver, DEFAULT_MAN_RULE, type ManRule } from "./coverage.ts";
+import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRule } from "./zone.ts";
 import { completionProbability, decideRead, DEFAULT_QB_RULE, airTime, type DropKind, type QbRule } from "./qb.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type Blocker, type RushClass, type RushRule, type Rusher } from "./protection.ts";
 
@@ -10,7 +11,9 @@ import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type B
 export interface ManAssignment { slot: string; position: string; covers: string; cushion: number; inside?: number }
 /** 패스 러셔 한 명. dx는 공 기준 좌우(야드, +가 오른쪽), depth는 스크리미지 라인에서 수비 쪽으로 떨어진 거리. */
 export interface RusherSpec { slot: string; position: string; dx: number; depth?: number }
-export interface DefenseCall { name: string; defenders: ManAssignment[]; rushers?: RusherSpec[] }
+/** 지역 수비수 한 명. role은 ZONE_ROLES[coverage]의 이름. dx, depth를 주지 않으면 그 역할의 실제 중앙값 위치에 선다. */
+export interface ZoneAssignment { slot: string; position: string; role: string; dx?: number; depth?: number }
+export interface DefenseCall { name: string; defenders: ManAssignment[]; zone?: { coverage: string; defenders: ZoneAssignment[] }; rushers?: RusherSpec[] }
 
 export interface PassOutcome {
   target: string; reason: "open" | "last_read" | "pressure";
@@ -26,7 +29,7 @@ export interface PassPlayResult extends SimResult {
   reads: { t: number; looking: string }[];
 }
 /** seed를 주면 러셔가 블로커를 벗겨 내는 일이 그 시드대로 일어난다. 없으면 블로커가 끝까지 버틴다. */
-export interface PassPlayOptions extends SimOptions { manRule?: ManRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number }
+export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number }
 
 const DT = 0.1;
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -70,6 +73,21 @@ export function simulatePassPlay(play: Play, defense: DefenseCall, opt: PassPlay
     return { slot: d.slot, position: d.position, label: `man on ${d.covers}`,
       frames: pos.map((p, i) => ({ t: +(i * DT).toFixed(3), pos: p, speed: i ? dist(p, pos[i - 1]) / DT : 0 })) };
   });
+  // 지역 수비수: 자기 구역으로 내려가며 구역에 들어온 리시버에 반응한다
+  if (defense.zone) {
+    const roles = ZONE_ROLES[defense.zone.coverage];
+    if (!roles) throw new Error(`모르는 지역 수비: ${defense.zone.coverage}`);
+    const recs = play.assignments.filter((a) => a.task.kind === "route").map((a) => trace(a.slot).frames.map((f) => f.pos));
+    const origin = { x: opt.setup.ballX, y: opt.setup.losY };
+    for (const d of defense.zone.defenders) {
+      const role = roles[d.role], group = POSITION_GROUP[d.position];
+      if (!role) throw new Error(`${defense.zone.coverage}에 없는 역할: ${d.role}`);
+      if (!group || !opt.limits[group]) throw new Error(`운동 파라미터가 없는 포지션: ${d.position}`);
+      const start = { x: origin.x + (d.dx ?? role.start.x), y: origin.y + (d.depth ?? role.start.depth) };
+      const pos = playZone(recs, start, role, origin, opt.limits[group], opt.zoneRule ?? DEFAULT_ZONE_RULE);
+      defenders.push({ slot: d.slot, position: d.position, label: d.role, frames: pos.map((p, i) => ({ t: +(i * DT).toFixed(3), pos: p, speed: i ? dist(p, pos[i - 1]) / DT : 0 })) });
+    }
+  }
   const separation = (slot: string, i: number) => Math.min(...defenders.map((d) => dist(d.frames[i].pos, trace(slot).frames[i].pos)));
 
   // 패스 러시와 프로텍션: 블록 임무(pass_pro)를 받은 선수가 러셔를 한 명씩 맡는다

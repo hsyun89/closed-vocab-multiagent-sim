@@ -9,6 +9,7 @@
     "test": "node --test test/*.test.ts",
     "run:smash": "node src/cli.ts ../examples/smash.json",
     "calibrate": "node src/calibrate.ts",
+    "tempo:fit": "node src/tempo_fit.ts",
     "replay": "node src/replay.ts"
   }
 }

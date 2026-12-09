@@ -208,10 +208,12 @@
         },
         "tempo": {
           "enum": [
+            "auto",
             "full",
             "controlled"
           ],
-          "default": "full"
+          "default": "auto",
+          "description": "루트 속도. auto는 그린 루트의 깊이로 정한다(params/tempo_rule.json). full은 깊은 루트의 속도, controlled는 auto보다 느리게."
         },
         "options": {
           "type": "array",
@@ -241,6 +243,13 @@
               }
             }
           }
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 0,
+          "description": "스냅 뒤 출발을 늦추는 시간(초). 블록 후 나가는 루트, 스크린, 지연 루트에 쓴다."
         }
       }
     },

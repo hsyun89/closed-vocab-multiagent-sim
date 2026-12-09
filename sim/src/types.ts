@@ -10,7 +10,8 @@ export interface RouteShape { stem: { depth: number; directionDeg?: number }; br
 
 export interface RouteTask {
   kind: "route"; label?: string; depthReference?: "los" | "alignment";
-  shape: RouteShape; tempo?: "full" | "controlled";
+  shape: RouteShape; tempo?: "auto" | "full" | "controlled";
+  delay?: number; // 스냅 뒤 출발을 늦추는 시간(초)
 }
 export interface BlockTask { kind: "block"; scheme: string; direction?: string }
 export interface PassTask { kind: "pass"; drop: string; progression: string[] }

@@ -5,14 +5,15 @@ import type { Play, RouteShape } from "../src/types.ts";
 import { resolveAlignments } from "../src/field.ts";
 import { compileRoute } from "../src/route.ts";
 import { cornerSpeed } from "../src/kinematics.ts";
-import { DEFAULT_EFFORT, loadLimits, simulate } from "../src/sim.ts";
+import { loadLimits, simulate } from "../src/sim.ts";
 import { routeFidelity } from "../src/fidelity.ts";
+import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
 
 const root = new URL("../../", import.meta.url);
 const limits = loadLimits(new URL("params/l0_kinematics.json", root).pathname.replace(/^\/(\w:)/, "$1"));
 const smash: Play = JSON.parse(readFileSync(new URL("examples/smash.json", root), "utf8"));
 const setup = { ballX: 160 / 6, losY: 30 };
-const run = (play: Play, duration = 4, recordEvery = 5) => simulate(play, { setup, duration, effort: DEFAULT_EFFORT, limits, recordEvery });
+const run = (play: Play, duration = 4, recordEvery = 5) => simulate(play, { setup, duration, limits, recordEvery });
 const single = (shape: RouteShape, anchor: "numbers_left" | "numbers_right" = "numbers_right"): Play => ({
   id: "t", name: "t", side: "offense",
   formation: { players: [{ slot: "Z", position: "WR", align: { anchor, dx: 0, dy: 0 } }] },
@@ -113,4 +114,36 @@ test("선 단순화: 직선 위의 점은 버리고 꺾이는 점은 남긴다",
   const pts = [0, 1, 2, 3, 4, 5].map((y) => ({ x: 0, y })).concat([1, 2, 3].map((x) => ({ x, y: 5 })));
   assert.deepEqual(rdp(pts, 0.5), [0, 5, 8]);
   assert.deepEqual(rdp([{ x: 0, y: 0 }, { x: 0.1, y: 1 }, { x: 0, y: 2 }], 0.5), [0, 2]);
+});
+
+test("템포 규칙: 설계 깊이는 그린 선만으로 정해진다", () => {
+  const at = { x: 40, y: 30 };
+  const depth = (shape: RouteShape) => designedDepth(compileRoute({ kind: "route", shape }, at, setup));
+  assert.equal(depth({ stem: { depth: 0 }, breaks: [] }), DEFAULT_RULE.deepDepth);                 // go
+  assert.equal(depth({ stem: { depth: 12 }, breaks: [{ directionDeg: -20 }] }), DEFAULT_RULE.deepDepth); // 다운필드로 이어지는 post
+  assert.ok(Math.abs(depth({ stem: { depth: 5 }, breaks: [{ directionDeg: 90 }] }) - 5) < 1e-9);  // out
+  assert.ok(Math.abs(depth({ stem: { depth: 3 }, breaks: [{ directionDeg: -50 }] }) - 3) < 1e-9); // slant
+  assert.ok(Math.abs(depth({ stem: { depth: 6 }, breaks: [{ directionDeg: -160, settle: true }] }) - 6) < 1e-9); // hitch
+});
+
+test("템포 규칙: 깊은 루트일수록 빠르고, controlled는 auto보다 느리다", () => {
+  const route = (d: number) => compileRoute({ kind: "route", shape: { stem: { depth: d }, breaks: [{ directionDeg: 90 }] } }, { x: 40, y: 30 }, setup);
+  assert.ok(effortFor(route(2)).cruiseSpeed < effortFor(route(6)).cruiseSpeed);
+  assert.ok(effortFor(route(6)).cruiseSpeed < effortFor(route(12)).cruiseSpeed);
+  assert.ok(effortFor(route(6), DEFAULT_RULE, { tempo: "controlled" }).cruiseSpeed < effortFor(route(6)).cruiseSpeed);
+  assert.ok(effortFor(route(6), DEFAULT_RULE, { tempo: "full" }).cruiseSpeed > effortFor(route(6)).cruiseSpeed);
+});
+
+test("템포 규칙: 코드의 기본값은 params/tempo_rule.json과 같다", () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL("params/tempo_rule.json", root), "utf8")).rule, DEFAULT_RULE);
+});
+
+test("지연 출발: delay만큼 늦게 움직이기 시작하고 그 뒤 움직임은 같다", () => {
+  const shape: RouteShape = { stem: { depth: 10 }, breaks: [{ directionDeg: 90 }] };
+  const play = single(shape), late = single(shape);
+  (late.assignments[0].task as { delay?: number }).delay = 1;
+  const a = run(play, 4).players[0].frames, b = run(late, 4).players[0].frames;
+  assert.equal(b[12].speed, 0);            // 1.2초: 아직 서 있다 (기본 반응 0.3초 + 지연 1초)
+  assert.ok(a[12].speed > 2);
+  for (let i = 0; i + 10 < b.length; i++) assert.ok(Math.hypot(a[i].pos.x - b[i + 10].pos.x, a[i].pos.y - b[i + 10].pos.y) < 1e-6);
 });

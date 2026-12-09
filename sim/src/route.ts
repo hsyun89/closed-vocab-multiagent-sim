@@ -4,6 +4,7 @@ import { NFL_FIELD } from "./field.ts";
 export interface CompiledRoute {
   points: Vec[];        // 꺾은선. points[0]은 정렬 위치
   stopAtEnd: boolean;   // 마지막 점에서 멈추는가 (settle)
+  openEnd: boolean;     // 마지막 구간이 길이 없이 계속 달리는 구간인가
 }
 
 const OPEN_END = 40;      // 길이가 없는 마지막 구간은 이만큼 이어서 달린다
@@ -34,11 +35,13 @@ export function compileRoute(task: RouteTask, start: Vec, setup: FieldSetup, fie
   push(stemDir, stemLen);
 
   let stopAtEnd = false;
+  let openEnd = breaks.length === 0;
   breaks.forEach((b, i) => {
     const isLast = i === breaks.length - 1;
     const len = b.length ?? (b.settle ? SETTLE_LENGTH : OPEN_END);
     push(dir(b.directionDeg), len);
     if (isLast && b.settle) stopAtEnd = true;
+    if (isLast) openEnd = b.length === undefined && !b.settle;
   });
-  return { points: pts, stopAtEnd };
+  return { points: pts, stopAtEnd, openEnd };
 }

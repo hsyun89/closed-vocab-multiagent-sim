@@ -1,0 +1,31 @@
+{
+  "note": "템포 규칙. sim/src/tempo_fit.ts가 실제 루트 표본의 절반에 맞춘 값이다. 단위는 초, 야드, yd/s. controlledFactor와 deepAngle은 맞춘 값이 아니라 정한 값이다.",
+  "rule": {
+    "reactionDelay": 0.3,
+    "accelScale": 0.9,
+    "cornerTolerance": 0.2,
+    "depthKnots": [
+      0,
+      5,
+      10,
+      15,
+      20
+    ],
+    "cruiseAtKnot": [
+      3.25,
+      5.75,
+      7.25,
+      7.75,
+      7.75
+    ],
+    "deepDepth": 20,
+    "deepAngle": [
+      25,
+      45
+    ],
+    "controlledFactor": 0.85
+  },
+  "fit_half_pos_error_yd": 0.908,
+  "held_out_pos_error_yd": 0.918,
+  "n_fit": 3949
+}

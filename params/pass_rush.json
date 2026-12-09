@@ -1,0 +1,373 @@
+{
+  "note": "패스 러시와 패스 프로텍션 규칙. sim/src/rush_fit.ts가 실제 플레이(2021 시즌 일반 드롭백)의 절반에 맞추고 나머지 절반으로 잰 값이다. 단위는 야드, yd/s.",
+  "rule": {
+    "standoff": 0.8,
+    "contact": 1.3,
+    "gain": 2,
+    "rushAccel": 0.9,
+    "setSpeed": {
+      "edge": 2.75,
+      "interior": 2,
+      "other": 2.75
+    },
+    "holdDistance": {
+      "edge": 4.75,
+      "interior": 4.75,
+      "other": 4.75
+    },
+    "pushSpeed": 0.8,
+    "doubleTeamFactor": 1,
+    "shedRate": {
+      "edge": 0.08,
+      "interior": 0.04,
+      "other": 0.08
+    },
+    "pressureRadius": 2,
+    "sackRadius": 0.9
+  },
+  "n_fit": 1069,
+  "n_held_out": 1068,
+  "real_pressure_share": 0.29,
+  "real_pressure_share_blocked_rushers": 0.26,
+  "held_out": {
+    "survival_no_pressure_yet": {
+      "real": {
+        "2.0": 0.984,
+        "2.5": 0.868,
+        "3.0": 0.677,
+        "3.5": 0.482,
+        "4.0": 0.325
+      },
+      "rule_with_shedding": {
+        "2.0": 0.958,
+        "2.5": 0.842,
+        "3.0": 0.675,
+        "3.5": 0.513,
+        "4.0": 0.32
+      },
+      "rule_without_shedding": {
+        "2.0": 0.997,
+        "2.5": 0.993,
+        "3.0": 0.928,
+        "3.5": 0.789,
+        "4.0": 0.593
+      }
+    },
+    "with_shedding": {
+      "dist_abs_err_mean": 0.694,
+      "pressure_share": 0.472,
+      "pressure_share_blocked_rushers": 0.29,
+      "edge": [
+        {
+          "t": 0,
+          "sim": 7.37,
+          "real": 7.37
+        },
+        {
+          "t": 0.5,
+          "sim": 6.78,
+          "real": 6.98
+        },
+        {
+          "t": 1,
+          "sim": 5.83,
+          "real": 6.19
+        },
+        {
+          "t": 1.5,
+          "sim": 5.35,
+          "real": 5.54
+        },
+        {
+          "t": 2,
+          "sim": 4.94,
+          "real": 4.96
+        },
+        {
+          "t": 2.5,
+          "sim": 4.59,
+          "real": 4.41
+        },
+        {
+          "t": 3,
+          "sim": 4.08,
+          "real": 4.17
+        }
+      ],
+      "interior": [
+        {
+          "t": 0,
+          "sim": 5.75,
+          "real": 5.75
+        },
+        {
+          "t": 0.5,
+          "sim": 5.3,
+          "real": 5.44
+        },
+        {
+          "t": 1,
+          "sim": 4.92,
+          "real": 5.05
+        },
+        {
+          "t": 1.5,
+          "sim": 5.11,
+          "real": 5.12
+        },
+        {
+          "t": 2,
+          "sim": 5.17,
+          "real": 5.17
+        },
+        {
+          "t": 2.5,
+          "sim": 4.79,
+          "real": 5.01
+        },
+        {
+          "t": 3,
+          "sim": 4.54,
+          "real": 4.88
+        }
+      ]
+    },
+    "rule_based": {
+      "dist_abs_err_mean": 0.658,
+      "pressure_share": 0.332,
+      "pressure_share_blocked_rushers": 0.107,
+      "edge": [
+        {
+          "t": 0,
+          "sim": 7.37,
+          "real": 7.37
+        },
+        {
+          "t": 0.5,
+          "sim": 6.78,
+          "real": 6.98
+        },
+        {
+          "t": 1,
+          "sim": 5.84,
+          "real": 6.19
+        },
+        {
+          "t": 1.5,
+          "sim": 5.38,
+          "real": 5.54
+        },
+        {
+          "t": 2,
+          "sim": 4.99,
+          "real": 4.96
+        },
+        {
+          "t": 2.5,
+          "sim": 4.64,
+          "real": 4.41
+        },
+        {
+          "t": 3,
+          "sim": 4.16,
+          "real": 4.17
+        }
+      ],
+      "interior": [
+        {
+          "t": 0,
+          "sim": 5.75,
+          "real": 5.75
+        },
+        {
+          "t": 0.5,
+          "sim": 5.3,
+          "real": 5.44
+        },
+        {
+          "t": 1,
+          "sim": 4.93,
+          "real": 5.05
+        },
+        {
+          "t": 1.5,
+          "sim": 5.11,
+          "real": 5.12
+        },
+        {
+          "t": 2,
+          "sim": 5.21,
+          "real": 5.17
+        },
+        {
+          "t": 2.5,
+          "sim": 4.86,
+          "real": 5.01
+        },
+        {
+          "t": 3,
+          "sim": 4.63,
+          "real": 4.88
+        }
+      ]
+    },
+    "no_blocking": {
+      "dist_abs_err_mean": 1.937,
+      "pressure_share": 0.98,
+      "pressure_share_blocked_rushers": 0.98,
+      "edge": [
+        {
+          "t": 0,
+          "sim": 7.37,
+          "real": 7.37
+        },
+        {
+          "t": 0.5,
+          "sim": 6.78,
+          "real": 6.98
+        },
+        {
+          "t": 1,
+          "sim": 5.42,
+          "real": 6.19
+        },
+        {
+          "t": 1.5,
+          "sim": 3.56,
+          "real": 5.54
+        },
+        {
+          "t": 2,
+          "sim": 1.01,
+          "real": 4.96
+        },
+        {
+          "t": 2.5,
+          "sim": 0.31,
+          "real": 4.41
+        },
+        {
+          "t": 3,
+          "sim": 0.35,
+          "real": 4.17
+        }
+      ],
+      "interior": [
+        {
+          "t": 0,
+          "sim": 5.75,
+          "real": 5.75
+        },
+        {
+          "t": 0.5,
+          "sim": 5.33,
+          "real": 5.44
+        },
+        {
+          "t": 1,
+          "sim": 4.43,
+          "real": 5.05
+        },
+        {
+          "t": 1.5,
+          "sim": 3.09,
+          "real": 5.12
+        },
+        {
+          "t": 2,
+          "sim": 1.09,
+          "real": 5.17
+        },
+        {
+          "t": 2.5,
+          "sim": 0.32,
+          "real": 5.01
+        },
+        {
+          "t": 3,
+          "sim": 0.34,
+          "real": 4.88
+        }
+      ]
+    },
+    "standing": {
+      "dist_abs_err_mean": 2.543,
+      "pressure_share": 0.002,
+      "pressure_share_blocked_rushers": 0.002,
+      "edge": [
+        {
+          "t": 0,
+          "sim": 7.37,
+          "real": 7.37
+        },
+        {
+          "t": 0.5,
+          "sim": 7.5,
+          "real": 6.98
+        },
+        {
+          "t": 1,
+          "sim": 8.03,
+          "real": 6.19
+        },
+        {
+          "t": 1.5,
+          "sim": 8.94,
+          "real": 5.54
+        },
+        {
+          "t": 2,
+          "sim": 9.79,
+          "real": 4.96
+        },
+        {
+          "t": 2.5,
+          "sim": 10.24,
+          "real": 4.41
+        },
+        {
+          "t": 3,
+          "sim": 10.31,
+          "real": 4.17
+        }
+      ],
+      "interior": [
+        {
+          "t": 0,
+          "sim": 5.75,
+          "real": 5.75
+        },
+        {
+          "t": 0.5,
+          "sim": 5.9,
+          "real": 5.44
+        },
+        {
+          "t": 1,
+          "sim": 6.55,
+          "real": 5.05
+        },
+        {
+          "t": 1.5,
+          "sim": 7.55,
+          "real": 5.12
+        },
+        {
+          "t": 2,
+          "sim": 8.53,
+          "real": 5.17
+        },
+        {
+          "t": 2.5,
+          "sim": 9.12,
+          "real": 5.01
+        },
+        {
+          "t": 3,
+          "sim": 9.27,
+          "real": 4.88
+        }
+      ]
+    }
+  }
+}

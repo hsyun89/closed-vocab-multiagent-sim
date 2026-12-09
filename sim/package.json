@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test test/*.test.ts",
     "run:smash": "node src/cli.ts ../examples/smash.json",
-    "calibrate": "node src/calibrate.ts"
+    "calibrate": "node src/calibrate.ts",
+    "replay": "node src/replay.ts"
   }
 }

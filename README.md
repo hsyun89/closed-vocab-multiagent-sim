@@ -50,3 +50,4 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 
 - [sim/](sim/): 플레이북 DSL을 실행하는 헤드리스 시뮬레이터 (TypeScript, Node 24 이상, 외부 패키지 없음)
 - [docs/sim_prototype.md](docs/sim_prototype.md): 구조, 보정 결과, 한계
+- [docs/replay_validation.md](docs/replay_validation.md): 실제 루트 7,914개 재현 검증

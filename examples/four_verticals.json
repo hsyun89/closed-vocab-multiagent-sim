@@ -1,0 +1,39 @@
+{
+  "id": "example-four-verticals-2x2",
+  "name": "Four Verticals (2x2, Shotgun)",
+  "side": "offense",
+  "format": "11v11",
+  "formation": {
+    "name": "Shotgun 2x2",
+    "players": [
+      { "slot": "C",  "position": "C",  "align": { "anchor": "ball", "dx": 0,   "dy": 0 } },
+      { "slot": "LG", "position": "G",  "align": { "anchor": "ball", "dx": -1.5, "dy": 0 } },
+      { "slot": "RG", "position": "G",  "align": { "anchor": "ball", "dx": 1.5,  "dy": 0 } },
+      { "slot": "LT", "position": "T",  "align": { "anchor": "ball", "dx": -3,   "dy": -0.5 } },
+      { "slot": "RT", "position": "T",  "align": { "anchor": "ball", "dx": 3,    "dy": -0.5 } },
+      { "slot": "QB", "position": "QB", "align": { "anchor": "ball", "dx": 0,   "dy": -5 } },
+      { "slot": "F",  "position": "RB", "align": { "anchor": "slot", "anchorSlot": "QB", "dx": 1.5, "dy": 0 } },
+      { "slot": "X",  "position": "WR", "align": { "anchor": "numbers_left",  "dx": 0, "dy": 0 } },
+      { "slot": "H",  "position": "WR", "align": { "anchor": "slot", "anchorSlot": "LT", "dx": -6, "dy": -1 } },
+      { "slot": "Y",  "position": "WR", "align": { "anchor": "slot", "anchorSlot": "RT", "dx": 6,  "dy": -1 } },
+      { "slot": "Z",  "position": "WR", "align": { "anchor": "numbers_right", "dx": 0, "dy": 0 } }
+    ]
+  },
+  "assignments": [
+    { "slot": "X", "task": { "kind": "route", "label": "Go", "shape": {"stem": {"depth": 40}} } },
+    { "slot": "Z", "task": { "kind": "route", "label": "Go", "shape": {"stem": {"depth": 40}} } },
+    { "slot": "H", "task": { "kind": "route", "label": "Seam", "shape": {"stem": {"depth": 40}} } },
+    { "slot": "Y", "task": { "kind": "route", "label": "Seam", "shape": {"stem": {"depth": 40}} } },
+    { "slot": "F", "task": { "kind": "route", "label": "Check release", "delay": 1.0, "shape": {"stem": {"depth": 3}, "breaks": [{"directionDeg": 180, "settle": true}]} } },
+    { "slot": "LT", "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "LG", "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "C",  "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "RG", "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "RT", "task": { "kind": "block", "scheme": "pass_pro_man", "direction": "none" } },
+    { "slot": "QB", "task": { "kind": "pass", "drop": "5step", "progression": ["Y","H","F"] } }
+  ],
+  "coachingPoints": [
+    "세이프티를 읽는다. 딥 수비수가 셋이면(Cover 3) 가운데 세이프티가 고르지 않은 쪽 Seam.",
+    "딥 수비수 넷을 세로로 늘려 놓는 작전이다."
+  ]
+}

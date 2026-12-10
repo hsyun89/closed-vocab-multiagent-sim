@@ -27,7 +27,7 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 ## 문서
 
 - [docs/research.md](docs/research.md): 연구 노트 (수학 모델, 알고리즘, 검증 방법)
-- [schema/play.schema.json](schema/play.schema.json): 플레이북 DSL 스키마 초안
+- [schema/play.schema.json](schema/play.schema.json): 플레이북 DSL 스키마 초안 (공격과 수비 공통)
 
 ## 로드맵
 
@@ -42,7 +42,7 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 - [docs/l0_calibration.md](docs/l0_calibration.md): 포지션별 운동 파라미터 보정
 - [docs/route_templates.md](docs/route_templates.md): 루트 템플릿과 선 인식 방식 검증
 - [params/](params/): 시뮬레이터가 읽을 수치 (운동 파라미터, 루트 기본 모양)
-- [examples/smash.json](examples/smash.json): 스키마로 쓴 작전 예시
+- [examples/](examples/): 스키마로 쓴 작전 예시. 공격 4개(Smash, Slant-Flat, Curl-Flat, Four Verticals)와 수비 3개(Cover 2, Cover 3, 대인)
 
 `data/` 폴더는 저장소에 올리지 않습니다. 데이터 출처는 nflverse 공개 릴리스와 NFL Big Data Bowl(Kaggle)입니다.
 
@@ -67,4 +67,5 @@ Big Data Bowl 2024와 2025의 데이터는 Kaggle에서 내려갔습니다 (2026
 - [docs/pass_play.md](docs/pass_play.md): QB 드롭백, 읽기, 공의 비행. Smash가 스냅부터 공 도착까지 이어짐
 - [docs/pass_rush.md](docs/pass_rush.md): 패스 러시와 프로텍션. 압박 시점 분포가 실제와 맞음
 - [docs/zone_coverage.md](docs/zone_coverage.md): 지역 수비(Cover 2, Cover 3)
+- [docs/defense_dsl.md](docs/defense_dsl.md): 수비 작전의 스키마, 검사기, 공격 4개 × 수비 3개 조합 결과
 - [docs/ball_reaction.md](docs/ball_reaction.md): 공에 반응하는 수비수, QB의 예측 판단, 인터셉트. 같은 Smash가 Cover 2에는 코너 루트, Cover 3에는 체크다운으로 감

@@ -9,7 +9,8 @@ export const NFL_FIELD = {
   numbersRight: 160 / 3 - 12,
 };
 
-export function resolveAlignments(play: Play, setup: FieldSetup, field = NFL_FIELD): Map<string, Vec> {
+/** opponents: 수비 작전에서 anchor가 opponent일 때 쓰는, 상대 공격 선수 번호(L1 등)별 위치. */
+export function resolveAlignments(play: Play, setup: FieldSetup, field = NFL_FIELD, opponents?: Map<string, Vec>): Map<string, Vec> {
   const bySlot = new Map(play.formation.players.map((p) => [p.slot, p.align]));
   const done = new Map<string, Vec>();
   const resolve = (slot: string, seen: string[]): Vec => {
@@ -23,12 +24,17 @@ export function resolveAlignments(play: Play, setup: FieldSetup, field = NFL_FIE
       if (!a.anchorSlot) throw new Error(`${slot}: anchor가 slot이면 anchorSlot이 필요함`);
       const base = resolve(a.anchorSlot, [...seen, slot]);
       p = { x: base.x + a.dx, y: base.y + a.dy };
+    } else if (a.anchor === "opponent") {
+      const base = a.opponent ? opponents?.get(a.opponent) : undefined;
+      if (!base) throw new Error(`${slot}: 상대 선수 ${a.opponent}의 위치를 알 수 없음`);
+      const toBall = Math.sign(setup.ballX - base.x) || 1;
+      p = { x: base.x + toBall * a.dx, y: setup.losY + a.dy };
     } else {
       const x0 = {
         ball: setup.ballX, hash_left: field.hashLeft, hash_right: field.hashRight,
         numbers_left: field.numbersLeft, numbers_right: field.numbersRight,
         sideline_left: 0, sideline_right: field.width,
-      }[a.anchor];
+      }[a.anchor as Exclude<typeof a.anchor, "slot" | "opponent">];
       p = { x: x0 + a.dx, y: setup.losY + a.dy };
     }
     done.set(slot, p);

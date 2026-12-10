@@ -66,4 +66,5 @@ Big Data Bowl 2024와 2025의 데이터는 Kaggle에서 내려갔습니다 (2026
 - [docs/man_coverage.md](docs/man_coverage.md): 대인 수비수 규칙과 실제 쌍 5,495개 검증
 - [docs/pass_play.md](docs/pass_play.md): QB 드롭백, 읽기, 공의 비행. Smash가 스냅부터 공 도착까지 이어짐
 - [docs/pass_rush.md](docs/pass_rush.md): 패스 러시와 프로텍션. 압박 시점 분포가 실제와 맞음
-- [docs/zone_coverage.md](docs/zone_coverage.md): 지역 수비(Cover 2, Cover 3). Smash의 코너 루트가 Cover 2에서 열림
+- [docs/zone_coverage.md](docs/zone_coverage.md): 지역 수비(Cover 2, Cover 3)
+- [docs/ball_reaction.md](docs/ball_reaction.md): 공에 반응하는 수비수, QB의 예측 판단, 인터셉트. 같은 Smash가 Cover 2에는 코너 루트, Cover 3에는 체크다운으로 감

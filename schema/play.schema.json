@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "play.schema.json",
   "title": "Play (draft v1)",
-  "description": "플레이북 DSL 초안. 좌표 단위는 야드. x는 볼 기준 좌우(+는 오른쪽), y는 LOS 기준 깊이(+는 공격 진행 방향).",
+  "description": "플레이북 DSL 초안. 공격 작전과 수비 작전을 같은 형식으로 적는다. 좌표 단위는 야드. x는 볼 기준 좌우(+는 오른쪽), y는 LOS 기준 깊이(+는 공격 진행 방향, 즉 수비 쪽).",
   "type": "object",
   "required": [
     "id",
@@ -117,6 +117,15 @@
               },
               {
                 "$ref": "#/$defs/pass"
+              },
+              {
+                "$ref": "#/$defs/coverMan"
+              },
+              {
+                "$ref": "#/$defs/coverZone"
+              },
+              {
+                "$ref": "#/$defs/rush"
               }
             ]
           }
@@ -148,21 +157,27 @@
             "numbers_right",
             "sideline_left",
             "sideline_right",
-            "slot"
+            "slot",
+            "opponent"
           ],
-          "description": "기준점. left와 right는 공격팀이 바라보는 방향 기준이다."
+          "description": "기준점. left와 right는 공격팀이 바라보는 방향 기준이다. opponent는 수비 작전에서만 쓰며 상대 공격 선수를 기준으로 선다."
         },
         "anchorSlot": {
           "type": "string",
           "description": "anchor가 slot일 때 기준 선수"
         },
+        "opponent": {
+          "type": "string",
+          "pattern": "^[LRB][1-5]$",
+          "description": "anchor가 opponent일 때 기준 선수. 상대 공격 선수의 번호. L1은 왼쪽 가장 바깥 리시버, R2는 오른쪽 바깥에서 두 번째, B1은 백필드에서 공에 가장 가까운 선수. 선수 이름 대신 번호를 쓰므로 어떤 공격 작전에도 쓸 수 있다."
+        },
         "dx": {
           "type": "number",
-          "description": "기준점에서 오른쪽으로 떨어진 거리(야드). 왼쪽은 음수."
+          "description": "기준점에서 오른쪽으로 떨어진 거리(야드). 왼쪽은 음수. anchor가 opponent이면 방향이 다르다: 공 쪽(안쪽)이 +, 바깥이 -."
         },
         "dy": {
           "type": "number",
-          "description": "스크리미지 라인에서 공격 방향으로 떨어진 거리(야드). 뒤쪽은 음수. anchor가 slot이면 그 선수 기준."
+          "description": "스크리미지 라인에서 공격 방향으로 떨어진 거리(야드). 뒤쪽은 음수. 수비수는 +. anchor가 slot이면 그 선수 기준."
         }
       }
     },
@@ -407,6 +422,71 @@
           }
         }
       }
+    },
+    "coverMan": {
+      "type": "object",
+      "required": [
+        "kind",
+        "target"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cover_man"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^[LRB][1-5]$",
+          "description": "맡을 공격 선수. 상대 공격 선수의 번호. L1은 왼쪽 가장 바깥 리시버, R2는 오른쪽 바깥에서 두 번째, B1은 백필드에서 공에 가장 가까운 선수. 선수 이름 대신 번호를 쓰므로 어떤 공격 작전에도 쓸 수 있다."
+        }
+      }
+    },
+    "coverZone": {
+      "type": "object",
+      "required": [
+        "kind",
+        "coverage",
+        "zone"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cover_zone"
+        },
+        "coverage": {
+          "enum": [
+            "cover2",
+            "cover3"
+          ]
+        },
+        "zone": {
+          "enum": [
+            "deep_half_left",
+            "deep_half_right",
+            "flat_left",
+            "flat_right",
+            "hook_left",
+            "hook_middle",
+            "hook_right",
+            "deep_third_left",
+            "deep_third_middle",
+            "deep_third_right",
+            "curl_flat_left",
+            "curl_flat_right"
+          ],
+          "description": "맡을 구역. cover2: deep_half, flat, hook(_left, _middle, _right). cover3: deep_third(_left, _middle, _right), curl_flat, hook(_left, _right). 구역의 자리는 실제 데이터의 중앙값이다(sim/src/zone.ts)."
+        }
+      }
+    },
+    "rush": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "rush"
+        }
+      },
+      "description": "패스 러시. QB를 향해 간다."
     }
   }
 }

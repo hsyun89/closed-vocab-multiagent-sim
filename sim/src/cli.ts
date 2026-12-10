@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Play } from "./types.ts";
 import { loadLimits, simulate } from "./sim.ts";
+import { loadPlay } from "./validate.ts";
 import { routeFidelity } from "./fidelity.ts";
 import { renderSvg } from "./svg.ts";
 
@@ -11,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2];
 if (!file) { console.error("사용법: node src/cli.ts <play.json> [초]"); process.exit(1); }
 const duration = Number(process.argv[3] ?? 4);
-const play: Play = JSON.parse(readFileSync(resolve(file), "utf8"));
+const play: Play = loadPlay(resolve(file));
 const limits = loadLimits(join(here, "../../params/l0_kinematics.json"));
 const result = simulate(play, { setup: { ballX: 160 / 6, losY: 30 }, duration, limits });
 

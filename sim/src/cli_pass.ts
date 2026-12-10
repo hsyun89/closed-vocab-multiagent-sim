@@ -5,15 +5,15 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Play } from "./types.ts";
 import { loadLimits } from "./sim.ts";
-import { simulatePassPlay, type DefenseCall } from "./passplay.ts";
+import { simulatePassPlay } from "./passplay.ts";
+import { loadPlay } from "./validate.ts";
 import { renderSvg } from "./svg.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [playFile, defFile] = process.argv.slice(2);
 if (!playFile || !defFile) { console.error("사용법: node src/cli_pass.ts <play.json> <defense.json> [초]"); process.exit(1); }
 const duration = Number(process.argv[4] ?? 5);
-const play: Play = JSON.parse(readFileSync(resolve(playFile), "utf8"));
-const defense: DefenseCall = JSON.parse(readFileSync(resolve(defFile), "utf8"));
+const play: Play = loadPlay(resolve(playFile)), defense: Play = loadPlay(resolve(defFile));
 const seed = process.argv[5] === undefined ? undefined : Number(process.argv[5]);
 const base = { setup: { ballX: 160 / 6, losY: 30 }, duration, limits: loadLimits(join(here, "../../params/l0_kinematics.json")) };
 const r = simulatePassPlay(play, defense, { ...base, seed });

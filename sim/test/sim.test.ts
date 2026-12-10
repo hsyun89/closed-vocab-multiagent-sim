@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import type { Play, RouteShape } from "../src/types.ts";
 import { resolveAlignments } from "../src/field.ts";
 import { compileRoute } from "../src/route.ts";
@@ -10,9 +10,11 @@ import { routeFidelity } from "../src/fidelity.ts";
 import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
 import { coverReceiver, DEFAULT_MAN_RULE } from "../src/coverage.ts";
 import { airTime, completionProbability, decideRead, DEFAULT_QB_RULE } from "../src/qb.ts";
-import { simulatePassPlay, type DefenseCall } from "../src/passplay.ts";
+import { simulatePassPlay } from "../src/passplay.ts";
 import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES } from "../src/zone.ts";
 import { breakOnBall, DEFAULT_BALL_RULE } from "../src/ballreact.ts";
+import { loadPlay, playErrors } from "../src/validate.ts";
+import { opponentCodes } from "../src/defense.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -200,7 +202,7 @@ test("읽기 순서: 열린 첫 리시버에게 던지고, 아무도 열리지 �
 });
 
 test("패스 플레이: Smash를 대인 수비 상대로 스냅부터 공 도착까지 실행한다", () => {
-  const defense: DefenseCall = JSON.parse(readFileSync(new URL("examples/defense_man_free.json", root), "utf8"));
+  const defense: Play = JSON.parse(readFileSync(new URL("examples/defense_man_free.json", root), "utf8"));
   const go = () => simulatePassPlay(smash, defense, { setup, duration: 5, limits });
   const r = go();
   assert.deepEqual(r, go());
@@ -250,7 +252,7 @@ test("패스 러시: 블로커가 막으면 러셔가 QB에 늦게 닿고, 벗�
 });
 
 test("패스 플레이: 시드가 같으면 결과가 같고, 러셔가 블로커를 벗겨 내면 압박이나 색이 나온다", () => {
-  const defense: DefenseCall = JSON.parse(readFileSync(new URL("examples/defense_man_free.json", root), "utf8"));
+  const defense: Play = JSON.parse(readFileSync(new URL("examples/defense_man_free.json", root), "utf8"));
   const go = (seed?: number) => simulatePassPlay(smash, defense, { setup, duration: 5, limits, seed });
   assert.deepEqual(go(3), go(3));
   const calm = go();
@@ -291,7 +293,7 @@ test("지역 수비: 리시버가 없으면 자기 자리로 내려가고, 딥 �
 
 test("Smash: Cover 2에는 코너 루트로 던지고, Cover 3에는 코너 루트를 버린다", () => {
   const run = (file: string) => {
-    const defense: DefenseCall = JSON.parse(readFileSync(new URL(`examples/${file}`, root), "utf8"));
+    const defense: Play = JSON.parse(readFileSync(new URL(`examples/${file}`, root), "utf8"));
     const r = simulatePassPlay(smash, defense, { setup, duration: 5, limits });
     assert.equal(r.defenders.length, 7);
     return r.pass!;
@@ -315,7 +317,7 @@ test("공 반응: 기본값은 params/ball_reaction.json과 같고, 수비수는
 });
 
 test("패스 결과: 시드가 있으면 성공, 실패, 인터셉트 중 하나로 정해지고 비율이 확률과 맞는다", () => {
-  const defense: DefenseCall = JSON.parse(readFileSync(new URL("examples/defense_cover2.json", root), "utf8"));
+  const defense: Play = JSON.parse(readFileSync(new URL("examples/defense_cover2.json", root), "utf8"));
   assert.equal(simulatePassPlay(smash, defense, { setup, duration: 5, limits }).pass!.result, undefined);
   const tally: Record<string, number> = {}; let expected = 0, thrown = 0;
   for (let s = 0; s < 400; s++) {
@@ -325,4 +327,55 @@ test("패스 결과: 시드가 있으면 성공, 실패, 인터셉트 중 하나
   }
   assert.ok(Math.abs((tally.complete ?? 0) - expected) < 0.08 * thrown, `성공 ${tally.complete}, 기대 ${expected.toFixed(0)}`);
   assert.ok((tally.intercepted ?? 0) < 0.06 * thrown && (tally.incomplete ?? 0) > 0);
+});
+
+test("스키마: examples/의 모든 작전이 검사를 통과한다", () => {
+  const files = readdirSync(new URL("examples/", root)).filter((f) => f.endsWith(".json"));
+  assert.ok(files.length >= 7);
+  for (const f of files) assert.deepEqual(playErrors(JSON.parse(readFileSync(new URL(`examples/${f}`, root), "utf8"))), [], f);
+});
+
+test("스키마: 잘못된 작전은 무엇이 틀렸는지 알려 준다", () => {
+  const broken = (edit: (p: any) => void, file = "examples/smash.json") => { const p = JSON.parse(readFileSync(new URL(file, root), "utf8")); edit(p); return playErrors(p).join("\n"); };
+  assert.match(broken((p) => { delete p.formation; }), /"formation"가 없음/);
+  assert.match(broken((p) => { p.assignments[0].task.kind = "rout"; }), /알 수 없는 형식/);
+  assert.match(broken((p) => { p.assignments[0].task.shape.stem.depth = "ten"; }), /stem\.depth: number이어야/);
+  assert.match(broken((p) => { p.assignments[0].slot = "Q"; }), /포메이션에 없는 선수 "Q"/);
+  assert.match(broken((p) => { p.assignments.find((a: any) => a.task.kind === "pass").task.progression = ["LT"]; }), /루트를 뛰는 선수가 아님/);
+  assert.match(broken((p) => { p.assignments[0].task = { kind: "rush" }; }), /수비 작전에서만/);
+  assert.match(broken((p) => { p.assignments[0].task.target = "Z"; }, "examples/defense_man_free.json"), /형식.*에 맞지 않음/);
+  assert.match(broken((p) => { p.assignments[0].task.zone = "deep_third_left"; }, "examples/defense_cover2.json"), /cover2에 없는 구역/);
+});
+
+test("수비 작전: 상대를 번호로 가리키므로 공격 선수의 이름이 달라도 똑같이 동작한다", () => {
+  const defense = loadPlay(new URL("examples/defense_man_free.json", root));
+  const codes = opponentCodes(smash, new Map(simulate(smash, { setup, duration: 0.1, limits }).players.map((p) => [p.slot, p.frames[0].pos])), setup);
+  assert.deepEqual(Object.fromEntries(codes), { B1: "F", L1: "X", L2: "H", R1: "Z", R2: "Y" });
+  // 다른 코치의 작전: 같은 대형인데 선수 이름이 다르다
+  const names: Record<string, string> = { X: "SE", H: "A", Y: "B", Z: "FL", F: "T", QB: "Q1" };
+  const other: Play = JSON.parse(JSON.stringify(smash).replace(/"(slot|anchorSlot)":\s*"(\w+)"/g, (_, k, s) => `"${k}": "${names[s] ?? s}"`));
+  other.assignments.forEach((a) => { if (a.task.kind === "pass") a.task.progression = a.task.progression.map((s) => names[s] ?? s); });
+  assert.deepEqual(playErrors(other), []);
+  const a = simulatePassPlay(smash, defense, { setup, duration: 5, limits }), b = simulatePassPlay(other, defense, { setup, duration: 5, limits });
+  assert.equal(b.pass!.target, names[a.pass!.target]);
+  assert.equal(b.pass!.separationAtArrival, a.pass!.separationAtArrival);
+  assert.deepEqual(b.defenders.map((d) => d.frames[30].pos), a.defenders.map((d) => d.frames[30].pos));
+});
+
+test("수비 작전: 상대 대형에 없는 번호를 맡기면 이유를 알려 준다", () => {
+  const defense = loadPlay(new URL("examples/defense_man_free.json", root));
+  const trips: Play = JSON.parse(JSON.stringify(smash));
+  trips.formation.players.find((p) => p.slot === "H")!.align = { anchor: "slot", anchorSlot: "RT", dx: 3, dy: -1 }; // H를 오른쪽으로 옮긴 3x1
+  assert.throws(() => simulatePassPlay(trips, defense, { setup, duration: 5, limits }), /상대 공격에 L2이\(가\) 없음/);
+});
+
+test("작전 조합: 예제 공격 작전 4개가 수비 3개를 상대로 모두 끝까지 실행된다", () => {
+  const all = readdirSync(new URL("examples/", root)).filter((f) => f.endsWith(".json")).map((f) => loadPlay(new URL(`examples/${f}`, root)));
+  const off = all.filter((p) => p.side === "offense"), def = all.filter((p) => p.side === "defense");
+  assert.equal(off.length * def.length, 12);
+  for (const o of off) for (const d of def) {
+    const r = simulatePassPlay(o, d, { setup, duration: 6, limits });
+    assert.ok(r.pass, `${o.name} vs ${d.name}: 패스가 나오지 않음`);
+    assert.equal(r.defenders.length + r.rushers.length, 11 - (d.name.includes("man") ? 2 : 0));
+  }
 });

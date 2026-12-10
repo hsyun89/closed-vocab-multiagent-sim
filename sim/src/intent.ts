@@ -1,0 +1,242 @@
+// 의도 시험: 작전을 바꾸면 결과가 코치가 예상하는 방향으로 바뀌는지 본다. 기대와 통과 기준은 docs/intent_tests.md에 먼저 적혀 있고, 여기서는 그 기준을 그대로 계산한다.
+// 사용법: node src/intent.ts [--md]   (--md를 주면 문서에 붙일 표를 낸다). 결과는 params/intent_tests.json에 기록한다.
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { AnchoredPoint, Play, Task } from "./types.ts";
+import { loadLimits, type PlayerTrace } from "./sim.ts";
+import { simulatePassPlay, type PassPlayResult } from "./passplay.ts";
+import { simulateRunPlay, type RunPlayResult } from "./runplay.ts";
+import { loadPlay } from "./validate.ts";
+
+const root = new URL("../../", import.meta.url);
+const file = (rel: string) => fileURLToPath(new URL(rel, root));
+const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(file("params/l0_kinematics.json"));
+const ex = (name: string) => loadPlay(file(`examples/${name}.json`));
+export const N_RUN = 1000, N_PASS = 400;
+
+// ---- 작전을 바꾸는 도구 ----
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+/** 작전을 복사해 고친다. */
+export const edit = (play: Play, f: (p: Play) => void): Play => { const p = clone(play); f(p); return p; };
+const task = (p: Play, slot: string) => p.assignments.find((a) => a.slot === slot)!.task as any;
+const player = (p: Play, slot: string) => p.formation.players.find((x) => x.slot === slot)!;
+const swapLR = (s: string) => s.replace(/left|right/g, (m) => (m === "left" ? "right" : "left"));
+const swapCode = (s: string) => s.replace(/^[LR](?=\d)/, (m) => (m === "L" ? "R" : "L"));
+function mirrorPoint(a: AnchoredPoint): AnchoredPoint {
+  if (a.anchor === "opponent") return { ...a, opponent: swapCode(a.opponent!) }; // dx는 안쪽이 +라서 그대로다
+  return { ...a, anchor: swapLR(a.anchor) as AnchoredPoint["anchor"], dx: -a.dx };
+}
+/**
+ * 좌우를 뒤집은 작전. 정렬, 블록 방향, 겨냥점, 맡는 상대의 번호, 구역 이름을 모두 뒤집는다. 루트는 "바깥"이 공에서 먼 쪽이라 저절로 뒤집힌다.
+ * 선수 이름(slot)은 그대로다: 뒤집은 작전의 Z는 원래 Z의 거울상이다.
+ * 한계: 공이 필드 가운데일 때만 맞다. 정확히 공의 x에 선 리시버의 루트와, 공에서 같은 거리에 선 백 두 명의 번호(B1, B2)는 뒤집히지 않는다.
+ */
+export function mirrorPlay(play: Play): Play {
+  return edit(play, (p) => {
+    for (const pl of p.formation.players) pl.align = mirrorPoint(pl.align);
+    for (const a of p.assignments) {
+      const t = a.task as any;
+      if (t.direction) t.direction = swapLR(t.direction);
+      if (t.aimPoint) t.aimPoint = mirrorPoint(t.aimPoint);
+      if (t.target) t.target = swapCode(t.target);
+      if (t.zone) t.zone = swapLR(t.zone);
+      if (t.drop) t.drop = swapLR(t.drop);
+    }
+  });
+}
+
+// ---- 여러 시드로 돌려 재는 것 ----
+const mean = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
+const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? (s[Math.floor((s.length - 1) / 2)] + s[Math.ceil((s.length - 1) / 2)]) / 2 : NaN; };
+const share = <T>(a: T[], f: (x: T) => boolean) => (a.length ? a.filter(f).length / a.length : NaN);
+const at = (tr: PlayerTrace, t: number) => tr.frames[Math.min(tr.frames.length - 1, Math.round(t / 0.1))].pos;
+/** 런의 궤적은 플레이가 끝나면 멈춘다. 그 뒤의 시각을 물으면 마지막 위치가 나오므로, 끝난 플레이인지 먼저 확인한다. */
+const alive = (r: RunPlayResult, t: number) => r.endTime >= t - 1e-9;
+const trace = (list: PlayerTrace[], slot: string) => { const p = list.find((x) => x.slot === slot); if (!p) throw new Error(`선수가 없음: ${slot}`); return p; };
+
+export interface RunSample { r: RunPlayResult; gain: number; crossX: number; crossT: number | undefined }
+/** 넘는 지점: 볼캐리어가 스크리미지 라인을 넘는 순간의 좌우 위치(공 기준, 오른쪽 +). 못 넘으면 쓰러진 곳. */
+function crossing(r: RunPlayResult): { x: number; t: number | undefined } {
+  const f = trace(r.players, r.carrier).frames, k = f.findIndex((fr, i) => i * 0.1 >= r.handoffTime && fr.pos.y >= SETUP.losY);
+  if (k <= 0) return { x: f[f.length - 1].pos.x - SETUP.ballX, t: r.gain > 0 ? r.endTime : undefined }; // 궤적은 0.1초 간격이라 마지막 0.1초 안에 넘은 경우는 끝난 시각으로 친다
+  const a = f[k - 1].pos, b = f[k].pos, u = b.y === a.y ? 1 : (SETUP.losY - a.y) / (b.y - a.y);
+  return { x: a.x + (b.x - a.x) * u - SETUP.ballX, t: +(k * 0.1).toFixed(1) };
+}
+const runCache = new Map<string, RunSample[]>();
+export function runs(play: Play, defense: Play): RunSample[] {
+  const key = JSON.stringify([play, defense]);
+  if (!runCache.has(key)) runCache.set(key, Array.from({ length: N_RUN }, (_, k) => {
+    const r = simulateRunPlay(play, defense, { setup: SETUP, duration: 12, limits: LIMITS, seed: 7919 + k }), c = crossing(r);
+    return { r, gain: r.gain, crossX: c.x, crossT: c.t };
+  }));
+  return runCache.get(key)!;
+}
+const passCache = new Map<string, PassPlayResult[]>();
+export function passes(play: Play, defense: Play): PassPlayResult[] {
+  const key = JSON.stringify([play, defense]);
+  if (!passCache.has(key)) passCache.set(key, Array.from({ length: N_PASS }, (_, k) => simulatePassPlay(play, defense, { setup: SETUP, duration: 6, limits: LIMITS, seed: 7919 + k })));
+  return passCache.get(key)!;
+}
+const thrown = (rs: PassPlayResult[]) => rs.filter((r) => r.pass);
+const targetShare = (rs: PassPlayResult[], slots: string[]) => share(thrown(rs), (r) => slots.includes(r.pass!.target));
+const throwTime = (rs: PassPlayResult[]) => mean(thrown(rs).map((r) => r.pass!.throwTime));
+const pct = (x: number) => `${(100 * x).toFixed(0)}%`, yd = (x: number) => `${x.toFixed(1)}야드`;
+
+// ---- 시험 ----
+export interface IntentTest { id: string; title: string; run: () => { pass: boolean; measured: string } }
+const OL = ["LT", "LG", "C", "RG", "RT"];
+
+export function intentTests(): IntentTest[] {
+  const iz = ex("inside_zone"), oz = ex("outside_zone"), power = ex("power");
+  const smash = ex("smash"), curl = ex("curl_flat"), slant = ex("slant_flat"), verts = ex("four_verticals");
+  const c2 = ex("defense_cover2"), c3 = ex("defense_cover3"), c1 = ex("defense_man_free");
+  const lateralAt1s = (play: Play) => OL.map((s) => mean(runs(play, c3).map(({ r }) => at(trace(r.players, s), 1.0).x - trace(r.players, s).frames[0].pos.x)));
+  return [
+    { id: "R1", title: "Inside Zone을 좌우로 뒤집어도 같은 플레이", run: () => {
+      const a = runs(iz, c3), b = runs(mirrorPlay(iz), mirrorPlay(c3));
+      const dg = Math.abs(mean(a.map((s) => s.gain)) - mean(b.map((s) => s.gain))), dx = Math.abs(median(a.map((s) => s.crossX)) + median(b.map((s) => s.crossX)));
+      return { pass: dg <= 0.5 && dx <= 0.5, measured: `평균 야드의 차 ${yd(dg)}, 넘는 지점 중앙값의 합 ${yd(dx)}` };
+    } },
+    { id: "R2", title: "겨냥점을 3야드 옮기면 구멍이 따라간다", run: () => {
+      const moved = edit(iz, (p) => { task(p, "F").aimPoint.dx += 3; });
+      const d = median(runs(moved, c3).map((s) => s.crossX)) - median(runs(iz, c3).map((s) => s.crossX));
+      return { pass: d >= 1.5, measured: `넘는 지점 중앙값이 ${yd(d)} 오른쪽으로` };
+    } },
+    { id: "R3", title: "Outside Zone에서 라인 다섯 명이 옆걸음한다", run: () => {
+      const o = lateralAt1s(oz), i = lateralAt1s(iz), d = mean(o) - mean(i);
+      return { pass: o.every((x) => x >= 0.5) && d >= 0.5, measured: `1.0초 뒤 오른쪽 이동: Outside Zone ${o.map((x) => x.toFixed(1)).join(" / ")} (LT~RT), 평균이 Inside Zone보다 ${yd(d)} 큼` };
+    } },
+    { id: "R4", title: "Outside Zone은 더 바깥으로 달린다", run: () => {
+      const d = median(runs(oz, c3).map((s) => s.crossX)) - median(runs(iz, c3).map((s) => s.crossX));
+      return { pass: d >= 2, measured: `넘는 지점 중앙값이 ${yd(d)} 바깥` };
+    } },
+    { id: "R5", title: "Inside Zone에는 컷백이 있고 Power에는 드물다", run: () => {
+      const back = (rs: RunSample[]) => share(rs.filter((s) => s.crossT !== undefined), (s) => s.crossX < 0), a = back(runs(iz, c3)), b = back(runs(power, c3));
+      return { pass: a >= 0.1 && a - b >= 0.05, measured: `스크리미지 라인을 넘은 런 중 센터 반대쪽으로 넘은 비율: Inside Zone ${pct(a)}, Power ${pct(b)}` };
+    } },
+    { id: "R6", title: "Power에서 반대쪽 가드가 풀한다", run: () => {
+      const live = runs(power, c3).filter(({ r }) => alive(r, 2.0)), a = share(live, ({ r }) => at(trace(r.players, "LG"), 2.0).x - SETUP.ballX >= 2);
+      return { pass: a >= 0.9, measured: `2.0초까지 이어진 플레이 ${live.length}개 중 LG가 공보다 2야드 이상 오른쪽인 비율 ${pct(a)}` };
+    } },
+    { id: "R7", title: "Power에서 풀한 가드가 엔드를 킥아웃한다", run: () => {
+      const a = share(runs(power, c3), ({ r, crossT }) => {
+        const t = Math.min(crossT ?? 2.5, r.endTime), re = at(trace(r.defenders, "RE"), t);
+        const near = r.players.filter((p) => p.slot !== r.carrier && p.position !== "QB").map((p) => ({ slot: p.slot, d: Math.hypot(at(p, t).x - re.x, at(p, t).y - re.y) })).sort((x, y) => x.d - y.d)[0];
+        return near.slot === "LG";
+      });
+      return { pass: a >= 0.7, measured: `RE에 가장 가까운 블로커가 LG인 시드 ${pct(a)}` };
+    } },
+    { id: "R8", title: "Power의 구멍은 다운 블록과 킥아웃 사이", run: () => {
+      const m = median(runs(power, c3).map((s) => s.crossX));
+      return { pass: m >= 1.5 && m <= 5, measured: `넘는 지점 중앙값 ${m >= 0 ? "+" : ""}${yd(m)}` };
+    } },
+    { id: "R9", title: "박스에 수비수를 더 넣으면 덜 나간다", run: () => {
+      const loaded = edit(c3, (p) => { player(p, "N").align = { anchor: "ball", dx: -6, dy: 3 }; player(p, "SS").align = { anchor: "ball", dx: 6, dy: 3 }; });
+      const d = mean(runs(iz, c3).map((s) => s.gain)) - mean(runs(iz, loaded).map((s) => s.gain));
+      return { pass: d >= 0.5, measured: `평균 야드가 ${yd(d)} 줄어듦` };
+    } },
+    { id: "R10", title: "Inside Zone 대 Cover 1은 보통의 런", run: () => {
+      const g = runs(iz, c1).map((s) => s.gain), m = mean(g), t = share(g, (x) => x >= 10);
+      return { pass: m >= 3 && m <= 6 && t <= 0.15, measured: `평균 ${yd(m)}, 10야드 이상 ${pct(t)}` };
+    } },
+    { id: "R11", title: "블록 임무를 지운 가드는 막지 않는다", run: () => {
+      const without = edit(iz, (p) => { p.assignments = p.assignments.filter((a) => a.slot !== "RG"); });
+      const d = mean(runs(iz, c3).map((s) => s.gain)) - mean(runs(without, c3).map((s) => s.gain));
+      return { pass: d >= 0.5, measured: `평균 야드가 ${yd(d)} 줄어듦` };
+    } },
+    { id: "P1", title: "Smash는 Cover 2에서 코너 루트로 간다", run: () => {
+      const a = targetShare(passes(smash, c2), ["Y", "H"]), b = targetShare(passes(smash, c3), ["Y", "H"]);
+      return { pass: a - b >= 0.3, measured: `코너 루트 비율: Cover 2 ${pct(a)}, Cover 3 ${pct(b)}` };
+    } },
+    { id: "P2", title: "Smash 대 Cover 3은 Hitch로 간다", run: () => {
+      const rs = passes(smash, c3), h = targetShare(rs, ["X", "Z"]), f = targetShare(rs, ["F"]);
+      return { pass: h > f, measured: `Hitch ${pct(h)}, 체크다운 ${pct(f)}` };
+    } },
+    { id: "P3", title: "Curl-Flat 대 Cover 3은 Curl이나 Out으로 간다", run: () => {
+      const a = targetShare(passes(curl, c3), ["X", "Z", "H", "Y"]);
+      return { pass: a >= 0.8, measured: `Curl과 Out ${pct(a)}` };
+    } },
+    { id: "P4", title: "Four Verticals 대 Cover 3은 Seam으로 간다", run: () => {
+      const a = targetShare(passes(verts, c3), ["H", "Y"]);
+      return { pass: a >= 0.5, measured: `Seam ${pct(a)}` };
+    } },
+    { id: "P5", title: "Four Verticals 대 Cover 2는 수직 루트로 간다", run: () => {
+      const a = targetShare(passes(verts, c2), ["X", "Z", "H", "Y"]);
+      return { pass: a >= 0.4, measured: `수직 루트 ${pct(a)}` };
+    } },
+    { id: "P6", title: "Slant-Flat 대 Cover 2는 Slant로 간다", run: () => {
+      const a = targetShare(passes(slant, c2), ["X", "Z"]);
+      return { pass: a >= 0.6, measured: `Slant ${pct(a)}` };
+    } },
+    { id: "P7", title: "Smash를 좌우로 뒤집어도 같은 플레이", run: () => {
+      // 뒤집은 작전에서도 선수 이름은 그대로이므로(뒤집은 Z가 원래 Z의 거울상) 같은 이름끼리 비교한다
+      const comp = (rs: PassPlayResult[]) => share(thrown(rs), (r) => r.pass!.result === "complete");
+      const diff = [c3, c2].map((def) => { const a = passes(smash, def), b = passes(mirrorPlay(smash), mirrorPlay(def)); return { d: Math.max(...["X", "Z", "H", "Y", "F"].map((s) => Math.abs(targetShare(a, [s]) - targetShare(b, [s])))), dc: Math.abs(comp(a) - comp(b)) }; });
+      const d = Math.max(...diff.map((x) => x.d)), dc = Math.max(...diff.map((x) => x.dc));
+      return { pass: d <= 0.05 && dc <= 0.04, measured: `타깃별 비율의 가장 큰 차 ${(100 * d).toFixed(1)}%p, 성공률의 차 ${(100 * dc).toFixed(1)}%p (Cover 3과 Cover 2 중 큰 쪽)` };
+    } },
+    { id: "P8", title: "읽기 순서를 Hitch 먼저로 바꾸면 Hitch에 던진다", run: () => {
+      const a = targetShare(passes(edit(smash, (p) => { task(p, "QB").progression = ["Z", "Y", "F"]; }), c3), ["Z"]);
+      return { pass: a >= 0.5, measured: `Z(Hitch) ${pct(a)}` };
+    } },
+    { id: "P9", title: "Curl을 4야드 깊게 하면 더 늦게 던진다", run: () => {
+      const deep = edit(curl, (p) => { for (const s of ["X", "Z"]) task(p, s).shape.stem.depth = 16; });
+      const d = throwTime(passes(deep, c3)) - throwTime(passes(curl, c3));
+      return { pass: d >= 0.2, measured: `던지는 시각이 ${d.toFixed(2)}초 늦어짐` };
+    } },
+    { id: "P10", title: "블리츠하면 압박이 늘어난다", run: () => {
+      const blitz = edit(c1, (p) => { p.assignments.find((a) => a.slot === "W")!.task = { kind: "rush" } as Task; });
+      const pr = (rs: PassPlayResult[]) => share(rs, (r) => r.pressureTime !== undefined), d = pr(passes(smash, blitz)) - pr(passes(smash, c1));
+      return { pass: d >= 0.05, measured: `압박 비율(드롭백 대비)이 ${(100 * d).toFixed(0)}%p 늘어남` };
+    } },
+    { id: "P11", title: "코너백이 붙으면 Hitch가 덜 열린다", run: () => {
+      const press = edit(c1, (p) => { for (const s of ["LC", "RC"]) player(p, s).align.dy = 1.5; });
+      const hit = (rs: PassPlayResult[]) => thrown(rs).filter((r) => ["X", "Z"].includes(r.pass!.target)), sep = (rs: PassPlayResult[]) => mean(hit(rs).map((r) => r.pass!.separationAtArrival));
+      const a = passes(smash, c1), b = passes(smash, press), ds = sep(a) - sep(b), dh = targetShare(a, ["X", "Z"]) - targetShare(b, ["X", "Z"]);
+      return { pass: ds >= 0.5 || dh >= 0.2, measured: `Hitch의 도착 때 거리가 ${Number.isNaN(ds) ? "(던진 Hitch 없음)" : yd(ds)} 줄고, Hitch 비율이 ${(100 * dh).toFixed(0)}%p 줄어듦` };
+    } },
+    { id: "Y1", title: "Slant는 Hitch보다 잡은 뒤 더 나간다", run: () => {
+      const yac = (rs: PassPlayResult[], slots: string[]) => thrown(rs).filter((r) => r.pass!.result === "complete" && slots.includes(r.pass!.target)).map((r) => (r as any).afterCatch?.yards as number | undefined);
+      const s = yac(passes(slant, c2), ["X", "Z"]), h = yac(passes(smash, c1), ["X", "Z"]);
+      if (!s.length || !h.length || s.some((x) => x === undefined) || h.some((x) => x === undefined)) return { pass: false, measured: "잡은 뒤의 전진이 없음 (기능 없음)" };
+      const a = mean(s as number[]), b = mean(h as number[]);
+      return { pass: a >= 2 && a - b >= 1, measured: `잡은 뒤 전진: Slant ${yd(a)}, Hitch ${yd(b)}` };
+    } },
+    { id: "Y2", title: "Flat은 얕게 잡아도 야드가 난다", run: () => {
+      const g = thrown(passes(slant, c3)).filter((r) => r.pass!.result === "complete" && ["H", "Y"].includes(r.pass!.target)).map((r) => (r as any).afterCatch?.gain as number | undefined);
+      if (!g.length || g.some((x) => x === undefined)) return { pass: false, measured: "잡은 뒤의 전진이 없음 (기능 없음)" };
+      const a = mean(g as number[]);
+      return { pass: a >= 3, measured: `성공한 Flat의 얻은 야드 평균 ${yd(a)}` };
+    } },
+    { id: "D1", title: "플레이 액션에 라인배커가 끌려 올라온다", run: () => {
+      const depth = (play: Play) => mean(passes(play, c3).flatMap((r) => ["W", "M"].map((s) => at(trace(r.defenders, s), 1.5).y - SETUP.losY)));
+      const d = depth(curl) - depth(edit(curl, (p) => { task(p, "QB").drop = "play_action"; }));
+      return { pass: d >= 1, measured: `1.5초에 훅 수비수의 깊이가 ${yd(d)} 얕아짐` };
+    } },
+    { id: "D2", title: "롤아웃하면 QB가 옆으로 나가서 던진다", run: () => {
+      const rs = thrown(passes(edit(curl, (p) => { task(p, "QB").drop = "rollout_right"; }), c3));
+      const x = mean(rs.map((r) => at(trace(r.players, "QB"), r.pass!.throwTime).x - SETUP.ballX));
+      return { pass: x >= 4, measured: `던지는 순간 QB는 공보다 ${yd(x)} 오른쪽` };
+    } },
+    { id: "D3", title: "맡을 사람이 없는 블리츠에는 핫 리드로 던진다", run: () => {
+      const blitz = edit(c1, (p) => { for (const s of ["W", "N"]) p.assignments.find((a) => a.slot === s)!.task = { kind: "rush" } as Task; });
+      const rs = passes(smash, blitz), z = targetShare(rs, ["Z"]), t = throwTime(rs);
+      return { pass: z >= 0.6 && t <= 2.0, measured: `Z ${pct(z)}, 던지는 시각 평균 ${t.toFixed(2)}초` };
+    } },
+  ];
+}
+
+export function runIntentTests(only?: string[]) {
+  return intentTests().filter((t) => !only || only.includes(t.id)).map((t) => {
+    try { return { id: t.id, title: t.title, ...t.run() }; }
+    catch (e) { return { id: t.id, title: t.title, pass: false, measured: `실행 실패: ${(e as Error).message}` }; }
+  });
+}
+
+if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
+  const res = runIntentTests(), passed = res.filter((r) => r.pass).length;
+  if (process.argv.includes("--md")) { console.log("| 번호 | 시험 | 결과 | 잰 값 |\n|---|---|---|---|"); for (const r of res) console.log(`| ${r.id} | ${r.title} | ${r.pass ? "통과" : "**실패**"} | ${r.measured} |`); }
+  else for (const r of res) console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.id.padEnd(4)} ${r.title}  →  ${r.measured}`);
+  console.log(`\n${passed} / ${res.length} 통과 (${(100 * passed / res.length).toFixed(0)}%)`);
+  writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res }, null, 1) + "\n");
+}

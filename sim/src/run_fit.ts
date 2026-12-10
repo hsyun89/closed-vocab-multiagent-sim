@@ -12,7 +12,7 @@ import { limits, localPath, mean, quantile, root } from "./realroutes.ts";
 
 interface Raw { formation: string; handoff: number; contact: number | null; end: number; gain: number;
   carrier: { pos: string; path: [number, number][] }; offense: { pos: string; path: [number, number][] }[]; defense: { pos: string; path: [number, number][] }[] }
-const v = (p: [number, number]): Vec => ({ x: -p[1], y: p[0] }); // 데이터(x 공격 방향, y 왼쪽 +) → 시뮬레이터(x 오른쪽 +, y 공격 방향)
+const v = (p: [number, number]): Vec => ({ x: p[1], y: p[0] }); // 데이터(x 공격 방향, y 오른쪽 +) → 시뮬레이터(x 오른쪽 +, y 공격 방향)
 const GROUP: Record<string, string> = { C: "OL", G: "OL", T: "OL", OT: "OL", OG: "OL", TE: "TE", WR: "WR", RB: "S", HB: "S", FB: "LB", QB: "TE",
   DE: "EDGE", DT: "DL", NT: "DL", OLB: "LB", ILB: "LB", MLB: "LB", LB: "LB", CB: "CB", DB: "CB", FS: "S", SS: "S", S: "S" };
 const lim = (pos: string) => limits[GROUP[pos] ?? "LB"];
@@ -115,6 +115,9 @@ base("defenders, position error", eDef, still(test, (pl) => pl.def), 0);
 for (const c of ["front", "lb", "back"] as const) base(`   ${c}`, lossDef(rule, test, c), still(test, (pl) => pl.def.filter((d) => d.cls === c)), 0);
 base("blockers, position error", eBlk, still(test, (pl) => pl.off), 0);
 console.log(`${"carrier after the handoff".padEnd(34)} ${eCar.toFixed(2)} yd (keeps the handoff velocity ${straight.toFixed(2)})`);
+// 넘는 지점: 볼캐리어가 핸드오프 뒤 스크리미지 라인을 넘는 순간의 좌우 위치(공 기준, 오른쪽 +). 못 넘으면 플레이가 끝난 곳
+const crossAt = (path: Vec[], h: number): number => { for (let k = Math.max(1, h); k < path.length; k++) if (path[k].y >= 0) { const a = path[k - 1], b = path[k], u = b.y === a.y ? 1 : -a.y / (b.y - a.y); return a.x + (b.x - a.x) * Math.min(1, Math.max(0, u)); } return path[path.length - 1].x; };
+const corr = (a: number[], b: number[]) => { const ma = mean(a), mb = mean(b); let n = 0, da = 0, db = 0; a.forEach((x, i) => { n += (x - ma) * (b[i] - mb); da += (x - ma) ** 2; db += (b[i] - mb) ** 2; }); return +(n / Math.sqrt(da * db)).toFixed(3); };
 const SEEDS = [1, 2, 3];
 const sims = SEEDS.flatMap((sd) => test.map((pl, k) => full(pl, rule, sd * 100003 + k)));
 const realGain = test.map((pl) => pl.s.gain), simGain = sims.map((r) => r.gain);
@@ -126,10 +129,21 @@ const fullRes = {
   first_contact_time: { real: qs(rc.map((pl) => pl.s.contact! / 10)), sim: qs(sc.map((r) => r.contactTime!)) },
   first_contact_depth: { real: qs(rc.map((pl) => pl.car[pl.s.contact!].y)), sim: qs(sc.map((r) => r.contactY!)) },
   play_duration: { real: qs(test.map((pl) => pl.s.end / 10)), sim: qs(sims.map((r) => r.endTime)) },
-  per_play_gain_corr: (() => { const a = test.map((pl, k) => mean(SEEDS.map((_, s) => sims[s * test.length + k].gain))), ma = mean(a), mb = mean(realGain); let n = 0, da = 0, db = 0; a.forEach((x, i) => { n += (x - ma) * (realGain[i] - mb); da += (x - ma) ** 2; db += (realGain[i] - mb) ** 2; }); return +(n / Math.sqrt(da * db)).toFixed(3); })(),
+  crossing_point: (() => {
+    const real = test.map((pl) => crossAt(pl.car, pl.s.handoff)), sim = test.map((pl, k) => SEEDS.map((_, s) => crossAt(sims[s * test.length + k].carrier, pl.s.handoff)));
+    // 기준선: 핸드오프 때의 속도로 직진해서 스크리미지 라인에 닿는 곳, 그리고 모든 런이 공 자리로 넘는다고 찍기
+    const straight = test.map((pl) => { const h = pl.s.handoff, p = pl.car[h], v0 = velAt(pl.car, h); return Math.max(-26, Math.min(26, v0.y > 0.5 && p.y < 0 ? p.x + (v0.x * -p.y) / v0.y : p.x)); });
+    const err = (est: number[]) => +mean(est.map((x, i) => Math.abs(x - real[i]))).toFixed(2);
+    return { real_abs_quantiles: qs(real.map(Math.abs)), error: { sim: +mean(sim.map((xs, i) => mean(xs.map((x) => Math.abs(x - real[i]))))).toFixed(2), straight_from_handoff: err(straight), always_at_ball: err(real.map(() => 0)) },
+      corr: { sim: corr(sim.map((xs) => mean(xs)), real), straight_from_handoff: corr(straight, real) }, same_side: { sim: share(sim.flatMap((xs, i) => xs.map((x) => (Math.abs(real[i]) < 1 ? NaN : x * real[i]))).filter((x) => !Number.isNaN(x)), (x) => x > 0), straight_from_handoff: share(straight.map((x, i) => (Math.abs(real[i]) < 1 ? NaN : x * real[i])).filter((x) => !Number.isNaN(x)), (x) => x > 0) } };
+  })(),
+  per_play_gain_corr: corr(test.map((_, k) => mean(SEEDS.map((_, s) => sims[s * test.length + k].gain))), realGain),
+  // 비교 기준은 params/run_predictability.json: 실제 야드를 스냅 전과 핸드오프 때의 정보로 선형 회귀하면 상관 0.09, 15야드에서 자르면 0.18, 순위 상관 0.18
+  per_play_gain_corr_capped_at_15: corr(test.map((_, k) => mean(SEEDS.map((_, s) => Math.min(15, sims[s * test.length + k].gain)))), realGain.map((x) => Math.min(15, x))),
+  per_play_gain_rank_corr: (() => { const rank = (a: number[]) => { const o = a.map((x, i) => [x, i]).sort((p, q) => p[0] - q[0]), r = new Array<number>(a.length); o.forEach(([, i], k) => { r[i] = k; }); return r; }; return corr(rank(test.map((_, k) => mean(SEEDS.map((_, s) => sims[s * test.length + k].gain)))), rank(realGain)); })(),
 };
 console.log("full play from the real snap positions (p10/25/50/75/90):");
-for (const [k, o] of Object.entries(fullRes)) console.log(`   ${k.padEnd(22)} ${typeof o === "number" ? o : `real ${JSON.stringify(o.real)}   sim ${JSON.stringify(o.sim)}`}`);
+for (const [k, o] of Object.entries(fullRes)) console.log(`   ${k.padEnd(22)} ${typeof o === "number" ? o : "real" in o ? `real ${JSON.stringify(o.real)}   sim ${JSON.stringify(o.sim)}` : JSON.stringify(o)}`);
 if (!process.argv.includes("--eval")) {
   writeFileSync(new URL("params/run_play.json", root), JSON.stringify({ note: "런 플레이 규칙. sim/src/run_fit.ts가 2017 시즌 핸드오프 런의 절반에 맞추고 나머지 절반으로 잰 값이다. 단위는 초, 야드, yd/s.",
     rule, n_fit: fitSet.length, n_held_out: test.length,

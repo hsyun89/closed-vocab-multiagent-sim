@@ -1,0 +1,173 @@
+{
+ "note": "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다.",
+ "seeds": {
+  "run": 1000,
+  "pass": 400
+ },
+ "passed": 12,
+ "total": 27,
+ "tests": [
+  {
+   "id": "R1",
+   "title": "Inside Zone을 좌우로 뒤집어도 같은 플레이",
+   "pass": true,
+   "measured": "평균 야드의 차 0.0야드, 넘는 지점 중앙값의 합 0.0야드"
+  },
+  {
+   "id": "R2",
+   "title": "겨냥점을 3야드 옮기면 구멍이 따라간다",
+   "pass": false,
+   "measured": "넘는 지점 중앙값이 1.4야드 오른쪽으로"
+  },
+  {
+   "id": "R3",
+   "title": "Outside Zone에서 라인 다섯 명이 옆걸음한다",
+   "pass": false,
+   "measured": "1.0초 뒤 오른쪽 이동: Outside Zone -0.9 / 0.6 / -0.9 / -0.1 / 1.2 (LT~RT), 평균이 Inside Zone보다 0.0야드 큼"
+  },
+  {
+   "id": "R4",
+   "title": "Outside Zone은 더 바깥으로 달린다",
+   "pass": false,
+   "measured": "넘는 지점 중앙값이 1.4야드 바깥"
+  },
+  {
+   "id": "R5",
+   "title": "Inside Zone에는 컷백이 있고 Power에는 드물다",
+   "pass": false,
+   "measured": "스크리미지 라인을 넘은 런 중 센터 반대쪽으로 넘은 비율: Inside Zone 0%, Power 0%"
+  },
+  {
+   "id": "R6",
+   "title": "Power에서 반대쪽 가드가 풀한다",
+   "pass": false,
+   "measured": "2.0초까지 이어진 플레이 904개 중 LG가 공보다 2야드 이상 오른쪽인 비율 0%"
+  },
+  {
+   "id": "R7",
+   "title": "Power에서 풀한 가드가 엔드를 킥아웃한다",
+   "pass": false,
+   "measured": "RE에 가장 가까운 블로커가 LG인 시드 1%"
+  },
+  {
+   "id": "R8",
+   "title": "Power의 구멍은 다운 블록과 킥아웃 사이",
+   "pass": true,
+   "measured": "넘는 지점 중앙값 +2.9야드"
+  },
+  {
+   "id": "R9",
+   "title": "박스에 수비수를 더 넣으면 덜 나간다",
+   "pass": false,
+   "measured": "평균 야드가 0.4야드 줄어듦"
+  },
+  {
+   "id": "R10",
+   "title": "Inside Zone 대 Cover 1은 보통의 런",
+   "pass": true,
+   "measured": "평균 4.4야드, 10야드 이상 9%"
+  },
+  {
+   "id": "R11",
+   "title": "블록 임무를 지운 가드는 막지 않는다",
+   "pass": false,
+   "measured": "평균 야드가 0.0야드 줄어듦"
+  },
+  {
+   "id": "P1",
+   "title": "Smash는 Cover 2에서 코너 루트로 간다",
+   "pass": true,
+   "measured": "코너 루트 비율: Cover 2 79%, Cover 3 0%"
+  },
+  {
+   "id": "P2",
+   "title": "Smash 대 Cover 3은 Hitch로 간다",
+   "pass": false,
+   "measured": "Hitch 0%, 체크다운 100%"
+  },
+  {
+   "id": "P3",
+   "title": "Curl-Flat 대 Cover 3은 Curl이나 Out으로 간다",
+   "pass": true,
+   "measured": "Curl과 Out 87%"
+  },
+  {
+   "id": "P4",
+   "title": "Four Verticals 대 Cover 3은 Seam으로 간다",
+   "pass": true,
+   "measured": "Seam 77%"
+  },
+  {
+   "id": "P5",
+   "title": "Four Verticals 대 Cover 2는 수직 루트로 간다",
+   "pass": false,
+   "measured": "수직 루트 0%"
+  },
+  {
+   "id": "P6",
+   "title": "Slant-Flat 대 Cover 2는 Slant로 간다",
+   "pass": true,
+   "measured": "Slant 99%"
+  },
+  {
+   "id": "P7",
+   "title": "Smash를 좌우로 뒤집어도 같은 플레이",
+   "pass": true,
+   "measured": "타깃별 비율의 가장 큰 차 0.0%p, 성공률의 차 0.0%p (Cover 3과 Cover 2 중 큰 쪽)"
+  },
+  {
+   "id": "P8",
+   "title": "읽기 순서를 Hitch 먼저로 바꾸면 Hitch에 던진다",
+   "pass": true,
+   "measured": "Z(Hitch) 94%"
+  },
+  {
+   "id": "P9",
+   "title": "Curl을 4야드 깊게 하면 더 늦게 던진다",
+   "pass": true,
+   "measured": "던지는 시각이 0.39초 늦어짐"
+  },
+  {
+   "id": "P10",
+   "title": "블리츠하면 압박이 늘어난다",
+   "pass": true,
+   "measured": "압박 비율(드롭백 대비)이 9%p 늘어남"
+  },
+  {
+   "id": "P11",
+   "title": "코너백이 붙으면 Hitch가 덜 열린다",
+   "pass": true,
+   "measured": "Hitch의 도착 때 거리가 (던진 Hitch 없음) 줄고, Hitch 비율이 72%p 줄어듦"
+  },
+  {
+   "id": "Y1",
+   "title": "Slant는 Hitch보다 잡은 뒤 더 나간다",
+   "pass": false,
+   "measured": "잡은 뒤의 전진이 없음 (기능 없음)"
+  },
+  {
+   "id": "Y2",
+   "title": "Flat은 얕게 잡아도 야드가 난다",
+   "pass": false,
+   "measured": "잡은 뒤의 전진이 없음 (기능 없음)"
+  },
+  {
+   "id": "D1",
+   "title": "플레이 액션에 라인배커가 끌려 올라온다",
+   "pass": false,
+   "measured": "1.5초에 훅 수비수의 깊이가 0.0야드 얕아짐"
+  },
+  {
+   "id": "D2",
+   "title": "롤아웃하면 QB가 옆으로 나가서 던진다",
+   "pass": false,
+   "measured": "던지는 순간 QB는 공보다 0.0야드 오른쪽"
+  },
+  {
+   "id": "D3",
+   "title": "맡을 사람이 없는 블리츠에는 핫 리드로 던진다",
+   "pass": false,
+   "measured": "Z 0%, 던지는 시각 평균 2.02초"
+  }
+ ]
+}

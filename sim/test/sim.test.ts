@@ -17,6 +17,8 @@ import { loadPlay, playErrors } from "../src/validate.ts";
 import { opponentCodes } from "../src/defense.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
 
+import { intentTests, mirrorPlay, runIntentTests } from "../src/intent.ts";
+
 const root = new URL("../../", import.meta.url);
 const limits = loadLimits(new URL("params/l0_kinematics.json", root).pathname.replace(/^\/(\w:)/, "$1"));
 const smash: Play = JSON.parse(readFileSync(new URL("examples/smash.json", root), "utf8"));
@@ -376,7 +378,7 @@ test("작전 조합: 예제 공격 작전 4개가 수비 3개를 상대로 모�
   for (const o of off) for (const d of def) {
     const r = simulatePassPlay(o, d, { setup, duration: 6, limits });
     assert.ok(r.pass, `${o.name} vs ${d.name}: 패스가 나오지 않음`);
-    assert.equal(r.defenders.length + r.rushers.length, 11 - (d.name.includes("man") ? 2 : 0));
+    assert.equal(r.defenders.length + r.rushers.length, 11);
   }
 });
 
@@ -455,4 +457,28 @@ test("런 플레이: Inside Zone을 수비 작전과 함께 실행하면 실제�
   assert.ok(mean > 2 && mean < 7, `평균 ${mean.toFixed(2)}야드`);
   assert.ok(gains[150] > 1 && gains[150] < 6, `중앙값 ${gains[150].toFixed(2)}야드`);
   assert.throws(() => simulateRunPlay(smash, c3, opt), /carry/);
+});
+
+test("의도 시험: 27개가 등록돼 있고, 기록된 결과가 지금 코드와 같다 (R10과 P8만 다시 돌린다)", () => {
+  const rec = JSON.parse(readFileSync(new URL("params/intent_tests.json", root), "utf8")) as { passed: number; total: number; tests: { id: string; pass: boolean; measured: string }[] };
+  assert.equal(intentTests().length, 27); assert.equal(rec.total, 27);
+  assert.equal(rec.passed, rec.tests.filter((t) => t.pass).length);
+  assert.deepEqual(rec.tests.map((t) => t.id), intentTests().map((t) => t.id));
+  for (const r of runIntentTests(["R10", "P8"])) {
+    const was = rec.tests.find((t) => t.id === r.id)!;
+    assert.equal(r.pass, was.pass, r.id); assert.equal(r.measured, was.measured, r.id);
+  }
+});
+
+test("좌우를 뒤집은 패스 작전은 거울상으로 실행된다 (두 명이 한 러셔를 막을 때도)", () => {
+  const c2 = loadPlay(new URL("examples/defense_cover2.json", root).pathname.replace(/^\/(\w:)/, "$1"));
+  const opt = { setup, duration: 6, limits };
+  for (let seed = 1; seed <= 25; seed++) {
+    const a = simulatePassPlay(smash, c2, { ...opt, seed }), b = simulatePassPlay(mirrorPlay(smash), mirrorPlay(c2), { ...opt, seed });
+    assert.equal(a.pass?.target, b.pass?.target, `시드 ${seed}`); assert.equal(a.pass?.result, b.pass?.result, `시드 ${seed}`);
+    for (const p of a.players) {
+      const q = b.players.find((x) => x.slot === p.slot)!, fa = p.frames[p.frames.length - 1].pos, fb = q.frames[q.frames.length - 1].pos;
+      assert.ok(Math.abs(fa.x - setup.ballX + (fb.x - setup.ballX)) < 1e-6 && Math.abs(fa.y - fb.y) < 1e-6, `시드 ${seed} ${p.slot}`);
+    }
+  }
 });

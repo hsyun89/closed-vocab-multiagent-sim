@@ -29,6 +29,11 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 - [docs/research.md](docs/research.md): 연구 노트 (수학 모델, 알고리즘, 검증 방법)
 - [schema/play.schema.json](schema/play.schema.json): 플레이북 DSL 스키마 초안 (공격과 수비 공통)
 
+## 지금 하는 일
+
+- [docs/research_graph.md](docs/research_graph.md): 작업 그래프. 질문 단위의 노드, 통과 기준, 상태, 다음에 할 일
+- [docs/intent_tests.md](docs/intent_tests.md): 의도 시험. 작전을 바꾸면 결과가 코치의 예상대로 바뀌는지 보는 시험 모음과 통과율
+
 ## 로드맵
 
 1. DSL과 플레이북 에디터 (선 인식, 확인 칩, 정적 분석)
@@ -42,7 +47,7 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 - [docs/l0_calibration.md](docs/l0_calibration.md): 포지션별 운동 파라미터 보정
 - [docs/route_templates.md](docs/route_templates.md): 루트 템플릿과 선 인식 방식 검증
 - [params/](params/): 시뮬레이터가 읽을 수치 (운동 파라미터, 루트 기본 모양)
-- [examples/](examples/): 스키마로 쓴 작전 예시. 공격 4개(Smash, Slant-Flat, Curl-Flat, Four Verticals)와 수비 3개(Cover 2, Cover 3, 대인)
+- [examples/](examples/): 스키마로 쓴 작전 예시. 패스 4개(Smash, Slant-Flat, Curl-Flat, Four Verticals), 런 3개(Inside Zone, Outside Zone, Power), 수비 3개(Cover 2, Cover 3, 대인)
 
 `data/` 폴더는 저장소에 올리지 않습니다. 데이터 출처는 nflverse 공개 릴리스와 NFL Big Data Bowl(Kaggle)입니다.
 

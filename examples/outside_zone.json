@@ -1,0 +1,38 @@
+{
+  "id": "example-outside-zone-2x2",
+  "name": "Outside Zone (2x2, Shotgun)",
+  "side": "offense",
+  "format": "11v11",
+  "formation": {
+    "name": "Shotgun 2x2",
+    "players": [
+      {"slot":"C","position":"C","align":{"anchor":"ball","dx":0,"dy":0}},
+      {"slot":"LG","position":"G","align":{"anchor":"ball","dx":-1.5,"dy":0}},
+      {"slot":"RG","position":"G","align":{"anchor":"ball","dx":1.5,"dy":0}},
+      {"slot":"LT","position":"T","align":{"anchor":"ball","dx":-3,"dy":-0.5}},
+      {"slot":"RT","position":"T","align":{"anchor":"ball","dx":3,"dy":-0.5}},
+      {"slot":"QB","position":"QB","align":{"anchor":"ball","dx":0,"dy":-5}},
+      {"slot":"F","position":"RB","align":{"anchor":"slot","anchorSlot":"QB","dx":1.5,"dy":0}},
+      {"slot":"X","position":"WR","align":{"anchor":"numbers_left","dx":0,"dy":0}},
+      {"slot":"H","position":"WR","align":{"anchor":"slot","anchorSlot":"LT","dx":-6,"dy":-1}},
+      {"slot":"Y","position":"WR","align":{"anchor":"slot","anchorSlot":"RT","dx":6,"dy":-1}},
+      {"slot":"Z","position":"WR","align":{"anchor":"numbers_right","dx":0,"dy":0}}
+    ]
+  },
+  "assignments": [
+    {"slot":"F","task":{"kind":"carry","aimPoint":{"anchor":"slot","anchorSlot":"RT","dx":2,"dy":0},"allowCutback":true}},
+    {"slot":"LT","task":{"kind":"block","scheme":"outside_zone","direction":"right"}},
+    {"slot":"LG","task":{"kind":"block","scheme":"outside_zone","direction":"right"}},
+    {"slot":"C","task":{"kind":"block","scheme":"outside_zone","direction":"right"}},
+    {"slot":"RG","task":{"kind":"block","scheme":"outside_zone","direction":"right"}},
+    {"slot":"RT","task":{"kind":"block","scheme":"outside_zone","direction":"right"}},
+    {"slot":"X","task":{"kind":"block","scheme":"man","direction":"none"}},
+    {"slot":"H","task":{"kind":"block","scheme":"man","direction":"none"}},
+    {"slot":"Y","task":{"kind":"block","scheme":"man","direction":"none"}},
+    {"slot":"Z","task":{"kind":"block","scheme":"man","direction":"none"}}
+  ],
+  "coachingPoints": [
+    "라인 다섯 명이 모두 오른쪽으로 리치 스텝을 밟아 수비수의 바깥 어깨를 잡는다.",
+    "RB는 오른쪽 태클 바깥을 겨냥하고, 바깥이 막히면 안으로 꺾어 올라간다."
+  ]
+}

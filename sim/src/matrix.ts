@@ -8,7 +8,7 @@ import { loadPlay } from "./validate.ts";
 const root = new URL("../../", import.meta.url);
 const N = Number(process.argv[2] ?? 500);
 const all = readdirSync(new URL("examples/", root)).filter((f) => f.endsWith(".json")).sort().map((f) => ({ file: f, play: loadPlay(new URL(`examples/${f}`, root)) }));
-const offense = all.filter((p) => p.play.side === "offense"), defense = all.filter((p) => p.play.side === "defense");
+const offense = all.filter((p) => p.play.side === "offense" && p.play.assignments.some((a) => a.task.kind === "pass")), defense = all.filter((p) => p.play.side === "defense");
 const base = { setup: { ballX: 160 / 6, losY: 30 }, duration: 6, limits: loadLimits(new URL("params/l0_kinematics.json", root).pathname.replace(/^\/([A-Za-z]:)/, "$1")) };
 const pct = (x: number) => `${(100 * x).toFixed(0)}%`.padStart(4);
 const rows: Record<string, unknown>[] = [];

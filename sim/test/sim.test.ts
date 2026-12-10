@@ -371,7 +371,7 @@ test("수비 작전: 상대 대형에 없는 번호를 맡기면 이유를 알�
 
 test("작전 조합: 예제 공격 작전 4개가 수비 3개를 상대로 모두 끝까지 실행된다", () => {
   const all = readdirSync(new URL("examples/", root)).filter((f) => f.endsWith(".json")).map((f) => loadPlay(new URL(`examples/${f}`, root)));
-  const off = all.filter((p) => p.side === "offense"), def = all.filter((p) => p.side === "defense");
+  const off = all.filter((p) => p.side === "offense" && p.assignments.some((a) => a.task.kind === "pass")), def = all.filter((p) => p.side === "defense");
   assert.equal(off.length * def.length, 12);
   for (const o of off) for (const d of def) {
     const r = simulatePassPlay(o, d, { setup, duration: 6, limits });
@@ -402,8 +402,57 @@ test("QB 읽기: 리시버가 꺾기 전에는 던지지 않고 기다렸다가,
 
 test("QB 읽기: 예제 작전들의 던지는 시각이 실제 분포(중앙값 2.4~2.6초) 근처에 있다", () => {
   const all = readdirSync(new URL("examples/", root)).filter((f) => f.endsWith(".json")).map((f) => loadPlay(new URL(`examples/${f}`, root)));
-  const times = all.filter((p) => p.side === "offense").flatMap((o) => all.filter((p) => p.side === "defense").map((d) => simulatePassPlay(o, d, { setup, duration: 6, limits }).pass!.throwTime));
+  const times = all.filter((p) => p.side === "offense" && p.assignments.some((a) => a.task.kind === "pass")).flatMap((o) => all.filter((p) => p.side === "defense").map((d) => simulatePassPlay(o, d, { setup, duration: 6, limits }).pass!.throwTime));
   const avg = times.reduce((a, b) => a + b, 0) / times.length;
   assert.ok(avg > 2.3 && avg < 3.2, `평균 ${avg.toFixed(2)}초`);
   assert.ok(Math.min(...times) >= 1.3, `가장 빠른 패스 ${Math.min(...times)}초`);
+});
+
+// ---- 런 플레이 ----
+import { assignRunBlocks, chooseHeading, DEFAULT_RUN_RULE, simulateRun, stepRunDefender, type RunDefender } from "../src/run.ts";
+import { simulateRunPlay } from "../src/runplay.ts";
+import { rng } from "../src/protection.ts";
+
+test("런: 볼캐리어는 정면이 막히면 열린 쪽으로 꺾는다", () => {
+  const c = { pos: { x: 0, y: 0 }, vel: { x: 0, y: 5 }, lim: limits.S };
+  const wall = (x: number): RunDefender => ({ pos: { x, y: 2.5 }, vel: { x: 0, y: 0 }, lim: limits.LB, cls: "lb" });
+  assert.ok(Math.abs(chooseHeading(c, [], DEFAULT_RUN_RULE).x) < 1e-9, "수비수가 없으면 직진");
+  assert.ok(chooseHeading(c, [wall(0), wall(-1.5), wall(-3)], DEFAULT_RUN_RULE).x > 0.1, "왼쪽과 정면이 막히면 오른쪽");
+  assert.ok(chooseHeading(c, [wall(0), wall(1.5), wall(3)], DEFAULT_RUN_RULE).x < -0.1, "오른쪽과 정면이 막히면 왼쪽");
+});
+
+test("런: 블로커와 붙은 수비수는 나아가지 못하고, 블로커가 없으면 볼캐리어에게 다가간다", () => {
+  const carrier = { pos: { x: 0, y: -4 }, vel: { x: 0, y: 3 }, lim: limits.S };
+  const go = (blockers: { x: number; y: number }[]) => { const d: RunDefender = { pos: { x: 0, y: 1 }, vel: { x: 0, y: 0 }, lim: limits.DL, cls: "front" }; for (let t = 0; t < 1.5; t += 0.02) stepRunDefender(d, t, carrier, blockers, DEFAULT_RUN_RULE, 0.02); return d; };
+  const free = go([]), held = go([{ x: 0, y: 0.4 }]);
+  assert.ok(free.pos.y < 0, `블로커가 없으면 라인을 넘는다 (${free.pos.y.toFixed(2)})`);
+  assert.ok(held.engaged && held.pos.y > 0.8, `붙어 있으면 제자리 (${held.pos.y.toFixed(2)})`);
+});
+
+test("런: 블로커 배정은 가까운 짝부터, 수비수 한 명에 한 명이 먼저", () => {
+  const plan = assignRunBlocks([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 4, y: 0 }], [{ x: 0, y: 1 }, { x: 4, y: 1 }]);
+  assert.deepEqual([plan[0], plan[2]], [0, 1]);
+  assert.ok(plan[1] === 0 || plan[1] === 1, "남는 블로커는 가까운 수비수를 같이 막는다");
+  assert.equal(assignRunBlocks([{ x: 0, y: 0 }], [{ x: 30, y: 1 }])[0], -1, "너무 먼 수비수는 맡지 않는다");
+});
+
+test("런: 수비수가 없으면 끝까지 달리고, 정면에 자유로운 수비수가 있으면 태클된다", () => {
+  const script = Array.from({ length: 14 }, (_, i) => ({ x: 0, y: -5 + 0.25 * i }));
+  const open = simulateRun({ carrierScript: script, carrierLim: limits.S, blockers: [], defenders: [] }, DEFAULT_RUN_RULE, 6, rng(1));
+  assert.equal(open.ended, "time"); assert.ok(open.gain > 15);
+  const met = simulateRun({ carrierScript: script, carrierLim: limits.S, blockers: [], defenders: [{ pos: { x: 0, y: 4 }, lim: limits.LB, cls: "lb" }, { pos: { x: 2, y: 5 }, lim: limits.LB, cls: "lb" }, { pos: { x: -2, y: 5 }, lim: limits.LB, cls: "lb" }] }, DEFAULT_RUN_RULE, 10, rng(1));
+  assert.equal(met.ended, "tackle"); assert.ok(met.contactTime !== undefined && met.gain < 10, `gain ${met.gain.toFixed(1)}`);
+});
+
+test("런 플레이: Inside Zone을 수비 작전과 함께 실행하면 실제와 비슷한 야드가 나온다", () => {
+  const iz = loadPlay(new URL("examples/inside_zone.json", root).pathname.replace(/^\/(\w:)/, "$1")), c3 = loadPlay(new URL("examples/defense_cover3.json", root).pathname.replace(/^\/(\w:)/, "$1"));
+  const opt = { setup, duration: 12, limits };
+  const a = simulateRunPlay(iz, c3, { ...opt, seed: 3 }), b = simulateRunPlay(iz, c3, { ...opt, seed: 3 });
+  assert.equal(a.carrier, "F"); assert.equal(a.gain, b.gain, "같은 시드는 같은 결과");
+  assert.equal(a.players.length, 11); assert.equal(a.defenders.length, 11);
+  const gains = Array.from({ length: 300 }, (_, k) => simulateRunPlay(iz, c3, { ...opt, seed: 100 + k }).gain).sort((x, y) => x - y);
+  const mean = gains.reduce((x, y) => x + y, 0) / gains.length;
+  assert.ok(mean > 2 && mean < 7, `평균 ${mean.toFixed(2)}야드`);
+  assert.ok(gains[150] > 1 && gains[150] < 6, `중앙값 ${gains[150].toFixed(2)}야드`);
+  assert.throws(() => simulateRunPlay(smash, c3, opt), /carry/);
 });

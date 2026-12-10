@@ -67,6 +67,7 @@ Big Data Bowl 2024와 2025의 데이터는 Kaggle에서 내려갔습니다 (2026
 - [docs/pass_play.md](docs/pass_play.md): QB 드롭백, 읽기, 공의 비행. Smash가 스냅부터 공 도착까지 이어짐
 - [docs/pass_rush.md](docs/pass_rush.md): 패스 러시와 프로텍션. 압박 시점 분포가 실제와 맞음
 - [docs/zone_coverage.md](docs/zone_coverage.md): 지역 수비(Cover 2, Cover 3)
+- [docs/run_play.md](docs/run_play.md): 런 플레이. 블로킹, 볼캐리어, 추격, 태클을 실제 핸드오프 런 3,859개에 맞춤. 야드 분포는 맞고 개별 플레이는 못 맞힘
 - [docs/qb_read.md](docs/qb_read.md): QB의 타이밍과 선택을 실제 패스 11,770개와 비교. 꺾은 뒤 0.3초부터 던지는 규칙
 - [docs/defense_dsl.md](docs/defense_dsl.md): 수비 작전의 스키마, 검사기, 공격 4개 × 수비 3개 조합 결과
 - [docs/ball_reaction.md](docs/ball_reaction.md): 공에 반응하는 수비수, QB의 예측 판단, 인터셉트. 같은 Smash가 Cover 2에는 코너 루트, Cover 3에는 체크다운으로 감

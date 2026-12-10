@@ -1,0 +1,127 @@
+{
+ "note": "런 플레이 규칙. sim/src/run_fit.ts가 2017 시즌 핸드오프 런의 절반에 맞추고 나머지 절반으로 잰 값이다. 단위는 초, 야드, yd/s.",
+ "rule": {
+  "look": 2,
+  "sigma": 2.5,
+  "wThreat": 2,
+  "wInertia": 4.5,
+  "wBlocked": 0.4,
+  "carrierAccel": 0.2,
+  "carrierSpeed": 0.6,
+  "readDelay": {
+   "front": 0.4,
+   "lb": 0.5,
+   "back": 1.1
+  },
+  "leadGain": {
+   "front": 1.6,
+   "lb": 1.6,
+   "back": 1.6
+  },
+  "pursuitSpeed": {
+   "front": 0.5,
+   "lb": 0.6,
+   "back": 0.4
+  },
+  "chaseSpeed": 0.7,
+  "contact": 0.9,
+  "engagedSpeed": 0,
+  "shedRate": 0.15,
+  "standoff": 1,
+  "blockGain": 2,
+  "tackleRadius": 1.2,
+  "contactDrag": 0.4,
+  "tackleRate": 0.7
+ },
+ "n_fit": 1789,
+ "n_held_out": 1789,
+ "held_out": {
+  "defenders_position_error": 2.045,
+  "blockers_position_error": 2.032,
+  "carrier_position_error": 1.647,
+  "carrier_keeps_handoff_velocity": 1.657,
+  "full_play": {
+   "gain_quantiles": {
+    "real": [
+     -0.93,
+     1.06,
+     3.24,
+     5.88,
+     9.72
+    ],
+    "sim": [
+     -1.09,
+     0.52,
+     2.91,
+     6.21,
+     10.66
+    ]
+   },
+   "gain_mean": {
+    "real": 4.22,
+    "sim": 4.15
+   },
+   "loss_or_zero": {
+    "real": 0.16,
+    "sim": 0.195
+   },
+   "ten_plus": {
+    "real": 0.094,
+    "sim": 0.118
+   },
+   "twenty_plus": {
+    "real": 0.021,
+    "sim": 0.019
+   },
+   "first_contact_time": {
+    "real": [
+     2.1,
+     2.3,
+     2.7,
+     3.3,
+     4.1
+    ],
+    "sim": [
+     1.9,
+     2.18,
+     2.56,
+     3.22,
+     4.26
+    ]
+   },
+   "first_contact_depth": {
+    "real": [
+     -2.06,
+     -0.78,
+     0.75,
+     2.46,
+     5.14
+    ],
+    "sim": [
+     -2.71,
+     -1.56,
+     0,
+     2.68,
+     6.76
+    ]
+   },
+   "play_duration": {
+    "real": [
+     3.1,
+     3.6,
+     4.2,
+     4.9,
+     5.8
+    ],
+    "sim": [
+     2.52,
+     3.12,
+     3.9,
+     5.04,
+     6.38
+    ]
+   },
+   "per_play_gain_corr": 0.013
+  }
+ }
+}

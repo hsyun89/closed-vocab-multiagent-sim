@@ -15,6 +15,8 @@
     "rush:fit": "node src/rush_fit.ts",
     "zone:fit": "node src/zone_fit.ts",
     "ball:fit": "node src/ballreact_fit.ts",
+    "run:fit": "node src/run_fit.ts",
+    "run:inside-zone": "node src/cli_run.ts ../examples/inside_zone.json ../examples/defense_cover3.json",
     "qbread:fit": "node src/qbread_fit.ts",
     "replay": "node src/replay.ts",
     "matrix": "node src/matrix.ts"

@@ -16,7 +16,7 @@ export interface RouteTask {
 }
 export interface BlockTask { kind: "block"; scheme: string; direction?: string }
 export interface PassTask { kind: "pass"; drop: string; progression: string[] }
-export interface CarryTask { kind: "carry" }
+export interface CarryTask { kind: "carry"; aimPoint?: AnchoredPoint }
 /** 대인 수비. target은 상대 공격 선수의 번호(L1, R2, B1 등). */
 export interface CoverManTask { kind: "cover_man"; target: string }
 /** 지역 수비. zone은 그 커버리지의 역할 이름(예: cover2의 deep_half_left). */

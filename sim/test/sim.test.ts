@@ -9,7 +9,7 @@ import { loadLimits, simulate } from "../src/sim.ts";
 import { routeFidelity } from "../src/fidelity.ts";
 import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
 import { coverReceiver, DEFAULT_MAN_RULE } from "../src/coverage.ts";
-import { airTime, completionProbability, decideRead, DEFAULT_QB_RULE } from "../src/qb.ts";
+import { airTime, breakTime, completionProbability, decideRead, DEFAULT_QB_RULE } from "../src/qb.ts";
 import { simulatePassPlay } from "../src/passplay.ts";
 import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES } from "../src/zone.ts";
 import { breakOnBall, DEFAULT_BALL_RULE } from "../src/ballreact.ts";
@@ -378,4 +378,32 @@ test("작전 조합: 예제 공격 작전 4개가 수비 3개를 상대로 모�
     assert.ok(r.pass, `${o.name} vs ${d.name}: 패스가 나오지 않음`);
     assert.equal(r.defenders.length + r.rushers.length, 11 - (d.name.includes("man") ? 2 : 0));
   }
+});
+
+test("QB 읽기: 기본값은 params/qb_read.json과 같고, 꺾는 시각을 궤적에서 찾는다", () => {
+  assert.equal(JSON.parse(readFileSync(new URL("params/qb_read.json", root), "utf8")).rule.releaseAfterBreak, DEFAULT_QB_RULE.releaseAfterBreak);
+  const r = simulate(smash, { setup, duration: 5, limits });
+  const path = (slot: string) => r.players.find((p) => p.slot === slot)!.frames.map((f) => f.pos);
+  const hitch = breakTime(path("Z"))!, corner = breakTime(path("Y"))!;
+  assert.ok(hitch > 1.2 && hitch < 2.4, `Hitch ${hitch}`);
+  assert.ok(corner > hitch && corner < 3, `Corner ${corner}`);
+  assert.equal(breakTime(Array.from({ length: 50 }, (_, i) => ({ x: 0, y: i * 0.7 }))), undefined, "직선 루트에는 꺾임이 없다");
+});
+
+test("QB 읽기: 리시버가 꺾기 전에는 던지지 않고 기다렸다가, 그때부터 읽는 시간을 센다", () => {
+  const views = [{ slot: "A", separation: 5, readyTime: 3 }, { slot: "B", separation: 5, readyTime: 0 }];
+  assert.equal(decideRead(2.5, 2, ["A", "B"], views).throwTo, undefined);
+  assert.equal(decideRead(2.5, 2, ["A", "B"], views).looking, "A");
+  assert.equal(decideRead(3.0, 2, ["A", "B"], views).throwTo, "A");
+  const covered = [{ slot: "A", separation: 0.5, readyTime: 3 }, { slot: "B", separation: 5, readyTime: 0 }];
+  assert.equal(decideRead(3.4, 2, ["A", "B"], covered).looking, "A");
+  assert.equal(decideRead(3.5, 2, ["A", "B"], covered).throwTo, "B"); // 3.0 + 읽는 시간 0.5
+});
+
+test("QB 읽기: 예제 작전들의 던지는 시각이 실제 분포(중앙값 2.4~2.6초) 근처에 있다", () => {
+  const all = readdirSync(new URL("examples/", root)).filter((f) => f.endsWith(".json")).map((f) => loadPlay(new URL(`examples/${f}`, root)));
+  const times = all.filter((p) => p.side === "offense").flatMap((o) => all.filter((p) => p.side === "defense").map((d) => simulatePassPlay(o, d, { setup, duration: 6, limits }).pass!.throwTime));
+  const avg = times.reduce((a, b) => a + b, 0) / times.length;
+  assert.ok(avg > 2.3 && avg < 3.2, `평균 ${avg.toFixed(2)}초`);
+  assert.ok(Math.min(...times) >= 1.3, `가장 빠른 패스 ${Math.min(...times)}초`);
 });

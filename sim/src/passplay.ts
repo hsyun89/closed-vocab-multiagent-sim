@@ -7,7 +7,7 @@ import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRule } from "./zone.t
 import { breakOnBall, DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
 import { stepTowardVelocity } from "./coverage.ts";
 import { resolveDefense } from "./defense.ts";
-import { interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, type DropKind, type QbRule } from "./qb.ts";
+import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, type DropKind, type QbRule } from "./qb.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type Blocker, type RushClass, type RushRule, type Rusher } from "./protection.ts";
 
 export interface PassOutcome {
@@ -121,6 +121,9 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   const beaten = specs.filter((_, i) => rs[i].free).map((r) => r.slot);
   let pressureTime: number | undefined, sack: { t: number; by: string } | undefined;
 
+  // 리시버마다 던질 수 있게 되는 시각: 꺾기 시작한 뒤 releaseAfterBreak. 꺾임이 없는 루트는 처음부터 가능
+  const readyTime = new Map(task.progression.map((slot) => { const b = breakTime(trace(slot).frames.map((f) => f.pos)); return [slot, b === undefined ? 0 : b + qbRule.releaseAfterBreak] as const; }));
+
   // 읽기와 패스
   const reads: { t: number; looking: string }[] = [];
   let pass: PassOutcome | undefined;
@@ -132,7 +135,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     if (!pass && !sack && near.d < rushRule.sackRadius) sack = { t, by: near.slot };
     const view = (slot: string, k: number) => (qbRule.anticipate ? project(slot, k).separation : separation(slot, k));
     if (!pass && !sack) {
-      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, separation: view(slot, i) })), qbRule);
+      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, separation: view(slot, i), readyTime: readyTime.get(slot) })), qbRule);
       // 압박을 받으면 읽기를 멈추고, pressureRelease 뒤에 그때 가장 열린 리시버에게 던진다
       if (!dec.throwTo && pressureTime !== undefined && t >= pressureTime + qbRule.pressureRelease - 1e-9) {
         const best = task.progression.map((slot) => ({ slot, s: view(slot, i) })).sort((a, b) => b.s - a.s)[0];

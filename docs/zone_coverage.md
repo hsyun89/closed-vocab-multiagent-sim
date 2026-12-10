@@ -4,7 +4,7 @@
 
 ![Smash vs Cover 2](img/smash_vs_cover2.png)
 
-Smash 대 Cover 2입니다. 플랫 수비수(LC)가 Hitch에 붙고, 코너 루트는 그 뒤, 딥 하프 세이프티(SS)의 바깥으로 들어갑니다. 코치가 이 작전으로 노리는 자리입니다. 공이 뜬 뒤 세이프티가 좁혀 와서 도착 때는 2.1야드입니다.
+Smash 대 Cover 2입니다. 플랫 수비수(LC)가 Hitch에 붙고, 코너 루트는 그 뒤, 딥 하프 세이프티(SS)의 바깥으로 들어갑니다. 코치가 이 작전으로 노리는 자리입니다. 공이 뜬 뒤 세이프티가 좁혀 와서 도착 때는 1.5야드입니다.
 
 ![Smash vs Cover 3](img/smash_vs_cover3.png)
 

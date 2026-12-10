@@ -4,7 +4,9 @@ import type { PassTask, Play, Vec } from "./types.ts";
 import { followPath, POSITION_GROUP, simulate, type Frame, type PlayerTrace, type SimOptions, type SimResult } from "./sim.ts";
 import { coverReceiver, DEFAULT_MAN_RULE, type ManRule } from "./coverage.ts";
 import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRule } from "./zone.ts";
-import { completionProbability, decideRead, DEFAULT_QB_RULE, airTime, type DropKind, type QbRule } from "./qb.ts";
+import { breakOnBall, DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
+import { stepTowardVelocity } from "./coverage.ts";
+import { interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, type DropKind, type QbRule } from "./qb.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type Blocker, type RushClass, type RushRule, type Rusher } from "./protection.ts";
 
 /** 대인 수비수 한 명. cushion은 맡은 선수보다 깊이 서는 거리, inside는 공 쪽으로 서는 거리(야드, 음수면 바깥). */
@@ -18,7 +20,8 @@ export interface DefenseCall { name: string; defenders: ManAssignment[]; zone?: 
 export interface PassOutcome {
   target: string; reason: "open" | "last_read" | "pressure";
   throwTime: number; arriveTime: number; aim: Vec; airYards: number;
-  separationAtThrow: number; separationAtArrival: number;
+  separationAtThrow: number; separationAtArrival: number; predictedSeparation: number; // QB가 던질 때 예상한 도착 순간의 거리
+  interceptionProbability: number; result?: "complete" | "incomplete" | "intercepted"; // result는 seed가 있을 때만 정해진다
   catchable: boolean; completionProbability: number;
 }
 export interface PassPlayResult extends SimResult {
@@ -29,7 +32,7 @@ export interface PassPlayResult extends SimResult {
   reads: { t: number; looking: string }[];
 }
 /** seed를 주면 러셔가 블로커를 벗겨 내는 일이 그 시드대로 일어난다. 없으면 블로커가 끝까지 버틴다. */
-export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number }
+export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; ballRule?: BallRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number }
 
 const DT = 0.1;
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -88,6 +91,19 @@ export function simulatePassPlay(play: Play, defense: DefenseCall, opt: PassPlay
       defenders.push({ slot: d.slot, position: d.position, label: d.role, frames: pos.map((p, i) => ({ t: +(i * DT).toFixed(3), pos: p, speed: i ? dist(p, pos[i - 1]) / DT : 0 })) });
     }
   }
+  // 공이 slot에게 i번째 프레임에 던져진다면: 도착 프레임, 도착점, 공에 반응한 수비수들의 궤적, 도착 순간의 거리
+  const ballRule = opt.ballRule ?? DEFAULT_BALL_RULE;
+  const project = (slot: string, i: number) => {
+    const rec = trace(slot).frames, from = qb.frames[i].pos;
+    let j = Math.min(n - 1, i + 1);
+    for (let k = 0; k < 5; k++) j = Math.min(n - 1, i + Math.max(1, Math.round(airTime(dist(from, rec[j].pos), qbRule) / DT)));
+    const aim = rec[j].pos;
+    const paths = defenders.map((d) => {
+      const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos;
+      return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, aim, j - i, opt.limits[POSITION_GROUP[d.position]], ballRule, (k) => d.frames[Math.min(n - 1, i + k)].pos);
+    });
+    return { j, aim, paths, separation: Math.min(Infinity, ...paths.map((p) => dist(p[p.length - 1], aim))) };
+  };
   const separation = (slot: string, i: number) => Math.min(...defenders.map((d) => dist(d.frames[i].pos, trace(slot).frames[i].pos)));
 
   // 패스 러시와 프로텍션: 블록 임무(pass_pro)를 받은 선수가 러셔를 한 명씩 맡는다
@@ -129,24 +145,39 @@ export function simulatePassPlay(play: Play, defense: DefenseCall, opt: PassPlay
     const near = nearestRusher(i);
     if (!pass && !sack && near.d < rushRule.pressureRadius && pressureTime === undefined) pressureTime = t;
     if (!pass && !sack && near.d < rushRule.sackRadius) sack = { t, by: near.slot };
+    const view = (slot: string, k: number) => (qbRule.anticipate ? project(slot, k).separation : separation(slot, k));
     if (!pass && !sack) {
-      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, separation: separation(slot, i) })), qbRule);
+      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, separation: view(slot, i) })), qbRule);
       // 압박을 받으면 읽기를 멈추고, pressureRelease 뒤에 그때 가장 열린 리시버에게 던진다
       if (!dec.throwTo && pressureTime !== undefined && t >= pressureTime + qbRule.pressureRelease - 1e-9) {
-        const best = task.progression.map((slot) => ({ slot, s: separation(slot, i) })).sort((a, b) => b.s - a.s)[0];
+        const best = task.progression.map((slot) => ({ slot, s: view(slot, i) })).sort((a, b) => b.s - a.s)[0];
         dec = { throwTo: best.slot, looking: best.slot, reason: "pressure" as never };
       }
       if (t >= setTime && (reads.length === 0 || reads[reads.length - 1].looking !== dec.looking)) reads.push({ t, looking: dec.looking });
       if (dec.throwTo) {
         // QB는 루트를 알고 있으므로, 공이 도착할 때 리시버가 있을 곳으로 던진다
         const rec = trace(dec.throwTo).frames, from = qb.frames[i].pos;
-        let j = i + 1;
-        for (let k = 0; k < 5; k++) j = Math.min(n - 1, i + Math.max(1, Math.round(airTime(dist(from, rec[j].pos), qbRule) / DT)));
-        const aim = rec[j].pos;
+        const sepThrow = separation(dec.throwTo, i);
+        const { j, aim, paths, separation: predicted } = project(dec.throwTo, i);
+        // 공이 뜨면 수비수는 잠깐 뒤 도착점으로 달리고, 공이 도착한 뒤에는 리시버를 쫓는다
+        defenders.forEach((d, m) => {
+          const lim = opt.limits[POSITION_GROUP[d.position]], path = paths[m];
+          for (let k = 1; k <= j - i; k++) d.frames[i + k] = { t: d.frames[i + k].t, pos: path[k], speed: dist(path[k], path[k - 1]) / DT };
+          let p = { ...path[j - i] }, q = path[Math.max(0, j - i - 1)], v = { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT };
+          for (let f = j + 1; f < n; f++) {
+            for (let u = 0; u < 5; u++) {
+              const dx = rec[f].pos.x - p.x, dy = rec[f].pos.y - p.y, dd = Math.hypot(dx, dy), sp = Math.min(lim.vMax, ballRule.gain * dd);
+              const next = stepTowardVelocity(p, v, dd > 1e-6 ? { x: (dx / dd) * sp, y: (dy / dd) * sp } : { x: 0, y: 0 }, lim, ballRule.accelScale, 0.02);
+              p = next.pos; v = next.vel;
+            }
+            d.frames[f] = { t: d.frames[f].t, pos: { ...p }, speed: Math.hypot(v.x, v.y) };
+          }
+        });
         const sepArr = separation(dec.throwTo, j), catchable = j < n - 1 || dist(rec[j].pos, aim) <= qbRule.catchRadius;
         pass = { target: dec.throwTo, reason: dec.reason as PassOutcome["reason"], throwTime: t, arriveTime: +(j * DT).toFixed(3), aim, airYards: dist(from, aim),
-          separationAtThrow: separation(dec.throwTo, i), separationAtArrival: sepArr, catchable,
-          completionProbability: catchable ? completionProbability(sepArr, qbRule) : 0 };
+          separationAtThrow: sepThrow, separationAtArrival: sepArr, predictedSeparation: predicted, catchable,
+          completionProbability: catchable ? completionProbability(sepArr, qbRule) : 0, interceptionProbability: interceptionProbability(sepArr, qbRule) };
+        if (random) { const u = random(); pass.result = u < pass.interceptionProbability ? "intercepted" : u < pass.interceptionProbability + pass.completionProbability ? "complete" : "incomplete"; }
       }
     }
     let pos = qb.frames[sack ? Math.round(sack.t / DT) : i].pos;

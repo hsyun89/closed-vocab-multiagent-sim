@@ -1,0 +1,110 @@
+{
+ "note": "2018 시즌 패스에서 잰 값. 단위는 초, 야드. 타깃은 공 도착 순간 공에서 가장 가까운 공격 선수로 정했다. 거리는 타깃(또는 도착점)과 가장 가까운 수비수 사이.",
+ "n_passes": 13622,
+ "overall": {
+  "completion": 0.785,
+  "interception": 0.0196
+ },
+ "result_by_separation_at_arrival": [
+  {
+   "from": 0,
+   "to": 0.5,
+   "n": 380,
+   "sep_median": 0.42,
+   "completion": 0.376,
+   "interception": 0.0368
+  },
+  {
+   "from": 0.5,
+   "to": 1,
+   "n": 1648,
+   "sep_median": 0.75,
+   "completion": 0.447,
+   "interception": 0.0492
+  },
+  {
+   "from": 1,
+   "to": 1.5,
+   "n": 1385,
+   "sep_median": 1.23,
+   "completion": 0.635,
+   "interception": 0.052
+  },
+  {
+   "from": 1.5,
+   "to": 2,
+   "n": 1240,
+   "sep_median": 1.76,
+   "completion": 0.774,
+   "interception": 0.0274
+  },
+  {
+   "from": 2,
+   "to": 3,
+   "n": 2044,
+   "sep_median": 2.48,
+   "completion": 0.817,
+   "interception": 0.0196
+  },
+  {
+   "from": 3,
+   "to": 5,
+   "n": 3048,
+   "sep_median": 3.91,
+   "completion": 0.89,
+   "interception": 0.0072
+  },
+  {
+   "from": 5,
+   "to": 99,
+   "n": 3877,
+   "sep_median": 7.06,
+   "completion": 0.927,
+   "interception": 0.001
+  }
+ ],
+ "closing_during_flight": [
+  {
+   "air_from": 0.3,
+   "air_to": 0.6,
+   "n": 1660,
+   "at_throw_p50": 5.89,
+   "at_arrival_p50": 5.0
+  },
+  {
+   "air_from": 0.6,
+   "air_to": 0.9,
+   "n": 6182,
+   "at_throw_p50": 6.02,
+   "at_arrival_p50": 4.12
+  },
+  {
+   "air_from": 0.9,
+   "air_to": 1.2,
+   "n": 3153,
+   "at_throw_p50": 6.82,
+   "at_arrival_p50": 3.37
+  },
+  {
+   "air_from": 1.2,
+   "air_to": 1.6,
+   "n": 1512,
+   "at_throw_p50": 7.95,
+   "at_arrival_p50": 2.48
+  },
+  {
+   "air_from": 1.6,
+   "air_to": 2.2,
+   "n": 869,
+   "at_throw_p50": 12.7,
+   "at_arrival_p50": 1.73
+  },
+  {
+   "air_from": 2.2,
+   "air_to": 4.6,
+   "n": 246,
+   "at_throw_p50": 16.98,
+   "at_arrival_p50": 1.16
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+{
+  "note": "공이 뜬 뒤 수비수의 반응 규칙. sim/src/ballreact_fit.ts가 2018 시즌 패스의 절반에 맞추고 나머지 절반으로 잰 값이다. 단위는 초, 야드.",
+  "rule": {
+    "reactionDelay": 0.2,
+    "accelScale": 1,
+    "gain": 2.5,
+    "breakRange": 20
+  },
+  "n_fit": 6811,
+  "n_held_out": 6811,
+  "held_out": {
+    "real_separation_at_arrival_p25_p50_p75": [
+      1.49,
+      3.08,
+      5.42
+    ],
+    "ball reaction rule": {
+      "position_error_at_arrival": 1.139,
+      "separation_at_arrival_p25_p50_p75": [
+        1.92,
+        3.36,
+        5.48
+      ],
+      "separation_abs_error": 0.592,
+      "corr": 0.956
+    },
+    "keeps going as before": {
+      "position_error_at_arrival": 1.505,
+      "separation_at_arrival_p25_p50_p75": [
+        3.29,
+        5.06,
+        7.29
+      ],
+      "separation_abs_error": 1.775,
+      "corr": 0.844
+    },
+    "runs to the ball at once": {
+      "position_error_at_arrival": 1.641,
+      "separation_at_arrival_p25_p50_p75": [
+        1.4,
+        2.6,
+        4.64
+      ],
+      "separation_abs_error": 0.682,
+      "corr": 0.948
+    }
+  }
+}

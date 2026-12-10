@@ -12,6 +12,7 @@ import { coverReceiver, DEFAULT_MAN_RULE } from "../src/coverage.ts";
 import { airTime, completionProbability, decideRead, DEFAULT_QB_RULE } from "../src/qb.ts";
 import { simulatePassPlay, type DefenseCall } from "../src/passplay.ts";
 import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES } from "../src/zone.ts";
+import { breakOnBall, DEFAULT_BALL_RULE } from "../src/ballreact.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -261,9 +262,9 @@ test("패스 플레이: 시드가 같으면 결과가 같고, 러셔가 블로�
     if (r.pressureTime !== undefined) { pressured++; assert.ok(r.beaten.length > 0); assert.ok(r.sack || r.pass!.reason === "pressure" || r.pass!.throwTime <= r.pressureTime + 0.11); }
     if (r.sack) { sacks++; assert.equal(r.pass, undefined); }
   }
-  // 실제: 던지기 전 압박 약 29%, 색 6.5%
-  assert.ok(pressured > 30 && pressured < 90, `압박 ${pressured}/200`);
-  assert.ok(sacks > 2 && sacks < 40, `색 ${sacks}/200`);
+  // 실제: 던지기 전 압박 약 29%, 색 6.5%. Smash는 2.3초에 던져서 그보다 적게 나온다
+  assert.ok(pressured > 10 && pressured < 90, `압박 ${pressured}/200`);
+  assert.ok(sacks > 0 && sacks < 40, `색 ${sacks}/200`);
 });
 
 test("지역 수비: 기본값은 params/zone_coverage.json과 같고, 좌우 역할은 대칭이다", () => {
@@ -288,14 +289,40 @@ test("지역 수비: 리시버가 없으면 자기 자리로 내려가고, 딥 �
   for (let i = 0; i <= 40; i++) assert.ok(d[i].y > go[0][i].y, `${i / 10}초에 리시버보다 얕다`);
 });
 
-test("Smash: 코너 루트는 Cover 2에서 Cover 3보다 더 열린다", () => {
-  const sep = (file: string) => {
+test("Smash: Cover 2에는 코너 루트로 던지고, Cover 3에는 코너 루트를 버린다", () => {
+  const run = (file: string) => {
     const defense: DefenseCall = JSON.parse(readFileSync(new URL(`examples/${file}`, root), "utf8"));
     const r = simulatePassPlay(smash, defense, { setup, duration: 5, limits });
     assert.equal(r.defenders.length, 7);
-    assert.equal(r.pass!.target, "Y");
-    return r.pass!.separationAtArrival;
+    return r.pass!;
   };
-  const c2 = sep("defense_cover2.json"), c3 = sep("defense_cover3.json");
-  assert.ok(c2 > 4 && c3 < 3.5 && c2 > c3 + 1, `Cover 2 ${c2.toFixed(1)}, Cover 3 ${c3.toFixed(1)}`);
+  const c2 = run("defense_cover2.json"), c3 = run("defense_cover3.json");
+  assert.equal(c2.target, "Y");
+  assert.ok(c2.separationAtArrival >= DEFAULT_QB_RULE.openSeparation, `Cover 2 ${c2.separationAtArrival.toFixed(1)}`);
+  assert.ok(Math.abs(c2.predictedSeparation - c2.separationAtArrival) < 1e-9, "QB의 예상과 실제 도착 거리가 같다 (같은 규칙으로 계산)");
+  assert.notEqual(c3.target, "Y");
+});
+
+test("공 반응: 기본값은 params/ball_reaction.json과 같고, 수비수는 잠깐 뒤 도착점으로 좁힌다", () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL("params/ball_reaction.json", root), "utf8")).rule, DEFAULT_BALL_RULE);
+  const aim = { x: 0, y: 0 }, start = { x: 6, y: 0 }, away = { x: 0, y: 3 }; // 도착점에서 6야드, 옆으로 3 yd/s로 가는 중
+  const p = breakOnBall(start, away, aim, 10, limits.CB);
+  assert.ok(Math.abs(p[2].y - 0.6) < 1e-9 && p[2].x === 6, "0.2초 동안은 하던 대로 간다");
+  const end = Math.hypot(p[10].x, p[10].y);
+  assert.ok(end < 4.5 && end > 1, `1초 뒤 도착점까지 ${end.toFixed(1)}야드`);
+  const ignore = breakOnBall(start, away, aim, 10, limits.CB, { ...DEFAULT_BALL_RULE, breakRange: 3 });
+  assert.ok(Math.abs(ignore[10].y - 3) < 1e-9, "멀리 있는 수비수는 반응하지 않는다");
+});
+
+test("패스 결과: 시드가 있으면 성공, 실패, 인터셉트 중 하나로 정해지고 비율이 확률과 맞는다", () => {
+  const defense: DefenseCall = JSON.parse(readFileSync(new URL("examples/defense_cover2.json", root), "utf8"));
+  assert.equal(simulatePassPlay(smash, defense, { setup, duration: 5, limits }).pass!.result, undefined);
+  const tally: Record<string, number> = {}; let expected = 0, thrown = 0;
+  for (let s = 0; s < 400; s++) {
+    const r = simulatePassPlay(smash, defense, { setup, duration: 5, limits, seed: s });
+    if (!r.pass) continue;
+    thrown++; expected += r.pass.completionProbability; tally[r.pass.result!] = (tally[r.pass.result!] ?? 0) + 1;
+  }
+  assert.ok(Math.abs((tally.complete ?? 0) - expected) < 0.08 * thrown, `성공 ${tally.complete}, 기대 ${expected.toFixed(0)}`);
+  assert.ok((tally.intercepted ?? 0) < 0.06 * thrown && (tally.incomplete ?? 0) > 0);
 });

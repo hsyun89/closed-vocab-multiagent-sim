@@ -27,7 +27,7 @@ const times = [1, 1.5, 2, 2.5, 3, 3.5, 4].filter((t) => t <= duration);
 console.log("  slot  " + times.map((t) => `${t.toFixed(1)}s`.padStart(6)).join(""));
 for (const s of routeSlots) console.log(`  ${s.padEnd(5)} ` + times.map((t) => sep(s, Math.round(t * 10)).toFixed(1).padStart(6)).join(""));
 const p = r.pass;
-if (p) console.log(`pass: to ${p.target} (${p.reason}) thrown ${p.throwTime.toFixed(1)}s, arrives ${p.arriveTime.toFixed(1)}s, ${p.airYards.toFixed(1)} yd in the air, separation ${p.separationAtThrow.toFixed(1)} yd at throw and ${p.separationAtArrival.toFixed(1)} yd at arrival, completion probability ${(100 * p.completionProbability).toFixed(0)}%`);
+if (p) console.log(`pass: to ${p.target} (${p.reason}) thrown ${p.throwTime.toFixed(1)}s, arrives ${p.arriveTime.toFixed(1)}s, ${p.airYards.toFixed(1)} yd in the air, separation ${p.separationAtThrow.toFixed(1)} yd at throw and ${p.separationAtArrival.toFixed(1)} yd at arrival, completion probability ${(100 * p.completionProbability).toFixed(0)}%, interception ${(100 * p.interceptionProbability).toFixed(1)}%`);
 else console.log(r.sack ? `sack at ${r.sack.t.toFixed(1)}s by ${r.sack.by}` : "no pass thrown within the simulated time");
 if (r.rushers.length) {
   const near = (i: number) => Math.min(...r.rushers.map((x) => Math.hypot(x.frames[i].pos.x - r.players.find((q) => q.slot === "QB")!.frames[i].pos.x, x.frames[i].pos.y - r.players.find((q) => q.slot === "QB")!.frames[i].pos.y)));
@@ -35,14 +35,14 @@ if (r.rushers.length) {
 }
 const N = Number(process.argv[6] ?? 0);
 if (N > 0) {
-  const tally: Record<string, number> = {}; let sacks = 0, press = 0, prob = 0; const tt: number[] = [];
+  const tally: Record<string, number> = {}; let sacks = 0, press = 0, prob = 0, ints = 0, comps = 0; const tt: number[] = [];
   for (let k = 0; k < N; k++) {
     const x = simulatePassPlay(play, defense, { ...base, seed: (seed ?? 1) * 7919 + k });
     if (x.sack) sacks++;
     if (x.pressureTime !== undefined) press++;
-    if (x.pass) { tally[`${x.pass.target} (${x.pass.reason})`] = (tally[`${x.pass.target} (${x.pass.reason})`] ?? 0) + 1; prob += x.pass.completionProbability; tt.push(x.pass.throwTime); }
+    if (x.pass) { tally[`${x.pass.target} (${x.pass.reason})`] = (tally[`${x.pass.target} (${x.pass.reason})`] ?? 0) + 1; prob += x.pass.completionProbability; if (x.pass.result === "intercepted") ints++; if (x.pass.result === "complete") comps++; tt.push(x.pass.throwTime); }
   }
-  console.log(`\n${N} runs with different seeds: pressure ${(100 * press / N).toFixed(0)}%, sack ${(100 * sacks / N).toFixed(0)}%, expected completions ${(100 * prob / N).toFixed(0)}% of dropbacks`);
+  console.log(`\n${N} runs with different seeds: pressure ${(100 * press / N).toFixed(0)}%, sack ${(100 * sacks / N).toFixed(0)}%, completions ${(100 * comps / N).toFixed(0)}% of dropbacks (expected ${(100 * prob / N).toFixed(0)}%), interceptions ${(100 * ints / N).toFixed(1)}%`);
   console.log("  throws: " + Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(100 * v / N).toFixed(0)}%`).join(", "));
 }
 const outDir = join(here, "../out");

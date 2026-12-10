@@ -55,9 +55,12 @@ export function stepRush(rushers: Rusher[], blockers: Blocker[], qb: Vec, rule: 
       r.pos = next.pos; r.vel = next.vel;
     }
     // 블로커는 러셔와 QB 사이, 러셔 앞 standoff 지점을 지킨다
+    // 두 명이면 좌우로 나눠 선다. 지금 더 왼쪽(러셔가 QB를 볼 때)에 있는 블로커가 왼쪽을 맡아야 좌우를 뒤집은 작전이 똑같이 실행된다
+    const across = (i: number) => (blockers[i].pos.x - r.pos.x) * -u.y + (blockers[i].pos.y - r.pos.y) * u.x;
+    const firstIsLeft = r.blockers.length >= 2 && across(r.blockers[0]) <= across(r.blockers[1]);
     if (!r.free) r.blockers.forEach((i, k) => {
       const b = blockers[i];
-      const side = r.blockers.length >= 2 ? (k === 0 ? -0.4 : 0.4) : 0; // 두 명이면 좌우로 나눠 선다
+      const side = r.blockers.length >= 2 ? ((k === 0) === firstIsLeft ? -0.4 : 0.4) : 0;
       const spot = { x: r.pos.x + u.x * rule.standoff - u.y * side, y: r.pos.y + u.y * rule.standoff + u.x * side };
       let want = { x: r.vel.x + rule.gain * (spot.x - b.pos.x), y: r.vel.y + rule.gain * (spot.y - b.pos.y) };
       const w = Math.hypot(want.x, want.y);

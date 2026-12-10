@@ -121,7 +121,31 @@
      6.38
     ]
    },
-   "per_play_gain_corr": 0.013
+   "crossing_point": {
+    "real_abs_quantiles": [
+     0.65,
+     1.69,
+     4,
+     8.63,
+     14.58
+    ],
+    "error": {
+     "sim": 3.35,
+     "straight_from_handoff": 3.33,
+     "always_at_ball": 6
+    },
+    "corr": {
+     "sim": 0.817,
+     "straight_from_handoff": 0.805
+    },
+    "same_side": {
+     "sim": 0.926,
+     "straight_from_handoff": 0.927
+    }
+   },
+   "per_play_gain_corr": 0.013,
+   "per_play_gain_corr_capped_at_15": 0.036,
+   "per_play_gain_rank_corr": 0.055
   }
  }
 }

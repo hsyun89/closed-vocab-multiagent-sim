@@ -77,7 +77,7 @@
 | Slant-Flat | Cover 3 | Y (Flat) 93% | 2.0초 | 3.5야드 | 80% | 1.2% | 11% | 2% |
 | Slant-Flat | 대인 | Y (Flat) 93% | 2.0초 | 2.8야드 | 77% | 2.0% | 11% | 2% |
 
-성공, 인터셉트, 압박, 색은 드롭백 대비 비율입니다.
+성공, 인터셉트, 압박, 색은 드롭백 대비 비율입니다. 대인 수비는 처음에 9명이었고 지금은 11명입니다. 표의 숫자는 11명으로 다시 돌린 값인데 9명일 때와 같습니다 ([pass_play.md](pass_play.md)의 한계).
 
 **코칭 상식과 맞는 것:** Smash는 Cover 2에 코너 루트, Curl-Flat은 Cover 3에 Curl, Four Verticals는 Cover 3에 Seam, Slant-Flat은 Cover 2에 Slant로 갑니다. 각 작전이 겨냥하는 수비와 일치합니다.
 

@@ -4,7 +4,8 @@
 대상: ball_snap, handoff 이벤트가 있고 tackle, out_of_bounds, touchdown 중 하나로 끝나는 플레이. 페널티와 스페셜 팀은 뺀다.
 볼캐리어는 데이터에 표시가 없어서, 핸드오프 0.5초 뒤부터 공에 가장 가까이 있던 공격 선수로 정한다.
 출력: data/derived/run_samples.json, params/run_play_stats.json
-좌표: x는 공격 방향(야드, 스크리미지 라인이 0), y는 좌우(스냅 때 공이 0, 공격이 볼 때 왼쪽이 +).
+좌표: x는 공격 방향(야드, 스크리미지 라인이 0), y는 좌우(스냅 때 공이 0, 공격이 볼 때 오른쪽이 +).
+  원본 좌표는 x가 커지는 쪽을 볼 때 왼쪽이 y+이고, 아래 norm이 그것을 뒤집는다. 플레이 설명의 "left end" 런이 y < 0으로 넘어가는 것으로 확인했다.
 """
 import json, os, glob
 import numpy as np

@@ -1,0 +1,39 @@
+{
+  "id": "example-power-2x2",
+  "name": "Power (2x2, Shotgun)",
+  "side": "offense",
+  "format": "11v11",
+  "formation": {
+    "name": "Shotgun 2x2",
+    "players": [
+      {"slot":"C","position":"C","align":{"anchor":"ball","dx":0,"dy":0}},
+      {"slot":"LG","position":"G","align":{"anchor":"ball","dx":-1.5,"dy":0}},
+      {"slot":"RG","position":"G","align":{"anchor":"ball","dx":1.5,"dy":0}},
+      {"slot":"LT","position":"T","align":{"anchor":"ball","dx":-3,"dy":-0.5}},
+      {"slot":"RT","position":"T","align":{"anchor":"ball","dx":3,"dy":-0.5}},
+      {"slot":"QB","position":"QB","align":{"anchor":"ball","dx":0,"dy":-5}},
+      {"slot":"F","position":"RB","align":{"anchor":"slot","anchorSlot":"QB","dx":1.5,"dy":0}},
+      {"slot":"X","position":"WR","align":{"anchor":"numbers_left","dx":0,"dy":0}},
+      {"slot":"H","position":"WR","align":{"anchor":"slot","anchorSlot":"LT","dx":-6,"dy":-1}},
+      {"slot":"Y","position":"WR","align":{"anchor":"slot","anchorSlot":"RT","dx":6,"dy":-1}},
+      {"slot":"Z","position":"WR","align":{"anchor":"numbers_right","dx":0,"dy":0}}
+    ]
+  },
+  "assignments": [
+    {"slot":"F","task":{"kind":"carry","aimPoint":{"anchor":"slot","anchorSlot":"RT","dx":0.75,"dy":0},"allowCutback":false}},
+    {"slot":"LT","task":{"kind":"block","scheme":"power","direction":"right"}},
+    {"slot":"LG","task":{"kind":"block","scheme":"power","direction":"right"}},
+    {"slot":"C","task":{"kind":"block","scheme":"power","direction":"right"}},
+    {"slot":"RG","task":{"kind":"block","scheme":"power","direction":"right"}},
+    {"slot":"RT","task":{"kind":"block","scheme":"power","direction":"right"}},
+    {"slot":"X","task":{"kind":"block","scheme":"man","direction":"none"}},
+    {"slot":"H","task":{"kind":"block","scheme":"man","direction":"none"}},
+    {"slot":"Y","task":{"kind":"block","scheme":"man","direction":"none"}},
+    {"slot":"Z","task":{"kind":"block","scheme":"man","direction":"none"}}
+  ],
+  "coachingPoints": [
+    "오른쪽 가드와 태클은 안쪽 수비수를 다운 블록한다. 센터는 풀하는 가드의 자리를 막는다.",
+    "왼쪽 가드가 풀해서 오른쪽 엔드를 킥아웃한다. 왼쪽 태클은 뒤를 지킨다.",
+    "RB는 다운 블록과 킥아웃 사이로 곧장 달린다."
+  ]
+}

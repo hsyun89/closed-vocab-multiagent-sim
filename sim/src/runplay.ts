@@ -4,14 +4,37 @@ import { NFL_FIELD, resolveAlignments } from "./field.ts";
 import { opponentCodes } from "./defense.ts";
 import { POSITION_GROUP, type Frame, type PlayerTrace, type SimOptions, type SimResult } from "./sim.ts";
 import { stepTowardVelocity } from "./coverage.ts";
-import { DEFAULT_RUN_RULE, simulateRun, type DefClass, type RunOutcome, type RunRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, simulateRun, type BlockRole, type DefClass, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
 
 export const defClass = (position: string): DefClass => { const g = POSITION_GROUP[position]; return g === "DL" || g === "EDGE" ? "front" : g === "LB" ? "lb" : "back"; };
 /** 스냅에서 핸드오프까지의 시간. 실제 핸드오프 런 3,859개의 중앙값이다 (params/run_play_stats.json). */
 export const HANDOFF_TIME = 1.3;
 
-export interface RunPlayOptions extends SimOptions { runRule?: RunRule; seed?: number }
+export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; seed?: number }
+
+const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "counter"]);
+/**
+ * 작전의 block 임무를 블로커의 역할로 바꾼다. 스킴 규칙은 스크리미지 라인에 선 OL과 TE에게만 적용하고, 나머지는 가장 가까운 수비수를 막는다(man).
+ * 자리(slot)는 센터를 2로 두고 플레이 방향으로 센다: 0 백사이드 태클, 1 백사이드 가드, 3 플레이사이드 가드, 4 플레이사이드 태클과 그 바깥.
+ * power와 counter에서는 백사이드 가드가 풀한다. counter의 두 번째 풀러는 아직 없다.
+ */
+export function blockRoles(play: Play, align: Map<string, Vec>, setup: FieldSetup): Map<string, BlockRole> {
+  const out = new Map<string, BlockRole>(), line: { slot: string; x: number; scheme: string; dir: number; guard: boolean }[] = [];
+  for (const a of play.assignments) {
+    if (a.task.kind !== "block") continue;
+    const p = play.formation.players.find((q) => q.slot === a.slot)!, pos = align.get(a.slot)!, g = POSITION_GROUP[p.position];
+    const dir = a.task.direction === "left" ? -1 : a.task.direction === "right" ? 1 : 0, onLine = (g === "OL" || g === "TE") && Math.abs(pos.y - setup.losY) <= 1.5;
+    if (dir !== 0 && onLine && (ZONE.has(a.task.scheme) || GAP.has(a.task.scheme))) line.push({ slot: a.slot, x: pos.x, scheme: a.task.scheme, dir, guard: g === "OL" });
+    else out.set(a.slot, { scheme: "man", dir: 1, noFront: g === "WR" }); // 와이드 리시버는 수비 라인을 맡지 않는다
+  }
+  if (!line.length) return out;
+  const dir = line[0].dir; line.sort((a, b) => (a.x - b.x) * dir);
+  const center = line.reduce((m, p, i) => (Math.abs(p.x - setup.ballX) < Math.abs(line[m].x - setup.ballX) ? i : m), 0);
+  line.forEach((p, i) => { const slot = Math.max(0, Math.min(4, 2 + i - center));
+    out.set(p.slot, ZONE.has(p.scheme) ? { scheme: "zone", dir, wide: p.scheme === "outside_zone", slot } : { scheme: "gap", dir, slot, pull: i === center - 1 && p.guard }); });
+  return out;
+}
 export interface RunPlayResult extends SimResult {
   defenders: PlayerTrace[]; carrier: string; handoffTime: number;
   gain: number; endTime: number; ended: RunOutcome["ended"]; contactTime?: number; contactGain?: number;
@@ -53,16 +76,17 @@ export function simulateRunPlay(play: Play, defense: Play, opt: RunPlayOptions):
     }
     script.push({ ...pos });
   }
-  const blockers = play.formation.players.filter((p) => p.slot !== cp.slot && p.position !== "QB");
+  // block 임무를 받은 선수만 막는다. 다른 임무를 받았거나 임무가 없는 선수는 제자리에 서 있는다
+  const roles = blockRoles(play, align, setup), blockers = play.formation.players.filter((p) => roles.has(p.slot)), idle = play.formation.players.filter((p) => p.slot !== cp.slot && !roles.has(p.slot));
   const out = simulateRun({ carrierScript: script, carrierLim: cl,
-    blockers: blockers.map((p) => ({ pos: rel(align.get(p.slot)!), lim: lim(p.position) })),
+    blockers: blockers.map((p) => ({ pos: rel(align.get(p.slot)!), lim: lim(p.position), role: roles.get(p.slot) })), schemeRule: opt.schemeRule,
     defenders: defense.formation.players.map((p) => ({ pos: rel(dAlign.get(p.slot)!), lim: lim(p.position), cls: defClass(p.position) })),
     xMin: 0, xMax: NFL_FIELD.width }, rule, opt.duration, opt.seed === undefined ? undefined : rng(opt.seed));
   const frames = (path: Vec[]): Frame[] => path.map((p, i) => ({ t: +(i * 0.1).toFixed(1), pos: abs(p), speed: i === 0 ? 0 : Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y) / 0.1 }));
   const n = out.carrier.length;
   const players: PlayerTrace[] = [{ slot: cp.slot, position: cp.position, label: "carry", frames: frames(out.carrier) },
     ...blockers.map((p, i) => ({ slot: p.slot, position: p.position, frames: frames(out.blockers[i]) })),
-    ...play.formation.players.filter((p) => p.position === "QB").map((p) => ({ slot: p.slot, position: p.position, frames: frames(Array.from({ length: n }, () => rel(align.get(p.slot)!))) }))];
+    ...idle.map((p) => ({ slot: p.slot, position: p.position, frames: frames(Array.from({ length: n }, () => rel(align.get(p.slot)!))) }))];
   return { setup, dt: 0.1, players, defenders: defense.formation.players.map((p, i) => ({ slot: p.slot, position: p.position, frames: frames(out.defenders[i]) })),
     carrier: cp.slot, handoffTime: HANDOFF_TIME, gain: out.gain, endTime: out.endTime, ended: out.ended, contactTime: out.contactTime, contactGain: out.contactY };
 }

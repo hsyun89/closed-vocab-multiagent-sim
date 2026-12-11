@@ -1,0 +1,155 @@
+{
+ "note": "오펜시브 라인의 첫 움직임으로 읽은 런의 스킴. 2017 시즌 핸드오프 런 중 오펜시브 라인이 5명인 플레이. 정답으로 쓴 플레이 설명의 방향은 설계가 아니라 볼캐리어가 실제로 지나간 구멍이다. 숫자는 검증용 절반의 값.",
+ "n": 3365,
+ "n_held_out": 1687,
+ "pull_rule": {
+  "passes_neighbor_by_yards": 0.5,
+  "behind_him_by_yards": 0.5,
+  "lateral_yards": 3.0,
+  "within_seconds": 1.5
+ },
+ "side_agreement_with_description": {
+  "line_movement": 0.794,
+  "baseline_carrier_lateral_velocity_at_handoff": 0.876,
+  "baseline_carrier_lateral_move_to_handoff": 0.849,
+  "line_movement_agrees_with_carrier_velocity_at_handoff": 0.823,
+  "line_movement_by_scheme": {
+   "zone": 0.865,
+   "gap": 0.935,
+   "other": 0.504
+  },
+  "carrier_velocity_by_scheme": {
+   "zone": 0.902,
+   "gap": 0.896,
+   "other": 0.793
+  },
+  "at_the_same_time": {
+   "note": "라인은 1.0초의 흐름과 1.5초까지의 풀로 읽고 볼캐리어는 핸드오프(중앙값 1.3초) 때로 읽어 시각이 다르다. 같은 시각의 볼캐리어 좌우 속도와 비교한 값",
+   "carrier_velocity_at_1s": 0.837,
+   "carrier_velocity_at_1_5s": 0.909,
+   "line_flow_only_at_1s": 0.721
+  },
+  "excluded_up_the_middle": 450,
+  "line_movement_by_label": {
+   "left end": 0.903,
+   "left tackle": 0.789,
+   "left guard": 0.723,
+   "right guard": 0.695,
+   "right tackle": 0.836,
+   "right end": 0.841
+  },
+  "carrier_velocity_by_label": {
+   "left end": 0.961,
+   "left tackle": 0.906,
+   "left guard": 0.779,
+   "right guard": 0.771,
+   "right tackle": 0.92,
+   "right end": 0.943
+  }
+ },
+ "pull": {
+  "share_of_plays": 0.156,
+  "side_agreement_with_description": 0.935,
+  "n_with_side": 201,
+  "who": {
+   "backside_guard": 174,
+   "backside_tackle": 25,
+   "playside_guard": 46,
+   "center": 19
+  },
+  "two_pullers": 5,
+  "time_of_passing_quantiles": [
+   0.7,
+   0.8,
+   0.9,
+   1.0,
+   1.2
+  ],
+  "others_move_against_the_pull": 0.595,
+  "others_flow_toward_pull_quantiles": [
+   -0.78,
+   -0.51,
+   -0.16,
+   0.9,
+   1.9
+  ]
+ },
+ "scheme_groups": {
+  "zone": {
+   "n": 987,
+   "share": 0.585,
+   "lateral_move_at_1s_backside_to_playside": [
+    2.01,
+    1.94,
+    1.89,
+    1.55,
+    1.6
+   ],
+   "crossing_toward_play_side_quantiles": [
+    -0.5,
+    1.4,
+    5.3,
+    10.4,
+    16.1
+   ],
+   "crossed_on_back_side": 0.128,
+   "mean_gain": 3.99
+  },
+  "gap": {
+   "n": 264,
+   "share": 0.156,
+   "lateral_move_at_1s_backside_to_playside": [
+    1.3,
+    2.2,
+    -0.07,
+    -0.15,
+    -0.72
+   ],
+   "crossing_toward_play_side_quantiles": [
+    0.7,
+    2.0,
+    3.6,
+    8.5,
+    13.3
+   ],
+   "crossed_on_back_side": 0.045,
+   "mean_gain": 4.98
+  },
+  "other": {
+   "n": 436,
+   "share": 0.258,
+   "lateral_move_at_1s_backside_to_playside": [
+    0.75,
+    0.7,
+    0.51,
+    0.0,
+    0.12
+   ],
+   "crossing_toward_play_side_quantiles": [
+    -4.7,
+    -2.0,
+    0.4,
+    3.0,
+    5.7
+   ],
+   "crossed_on_back_side": 0.454,
+   "mean_gain": 4.43
+  }
+ },
+ "crossing_point_from_description_label": {
+  "n": 1789,
+  "error": 2.93,
+  "corr": 0.86,
+  "share_never_crossing": 0.135
+ },
+ "zone_flow_vs_crossing": {
+  "corr_flow_and_crossing_width": 0.46,
+  "flow_abs_quantiles": [
+   0.95,
+   1.29,
+   1.77,
+   2.29,
+   2.77
+  ]
+ }
+}

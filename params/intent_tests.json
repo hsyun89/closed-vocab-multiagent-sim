@@ -4,7 +4,7 @@
   "run": 1000,
   "pass": 400
  },
- "passed": 12,
+ "passed": 17,
  "total": 27,
  "tests": [
   {
@@ -16,20 +16,20 @@
   {
    "id": "R2",
    "title": "겨냥점을 3야드 옮기면 구멍이 따라간다",
-   "pass": false,
-   "measured": "넘는 지점 중앙값이 1.4야드 오른쪽으로"
+   "pass": true,
+   "measured": "넘는 지점 중앙값이 5.6야드 오른쪽으로"
   },
   {
    "id": "R3",
    "title": "Outside Zone에서 라인 다섯 명이 옆걸음한다",
    "pass": false,
-   "measured": "1.0초 뒤 오른쪽 이동: Outside Zone -0.9 / 0.6 / -0.9 / -0.1 / 1.2 (LT~RT), 평균이 Inside Zone보다 0.0야드 큼"
+   "measured": "1.0초 뒤 오른쪽 이동: Outside Zone 1.0 / 1.7 / 1.9 / 1.1 / 1.8 (LT~RT), 평균이 Inside Zone보다 0.4야드 큼"
   },
   {
    "id": "R4",
    "title": "Outside Zone은 더 바깥으로 달린다",
-   "pass": false,
-   "measured": "넘는 지점 중앙값이 1.4야드 바깥"
+   "pass": true,
+   "measured": "넘는 지점 중앙값이 2.2야드 바깥"
   },
   {
    "id": "R5",
@@ -40,38 +40,38 @@
   {
    "id": "R6",
    "title": "Power에서 반대쪽 가드가 풀한다",
-   "pass": false,
-   "measured": "2.0초까지 이어진 플레이 904개 중 LG가 공보다 2야드 이상 오른쪽인 비율 0%"
+   "pass": true,
+   "measured": "2.0초까지 이어진 플레이 707개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
   },
   {
    "id": "R7",
    "title": "Power에서 풀한 가드가 엔드를 킥아웃한다",
-   "pass": false,
-   "measured": "RE에 가장 가까운 블로커가 LG인 시드 1%"
+   "pass": true,
+   "measured": "RE에 가장 가까운 블로커가 LG인 시드 93%"
   },
   {
    "id": "R8",
    "title": "Power의 구멍은 다운 블록과 킥아웃 사이",
    "pass": true,
-   "measured": "넘는 지점 중앙값 +2.9야드"
+   "measured": "넘는 지점 중앙값 +4.3야드"
   },
   {
    "id": "R9",
    "title": "박스에 수비수를 더 넣으면 덜 나간다",
-   "pass": false,
-   "measured": "평균 야드가 0.4야드 줄어듦"
+   "pass": true,
+   "measured": "평균 야드가 0.8야드 줄어듦"
   },
   {
    "id": "R10",
    "title": "Inside Zone 대 Cover 1은 보통의 런",
    "pass": true,
-   "measured": "평균 4.4야드, 10야드 이상 9%"
+   "measured": "평균 5.9야드, 10야드 이상 13%"
   },
   {
    "id": "R11",
    "title": "블록 임무를 지운 가드는 막지 않는다",
    "pass": false,
-   "measured": "평균 야드가 0.0야드 줄어듦"
+   "measured": "평균 야드가 -0.5야드 줄어듦"
   },
   {
    "id": "P1",

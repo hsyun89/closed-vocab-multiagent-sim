@@ -27,6 +27,7 @@
   "contact": 0.9,
   "engagedSpeed": 0,
   "shedRate": 0.15,
+  "blockCarry": 1,
   "standoff": 1,
   "blockGain": 2,
   "tackleRadius": 1.2,

@@ -2,9 +2,12 @@
 
 출처: data/bdb2019 (2017 시즌 91경기. 비공식 사본이므로 연구 검증에만 쓰고 재배포하지 않는다).
 대상: ball_snap, handoff 이벤트가 있고 tackle, out_of_bounds, touchdown 중 하나로 끝나는 플레이. 페널티와 스페셜 팀은 뺀다.
-볼캐리어는 데이터에 표시가 없어서, 핸드오프 0.5초 뒤부터 공에 가장 가까이 있던 공격 선수로 정한다.
+볼캐리어는 데이터에 표시가 없어서, 핸드오프 0.5초 뒤부터 공에 가장 가까이 있던 선수로 정하고 그 선수의 팀을 공격으로 본다.
+  그 선수가 러닝백이 아닌 표본(3,859개 중 128개: 라인맨이나 수비수가 공에 더 가까웠던 플레이)은 맞추는 코드가 버린다.
+  태클 직전에 수비수가 공에 더 가까운 플레이가 빠지므로, 0야드 이하로 끝난 런이 실제보다 적게 들어 있다 (표본 20%, 빠진 런 25%).
 출력: data/derived/run_samples.json, params/run_play_stats.json
 좌표: x는 공격 방향(야드, 스크리미지 라인이 0), y는 좌우(스냅 때 공이 0, 공격이 볼 때 오른쪽이 +).
+  to_goal은 스크리미지 라인에서 골라인까지, left와 right는 공에서 양쪽 사이드라인까지의 y(left는 음수).
   원본 좌표는 x가 커지는 쪽을 볼 때 왼쪽이 y+이고, 아래 norm이 그것을 뒤집는다. 플레이 설명의 "left end" 런이 y < 0으로 넘어가는 것으로 확인했다.
 """
 import json, os, glob
@@ -58,6 +61,7 @@ for f in sorted(glob.glob(f"{SRC}/tracking_gameId_*.csv")):
         if not -12 < gain < 99 or abs(gain - (P[(G, Pl)][1] or 0)) > 3: continue  # 기록된 결과와 3야드 넘게 다르면 버린다 (펌블, 래터럴 등)
         qb = [i for i in sides[off] if POS.get(i) == "QB"]
         samples.append({"g": G, "p": Pl, "formation": P[(G, Pl)][0], "box": P[(G, Pl)][2], "handoff": fh - f0, "contact": None if fc is None or not f0 < fc <= fe else fc - f0, "end": fe - f0, "gain": round(gain, 2),
+            "to_goal": round(float(110 - o[0] if sign > 0 else o[0] - 10), 2), "left": round(float(-(53.33 - o[1]) if sign > 0 else -o[1]), 2), "right": round(float(o[1] if sign > 0 else 53.33 - o[1]), 2),
             "carrier": {"pos": POS.get(near), "path": norm(tr[near][0])}, "qb": norm(tr[qb[0]][0]) if len(qb) == 1 else None,
             "offense": [{"pos": POS.get(i), "path": norm(tr[i][0])} for i in sides[off] if i != near and POS.get(i) != "QB"],
             "defense": [{"pos": POS.get(i), "path": norm(tr[i][0])} for i in sides[de]]})

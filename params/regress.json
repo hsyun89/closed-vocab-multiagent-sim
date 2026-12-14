@@ -324,5 +324,50 @@
    }
   }
  },
- "pass_side": {}
+ "pass_side": {
+  "coverage_fit": [
+   "held-out: 2719 pairs. pos = defender same-time position error mean / p50 / p90 (yd); sep = receiver-defender distance at the pass (mean, p25 / p50 / p75)",
+   "real                                              sep at pass 2.50 (1.00 / 1.52 / 2.75)",
+   "man rule               pos 0.92 / 0.59 / 1.65   sep at pass 2.13 (0.94 / 1.67 / 2.72)   |err| 1.48  r=0.37",
+   "fixed offset (glue)    pos 1.90 / 1.54 / 3.24   sep at pass 4.04 (2.24 / 2.98 / 5.67)   |err| 2.65  r=0.22",
+   "standing still         pos 2.74 / 2.25 / 5.28   sep at pass 8.18 (4.25 / 7.21 / 10.84)   |err| 6.20  r=0.18",
+   "  cushion press (<2) n= 432  pos 0.69  sep p50 sim 0.99 vs real 1.24",
+   "  cushion 2-5        n=1504  pos 0.87  sep p50 sim 1.30 vs real 1.30",
+   "  cushion off (>=5)  n= 783  pos 1.14  sep p50 sim 3.54 vs real 2.61"
+  ],
+  "zone_fit": [
+   "held-out: 1081 plays (362 Cover 2, 719 Cover 3). defender same-time position error (yd)",
+   "zone rule            mean 1.99  p90 3.69  at the throw 4.61   Cover 2 1.87  Cover 3 2.05   deep 1.93  underneath 2.03",
+   "drop to spot only    mean 2.08  p90 3.83  at the throw 5.00   Cover 2 1.95  Cover 3 2.14   deep 2.09  underneath 2.07",
+   "standing still       mean 3.00  p90 5.47  at the throw 7.52   Cover 2 3.10  Cover 3 2.95   deep 3.55  underneath 2.66",
+   "receiver separation from the nearest zone defender at the throw (p25 / p50 / p75): real 1.88 / 3.26 / 4.91   sim 2.79 / 4.10 / 5.72   r=0.27  n=4180"
+  ],
+  "rush_fit": [
+   "held-out: 1068 plays. median distance shown as sim/real. real plays with pressure before the throw: 29% (from blocked rushers only 26%)",
+   "no pressure yet (share of plays) at 2.0/2.5/3.0/3.5/4.0s:",
+   "   real                       98%   87%   68%   48%   33%",
+   "   rule_with_shedding         96%   84%   68%   51%   32%",
+   "   rule_without_shedding     100%   99%   93%   79%   59%",
+   "pressure rate per blocked rusher, held-out: edge sim 12.2% vs real 11.1%, interior sim 8.2% vs real 6.9%",
+   "rule + shedding  rusher-to-QB distance error 0.69 yd   plays with pressure before the throw 47% (from blocked rushers only 29%)",
+   "   edge     median distance  0.0s 7.4/7.4  0.5s 6.8/7.0  1.0s 5.8/6.2  1.5s 5.3/5.5  2.0s 4.9/5.0  2.5s 4.6/4.4  3.0s 4.1/4.2",
+   "   interior median distance  0.0s 5.8/5.8  0.5s 5.3/5.4  1.0s 4.9/5.0  1.5s 5.1/5.1  2.0s 5.2/5.2  2.5s 4.8/5.0  3.0s 4.5/4.9",
+   "rush rule        rusher-to-QB distance error 0.66 yd   plays with pressure before the throw 33% (from blocked rushers only 11%)",
+   "   edge     median distance  0.0s 7.4/7.4  0.5s 6.8/7.0  1.0s 5.8/6.2  1.5s 5.4/5.5  2.0s 5.0/5.0  2.5s 4.7/4.4  3.0s 4.2/4.2",
+   "   interior median distance  0.0s 5.8/5.8  0.5s 5.3/5.4  1.0s 4.9/5.0  1.5s 5.1/5.1  2.0s 5.2/5.2  2.5s 4.9/5.0  3.0s 4.6/4.9",
+   "no blocking      rusher-to-QB distance error 1.94 yd   plays with pressure before the throw 98% (from blocked rushers only 98%)",
+   "   edge     median distance  0.0s 7.4/7.4  0.5s 6.8/7.0  1.0s 5.4/6.2  1.5s 3.6/5.5  2.0s 1.0/5.0  2.5s 0.3/4.4  3.0s 0.3/4.2",
+   "   interior median distance  0.0s 5.8/5.8  0.5s 5.3/5.4  1.0s 4.4/5.0  1.5s 3.1/5.1  2.0s 1.1/5.2  2.5s 0.3/5.0  3.0s 0.3/4.9",
+   "standing still   rusher-to-QB distance error 2.54 yd   plays with pressure before the throw 0% (from blocked rushers only 0%)",
+   "   edge     median distance  0.0s 7.4/7.4  0.5s 7.5/7.0  1.0s 8.0/6.2  1.5s 8.9/5.5  2.0s 9.8/5.0  2.5s 10.2/4.4  3.0s 10.3/4.2",
+   "   interior median distance  0.0s 5.8/5.8  0.5s 5.9/5.4  1.0s 6.5/5.0  1.5s 7.5/5.1  2.0s 8.5/5.2  2.5s 9.1/5.0  3.0s 9.3/4.9"
+  ],
+  "ballreact_fit": [
+   "held-out: 6811 passes, 31967 defenders",
+   "ball reaction rule         defender position error at arrival 1.14 yd   separation at arrival 1.92 / 3.36 / 5.48  abs error 0.59  r=0.96",
+   "keeps going as before      defender position error at arrival 1.50 yd   separation at arrival 3.29 / 5.06 / 7.29  abs error 1.77  r=0.84",
+   "runs to the ball at once   defender position error at arrival 1.64 yd   separation at arrival 1.4 / 2.6 / 4.64  abs error 0.68  r=0.95",
+   "real                                                                     separation at arrival 1.49 / 3.08 / 5.42"
+  ]
+ }
 }

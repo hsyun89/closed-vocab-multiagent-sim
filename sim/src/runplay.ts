@@ -27,6 +27,7 @@ export function blockRoles(play: Play, align: Map<string, Vec>, setup: FieldSetu
     if (a.task.kind !== "block") continue;
     const p = play.formation.players.find((q) => q.slot === a.slot)!, pos = align.get(a.slot)!, g = POSITION_GROUP[p.position];
     const dir = a.task.direction === "left" ? -1 : a.task.direction === "right" ? 1 : 0, onLine = (g === "OL" || g === "TE") && Math.abs(pos.y - setup.losY) <= 1.5;
+    if (a.task.scheme === "lead") { const carry = play.assignments.find((c) => c.task.kind === "carry"); out.set(a.slot, { scheme: "man", dir: dir || 1, kind: "lead", aimX: carry ? resolvePoint((carry.task as CarryTask).aimPoint, align, setup).x : pos.x }); continue; } // 리드: 볼캐리어의 겨냥점으로 먼저 들어간다
     if (dir !== 0 && onLine && (ZONE.has(a.task.scheme) || GAP.has(a.task.scheme))) line.push({ slot: a.slot, x: pos.x, scheme: a.task.scheme, dir, guard: g === "OL" });
     else out.set(a.slot, { scheme: "man", dir: 1, noFront: g === "WR" }); // 와이드 리시버는 수비 라인을 맡지 않는다
   }

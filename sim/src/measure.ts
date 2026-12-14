@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { ruleEngine } from "./engine.ts";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, type RunRule, type SchemeRule } from "./run.ts";
 import { root } from "./realroutes.ts";
-import { loadRunPlays, lossBlk, lossCar, lossDef, lossDefLate, olError, rolesOf, simBlockers, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
+import { loadRunPlays, lossBlk, lossCar, lossDef, lossDefLate, olError, ownContact, ownShedRate, rolesOf, simBlockers, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
 import { realismChecks, runRealism, testChecks, type Check } from "./checks.ts";
 
 export interface Candidate { name: string; runRule: RunRule; schemeRule: SchemeRule; schemeBlocking: boolean }
@@ -19,7 +19,9 @@ const r3 = (x: number) => +x.toFixed(3);
 export function partMetrics(c: Candidate, plays: LabPlay[], wide: number): Record<string, number> {
   const R = c.runRule, five = plays.filter((p) => p.lab.scheme);
   return { def_front: r3(lossDef(R, plays, "front")), def_lb: r3(lossDef(R, plays, "lb")), def_back: r3(lossDef(R, plays, "back")), def_after_crossing: r3(lossDefLate(R, plays)),
-    blockers_nearest: r3(lossBlk(R, plays)), line: r3(olError(five, (pl) => simBlockers(pl, R, c.schemeRule, rolesOf(pl, { scheme: c.schemeBlocking, wide })))), carrier: r3(lossCar(R, plays)) };
+    blockers_nearest: r3(lossBlk(R, plays)), line: r3(olError(five, (pl) => simBlockers(pl, R, c.schemeRule, rolesOf(pl, { scheme: c.schemeBlocking, wide })))), carrier: r3(lossCar(R, plays)),
+    // 접촉과 태클, 블록 벗기는 위치 오차가 아니라 실제 궤적에서 바로 낸 추정값이 자기 관측량이다. 붙었다고 보는 거리(contact)가 바뀌면 이 값들이 움직인다
+    tackle_rate_estimate: ownContact(plays, R.contact).tackleRate, contact_drag_estimate: ownContact(plays, R.contact).contactDrag, shed_rate_estimate: ownShedRate(plays, R.contact) };
 }
 export function measure(c: Candidate, opt: MeasureOptions): Measured {
   const engine = ruleEngine({ name: c.name, runRule: c.runRule, schemeRule: c.schemeRule, schemeBlocking: c.schemeBlocking }), out: Measured = { name: c.name, checks: [] };

@@ -482,3 +482,67 @@ test("좌우를 뒤집은 패스 작전은 거울상으로 실행된다 (두 명
     }
   }
 });
+
+// ---- 스킴 블로킹 ----
+import { assignSchemeBlocks, DEFAULT_SCHEME_RULE, type BlockRole, type DefClass } from "../src/run.ts";
+import { blockRoles } from "../src/runplay.ts";
+const example = (name: string) => loadPlay(new URL(`examples/${name}.json`, root).pathname.replace(/^\/(\w:)/, "$1"));
+
+test("스킴 블로킹: 코드의 기본값은 params/run_scheme.json, params/run_play.json과 같다", () => {
+  assert.deepEqual(DEFAULT_SCHEME_RULE, JSON.parse(readFileSync(new URL("params/run_scheme.json", root), "utf8")).rule);
+  assert.deepEqual(DEFAULT_RUN_RULE, JSON.parse(readFileSync(new URL("params/run_play.json", root), "utf8")).rule);
+});
+
+test("스킴 블로킹: 예제 작전 셋의 블록 임무가 스킴, 방향, 자리, 풀러로 바뀐다", () => {
+  const roles = (name: string) => { const p = example(name); return blockRoles(p, resolveAlignments(p, setup), setup); };
+  const iz = roles("inside_zone"), oz = roles("outside_zone"), pw = roles("power");
+  const line = ["LT", "LG", "C", "RG", "RT"];
+  // 오른쪽으로 가는 작전: 자리는 왼쪽 태클이 0(백사이드), 오른쪽 태클이 4(플레이사이드)
+  for (const r of [iz, oz, pw]) assert.deepEqual(line.map((s) => r.get(s)!.slot), [0, 1, 2, 3, 4]);
+  for (const s of line) { assert.deepEqual([iz.get(s)!.scheme, iz.get(s)!.dir, iz.get(s)!.wide], ["zone", 1, false]); assert.deepEqual([oz.get(s)!.scheme, oz.get(s)!.dir, oz.get(s)!.wide], ["zone", 1, true]); assert.deepEqual([pw.get(s)!.scheme, pw.get(s)!.dir], ["gap", 1]); }
+  assert.deepEqual(line.map((s) => !!pw.get(s)!.pull), [false, true, false, false, false], "Power에서는 백사이드 가드(LG)만 풀한다");
+  // 리시버는 man이고 수비 라인을 맡지 않는다. 볼캐리어와 QB는 블로커가 아니다
+  for (const r of [iz, oz, pw]) { for (const s of ["X", "H", "Y", "Z"]) assert.deepEqual([r.get(s)!.scheme, r.get(s)!.noFront], ["man", true]); assert.ok(!r.has("F") && !r.has("QB")); }
+  // 방향만 왼쪽으로 바꾸면 자리 번호가 뒤집히고, 풀러는 반대쪽 가드(RG)가 된다
+  const left = example("power"); for (const a of left.assignments) if (a.task.kind === "block" && a.task.direction === "right") a.task.direction = "left";
+  const lr = blockRoles(left, resolveAlignments(left, setup), setup);
+  assert.deepEqual(line.map((s) => lr.get(s)!.slot), [4, 3, 2, 1, 0]);
+  assert.deepEqual(line.map((s) => lr.get(s)!.dir), [-1, -1, -1, -1, -1]);
+  assert.deepEqual(line.map((s) => !!lr.get(s)!.pull), [false, false, false, true, false]);
+  // 거울 작전은 선수 이름이 그대로라(뒤집은 LT는 오른쪽에 선다) 자리 번호와 풀러의 이름이 같고 방향만 반대다
+  const mir = mirrorPlay(example("power")), mr = blockRoles(mir, resolveAlignments(mir, setup), setup);
+  assert.deepEqual(line.map((s) => [mr.get(s)!.slot, mr.get(s)!.dir, !!mr.get(s)!.pull]), line.map((s) => [pw.get(s)!.slot, -1, !!pw.get(s)!.pull]));
+  // 블록 임무를 지운 선수는 블로커가 아니다
+  const without = example("inside_zone"); without.assignments = without.assignments.filter((a) => a.slot !== "RG");
+  assert.ok(!blockRoles(without, resolveAlignments(without, setup), setup).has("RG"));
+});
+
+test("스킴 블로킹: 모두 man이면 가까운 짝부터 맺는 이전 배정과 같다", () => {
+  const r = rng(11), cls: DefClass[] = ["front", "lb", "back"];
+  for (let trial = 0; trial < 200; trial++) {
+    const blockers = Array.from({ length: 9 }, () => ({ x: -12 + 24 * r(), y: -1 + r() })), defenders = Array.from({ length: 11 }, (_, j) => ({ pos: { x: -14 + 28 * r(), y: 0.5 + 12 * r() }, cls: cls[j % 3] }));
+    const man: BlockRole = { scheme: "man", dir: 1 };
+    assert.deepEqual(assignSchemeBlocks(blockers.map((pos) => ({ pos, role: man })), defenders).map((s) => s.target), assignRunBlocks(blockers, defenders.map((d) => d.pos)), `시행 ${trial}`);
+  }
+});
+
+test("스킴 블로킹: 좌우를 뒤집은 런 작전은 거울상으로 실행된다 (존, 넓은 존, 풀이 있는 갭)", () => {
+  const opt = { setup, duration: 12, limits };
+  for (const name of ["inside_zone", "outside_zone", "power"]) for (const def of ["defense_cover3", "defense_cover2", "defense_man_free"]) for (let seed = 1; seed <= 8; seed++) {
+    const a = simulateRunPlay(example(name), example(def), { ...opt, seed }), b = simulateRunPlay(mirrorPlay(example(name)), mirrorPlay(example(def)), { ...opt, seed });
+    assert.ok(Math.abs(a.gain - b.gain) < 1e-6 && a.ended === b.ended && a.endTime === b.endTime, `${name} 대 ${def}, 시드 ${seed}: ${a.gain.toFixed(3)} 대 ${b.gain.toFixed(3)}`);
+    for (const [pa, pb] of [[a.players, b.players], [a.defenders, b.defenders]]) for (const p of pa) {
+      const q = pb.find((x) => x.slot === p.slot)!;
+      for (const k of [10, 20, p.frames.length - 1]) { const fa = p.frames[Math.min(k, p.frames.length - 1)].pos, fb = q.frames[Math.min(k, q.frames.length - 1)].pos;
+        assert.ok(Math.abs(fa.x - setup.ballX + (fb.x - setup.ballX)) < 1e-6 && Math.abs(fa.y - fb.y) < 1e-6, `${name} 대 ${def}, 시드 ${seed}, ${p.slot}, 프레임 ${k}`); }
+    }
+  }
+});
+
+test("스킴 블로킹: 존은 플레이 쪽으로 흐르고, Power의 백사이드 가드는 센터를 넘어간다", () => {
+  const opt = { setup, duration: 12, limits }, c3 = example("defense_cover3");
+  const dx = (name: string, slot: string, t: number) => { const xs = Array.from({ length: 40 }, (_, k) => simulateRunPlay(example(name), c3, { ...opt, seed: 500 + k })).filter((r) => r.endTime >= t).map((r) => { const f = r.players.find((p) => p.slot === slot)!.frames; return f[Math.round(t / 0.1)].pos.x - f[0].pos.x; }); return xs.reduce((s, x) => s + x, 0) / xs.length; };
+  for (const s of ["LT", "LG", "C", "RG", "RT"]) assert.ok(dx("outside_zone", s, 1.0) > 0.5, `Outside Zone의 ${s}는 1초에 오른쪽으로 ${dx("outside_zone", s, 1.0).toFixed(2)}야드`);
+  assert.ok(dx("power", "LG", 2.0) > 3, `Power의 LG는 2초에 오른쪽으로 ${dx("power", "LG", 2.0).toFixed(2)}야드`);
+  assert.ok(dx("power", "RG", 1.0) < 0.5, "Power의 플레이사이드 가드는 옆으로 흐르지 않는다");
+});

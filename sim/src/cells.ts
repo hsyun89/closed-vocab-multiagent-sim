@@ -58,8 +58,8 @@ export function summarize(cells: Cell[]) {
 export function printTable(cells: Cell[]) {
   const pct = (x: number) => `${(100 * x).toFixed(0)}%`, defs = [...new Set(cells.map((c) => c.defense))];
   console.log(`| 대형 | 런 | ${defs.join(" | ")} |\n|---|---|${defs.map(() => "---").join("|")}|`);
-  for (const f of new Set(cells.map((c) => c.formation))) for (const k of new Set(cells.map((c) => c.concept)))
-    console.log(`| ${f} | ${k} | ${defs.map((d) => { const c = cells.find((x) => x.formation === f && x.concept === k && x.defense === d)!; return c.pass ? pct(c.loss) : `**${pct(c.loss)}**`; }).join(" | ")} |`);
+  for (const f of new Set(cells.map((c) => c.formation))) for (const k of new Set(cells.filter((c) => c.formation === f).map((c) => c.concept)))
+    console.log(`| ${f} | ${k} | ${defs.map((d) => { const c = cells.find((x) => x.formation === f && x.concept === k && x.defense === d); return !c ? "" : c.pass ? pct(c.loss) : `**${pct(c.loss)}**`; }).join(" | ")} |`);
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {

@@ -45,6 +45,8 @@ export const PASS_SHAKES: { part: string; params: [string, string[], number][] }
   { part: "QB의 읽기", params: [["readDwell", ["qb.readDwell"], 0.1], ["releaseAfterBreak", ["qb.releaseAfterBreak"], 0.1], ["openSeparation", ["qb.openSeparation"], 0.25], ["pressureRelease", ["qb.pressureRelease"], 0.1]] },
   { part: "공에 대한 반응", params: [["reactionDelay", ["ball.reactionDelay"], 0.05], ["accelScale", ["ball.accelScale"], 0.1], ["gain", ["ball.gain"], 0.5], ["breakRange", ["ball.breakRange"], 2]] },
   { part: "패스의 결과", params: [["catchRadius", ["qb.catchRadius"], 0.25]] },
+  // 기준을 고정한 뒤에 더한 것: 예제가 쓰는 드롭은 5step과 quick인데 처음 목록에 quick이 빠져 있었다. 앞의 흔들기의 번호가 바뀌지 않게 끝에 둔다
+  { part: "QB 드롭", params: [["dropDepth.shotgun.quick", ["qb.dropDepth.shotgun.quick"], 0.5]] },
 ];
 const get = (o: any, path: string) => path.split(".").reduce((x, k) => x[k], o);
 const setIn = (o: any, path: string, x: number) => { const ks = path.split("."), last = ks.pop()!; ks.reduce((y, k) => y[k], o)[last] = x; };
@@ -128,8 +130,8 @@ if (isMain && process.argv.includes("--report")) {
   console.log(`시드 묶음에서 통과가 갈린 시험: ${[...edge].join(", ") || "없음"}. 어느 흔들기에도 숫자가 달라지지 않은 시험: ${dead.join(", ") || "없음"}`);
   console.log(`잡음의 바닥: 시드만 바꾼 20쌍의 "움직인 수" ${Math.min(...nullMoved)}~${nullMax} (평균 ${(nullMoved.reduce((a, b) => a + b, 0) / nullMoved.length).toFixed(2)}). 이보다 많이 움직인 흔들기를 "잡음 위"로 센다`);
   console.log(`\n| 흔든 부품 | 흔들기 | 닿은 시험 (중앙값, ${tests.length}개 중) | 닿은 칸 (중앙값, ${cells.length}칸 중) | 잡음 위의 흔들기 | 시험을 뒤집은 흔들기 | 뒤집힌 시험 |\n|---|---|---|---|---|---|---|`);
-  for (const p of PASS_SHAKES) { const rs = rows.filter((r) => r.part === p.part); if (!rs.length) continue;
-    console.log(`| ${p.part} | ${rs.length} | ${med(rs.map((r) => r.reached.filter((id) => kindOf.get(id) === "test").length))} | ${med(rs.map((r) => r.reached.filter((id) => kindOf.get(id) === "cell").length))} | ${rs.filter((r) => r.aboveNoise).length} | ${rs.filter((r) => r.flipped.length).length} | ${[...new Set(rs.flatMap((r) => r.flipped))].join(", ") || "없음"} |`); }
+  for (const part of [...new Set(PASS_SHAKES.map((p) => p.part))]) { const rs = rows.filter((r) => r.part === part); if (!rs.length) continue;
+    console.log(`| ${part} | ${rs.length} | ${med(rs.map((r) => r.reached.filter((id) => kindOf.get(id) === "test").length))} | ${med(rs.map((r) => r.reached.filter((id) => kindOf.get(id) === "cell").length))} | ${rs.filter((r) => r.aboveNoise).length} | ${rs.filter((r) => r.flipped.length).length} | ${[...new Set(rs.flatMap((r) => r.flipped))].join(", ") || "없음"} |`); }
   console.log(`| 모두 | ${rows.length} | ${med(rows.map((r) => r.reached.filter((id) => kindOf.get(id) === "test").length))} | ${med(rows.map((r) => r.reached.filter((id) => kindOf.get(id) === "cell").length))} | ${rows.filter((r) => r.aboveNoise).length} | ${rows.filter((r) => r.flipped.length).length} | |`);
   // 예측 1: 대인 커버의 값은 대인 수비수가 없는 수비를 상대하는 시험(P1~P9)과 칸(cover2, cover3)에 닿지 않는다
   const zoneOnly = ids.filter((id) => /^P[1-9]$/.test(id) || / × cover[23]$/.test(id)), manRows = rows.filter((r) => r.part === "대인 커버"), zoneRows = rows.filter((r) => r.part === "지역 커버");

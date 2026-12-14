@@ -567,7 +567,7 @@ test("패스 쪽 얽힘 지도: 기본값을 넣은 엔진은 기본 엔진과 �
 });
 test("패스 쪽 얽힘 지도: 흔들기 하나는 적힌 자리의 값만 바꾸고, 바꾼 값이 플레이에 닿는다", () => {
   const base = baseRules(), all = passShakes(base);
-  assert.equal(all.length, 102);
+  assert.equal(all.length, 104);
   const leaves = (o: unknown, p = ""): [string, unknown][] => (o !== null && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => leaves(v, p ? `${p}.${k}` : k)) : [[p, o]]);
   const b = new Map(leaves(base));
   for (const s of all) {

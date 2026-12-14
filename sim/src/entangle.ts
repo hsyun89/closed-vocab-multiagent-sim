@@ -86,5 +86,16 @@ if (process.argv.includes("--report")) {
   console.log(`\n| 흔든 부품 | 흔들기 수 | 잡음을 넘어 움직인 검사 | 뒤집힌 검사 |\n|---|---|---|---|`);
   for (const t of table) console.log(`| ${t.part} | ${rows.filter((r) => r.part === t.part).length} | ${t.movedChecks.length}개: ${t.movedChecks.join(", ")} | ${t.flippedChecks.join(", ") || "없음"} |`);
   console.log(`\n값마다:`); for (const r of rows) console.log(`  ${r.param.padEnd(24)} ${String(r.from).padStart(5)} → ${String(r.to).padEnd(5)} 움직인 검사 ${String(r.moved.length).padStart(2)}  뒤집힘 ${r.flipped.join(",") || "-"}`);
-  writeFileSync(`${DIR}/report.json`, JSON.stringify({ n_shakes: rows.length, checks: ids, edge: [...edge], noise_band: Object.fromEntries(band), parts: table, moved_pairs: movedPairs, n_pairs: pairs.length, rows }, null, 1) + "\n");
+  // 잡음의 바닥 (N11의 검수에서 나온 셈): 다섯 묶음 중 하나를 흔들기로, 다른 하나를 기준으로 삼고, 흔들기로 삼은 묶음을 뺀 넷의 범위를 폭으로 삼은 20쌍의 "움직인 수" 중 가장 큰 값.
+  // 그보다 많이 움직인 흔들기를 "잡음 위"로 셉니다. 볼캐리어의 가속을 0으로 내리는 흔들기는 격자 밖이라 세지 않습니다.
+  const chk = (m: any, id: string) => m.checks.find((c: any) => c.id === id);
+  const nulls: number[] = [];
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i !== j) { const rest = noise.filter((_, k) => k !== i);
+    nulls.push(ids.filter((id) => chk(noise[j], id).nums.some((x: number, q: number) => { const v = rest.map((m) => chk(m, id).nums[q]); return Math.abs(chk(noise[i], id).nums[q] - x) > Math.max(...v) - Math.min(...v) + 1e-9; })).length); }
+  const nullMax = Math.max(...nulls), counted = rows.filter((r) => !(r.param === "carrierAccel" && r.to === 0));
+  console.log(`\n시드만 바꾼 20쌍의 움직인 수: ${nulls.join(", ")} (가장 큰 값 ${nullMax}). 그보다 많이 움직인 흔들기 (잡음 위):`);
+  const above = PARTS.map((p) => { const rs = counted.filter((r) => r.part === p.part); return { part: p.part, shakes: rs.length, above: rs.filter((r) => r.moved.length > nullMax).length, reached: rs.filter((r) => r.moved.length > 0).length }; });
+  for (const a of above) console.log(`  ${a.part}: ${a.shakes}번 중 ${a.above}번 (하나라도 움직인 흔들기 ${a.reached}번)`);
+  console.log(`  합계: ${counted.length}번 중 ${above.reduce((s, a) => s + a.above, 0)}번`);
+  writeFileSync(`${DIR}/report.json`, JSON.stringify({ n_shakes: rows.length, checks: ids, edge: [...edge], noise_band: Object.fromEntries(band), null_moved: nulls, above_noise: above, parts: table, moved_pairs: movedPairs, n_pairs: pairs.length, rows }, null, 1) + "\n");
 }

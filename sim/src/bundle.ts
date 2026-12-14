@@ -24,12 +24,14 @@ export function formationPlayers(name: FormationName, strong = 1): P[] {
     { slot: "QB", position: "QB", align: { anchor: "ball", dx: 0, dy: -1 } }, { slot: "F", position: "RB", align: { anchor: "ball", dx: 0, dy: -7 } }];
   return [...OL, te, wideS, wideW, { slot: "QB", position: "QB", align: { anchor: "ball", dx: 0, dy: -1 } }, { slot: "FB", position: "FB", align: { anchor: "ball", dx: 0, dy: -4.5 } }, { slot: "F", position: "RB", align: { anchor: "ball", dx: 0, dy: -7 } }];
 }
-export interface RunConcept { name: string; scheme: string; aim: { anchorSlot: string; dx: number }; cutback: boolean; kinds?: Record<string, string> } // kinds: 선수(slot)별로 스킴 대신 줄 블록의 종류
-/** 예제 작전과 같은 세 런. 겨냥점은 오른쪽으로 가는 플레이 기준이고, 왼쪽이면 뒤집는다. */
+/** step: 이 런이 쓰는 블록의 종류가 몇 번째로 들어왔는가 (증가 곡선 N14b). kinds: 선수(slot)별로 스킴 대신 줄 블록의 종류. formations: 이 런을 돌릴 수 있는 대형 (없으면 모두). */
+export interface RunConcept { name: string; scheme: string; aim: { anchorSlot: string; dx: number }; cutback: boolean; step: number; kinds?: Record<string, string>; formations?: FormationName[] }
+/** 겨냥점은 오른쪽으로 가는 플레이 기준이고, 왼쪽이면 뒤집는다. Inside Zone, Outside Zone, Power는 예제 작전과 같다. Base는 모두가 가장 가까운 수비수를 막는 런이다. */
 export const CONCEPTS: RunConcept[] = [
-  { name: "Inside Zone", scheme: "inside_zone", aim: { anchorSlot: "RG", dx: 0.75 }, cutback: true },
-  { name: "Outside Zone", scheme: "outside_zone", aim: { anchorSlot: "RT", dx: 2 }, cutback: true },
-  { name: "Power", scheme: "power", aim: { anchorSlot: "RT", dx: 0.75 }, cutback: false },
+  { name: "Base", scheme: "man", aim: { anchorSlot: "RG", dx: 0.75 }, cutback: false, step: 1 },
+  { name: "Inside Zone", scheme: "inside_zone", aim: { anchorSlot: "RG", dx: 0.75 }, cutback: true, step: 2 },
+  { name: "Outside Zone", scheme: "outside_zone", aim: { anchorSlot: "RT", dx: 2 }, cutback: true, step: 2 },
+  { name: "Power", scheme: "power", aim: { anchorSlot: "RT", dx: 0.75 }, cutback: false, step: 3 },
 ];
 const FLIP: Record<string, string> = { RG: "LG", RT: "LT", LG: "RG", LT: "RT", C: "C" };
 /** 런 작전 하나: 대형, 런의 종류, 방향(+1 오른쪽). 라인맨과 붙은 타이트엔드는 스킴대로, 나머지는 가까운 수비수를 막는다. gun_2x2의 오른쪽 플레이는 examples/의 작전과 같다. */
@@ -110,7 +112,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/bundle.ts")) {
   // 묶음을 대형마다 세워 자리를 찍는다 (눈으로 확인하는 용도)
   const setup = { ballX: 160 / 6, losY: 30 };
   for (const f of FORMATIONS) for (const d of DEFENSE_BUNDLE) {
-    const def = buildDefense(d, runPlayOf(CONCEPTS[0], f), setup);
+    const def = buildDefense(d, runPlayOf(CONCEPTS[1], f), setup);
     console.log(`${f.padEnd(14)} ${d.id.padEnd(4)} ${d.name.padEnd(28)} ${def.formation.players.map((p) => `${p.slot}(${p.align.dx},${p.align.dy})`).join(" ")}`);
   }
 }

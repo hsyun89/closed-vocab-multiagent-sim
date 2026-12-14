@@ -131,7 +131,7 @@ export function assignRunBlocks(blockers: Vec[], defenders: Vec[], maxReach = 12
 //  zone: 모두 플레이 쪽으로 흐르며, 자기 앞에서 플레이 쪽 틈에 있는 수비수를 막는다. 앞이 비면 2단계(라인배커)로 오른다.
 //  gap:  플레이 쪽 라인맨과 센터는 안쪽(백사이드) 수비수를 내려 막고, 백사이드 가드는 뒤로 돌아(풀) 플레이 쪽 끝에서 처음 만나는 수비수를 막는다.
 //  man:  가장 가까운 수비수를 막는다 (스킴이 없을 때의 규칙).
-export interface BlockRole { scheme: "man" | "zone" | "gap"; dir: number; wide?: boolean; slot?: number; pull?: boolean; noFront?: boolean } // noFront: 수비 라인은 맡지 않는다 (와이드 리시버) // dir: 플레이 방향(오른쪽 +1). slot: 0 백사이드 태클 … 4 플레이사이드 태클
+export interface BlockRole { scheme: "man" | "zone" | "gap"; dir: number; wide?: boolean; slot?: number; pull?: boolean; noFront?: boolean; kind?: string } // kind: 함께 푸는 배정에서 쓸 종류의 이름 (없으면 pull, 아니면 scheme) // noFront: 수비 라인은 맡지 않는다 (와이드 리시버) // dir: 플레이 방향(오른쪽 +1). slot: 0 백사이드 태클 … 4 플레이사이드 태클
 export interface SchemeRule {
   zoneFlow: { narrow: number; wide: number }; // 존에서 플레이 쪽으로 흐르는 속도(yd/s)
   zoneStep: number;      // 흐르기 시작할 때까지(초)
@@ -211,7 +211,7 @@ export const BLOCK_COST: Record<string, BlockCost> = {
   // 풀러: 플레이 쪽으로 가는 길에서 만나는 차례(길을 따라간 거리)와 깊이
   pull: (b, d) => { const g = geo(b, d); return g.o > 1 && g.depth > -3 && g.depth <= SHARED.secondDepth ? g.o - 1 + Math.abs(g.depth) : Infinity; },
 };
-export const kindOf = (r: BlockRole) => (r.pull ? "pull" : r.scheme);
+export const kindOf = (r: BlockRole) => r.kind ?? (r.pull ? "pull" : r.scheme);
 /** 박스의 좌우 끝: 스크리미지 라인에 선 블로커 중 2.5야드 안으로 이어진 가장 큰 무리(라인맨과 붙은 타이트엔드). */
 function boxOf(blockers: { pos: Vec }[]): [number, number] {
   const xs = blockers.filter((b) => Math.abs(b.pos.y) <= 1.5).map((b) => b.pos.x).sort((a, b) => a - b);

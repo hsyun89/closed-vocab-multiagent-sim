@@ -1,7 +1,7 @@
 // 칸의 표: 런의 종류 × 수비 × 대형의 모든 칸에서 같은 성질 시험을 건다 (사후 추가 시험 X1~X3과 같은 기준: 0야드 이하로 끝난 런의 비율이 5~30%).
 // 범위(n, m, f)를 늘릴 때 실패하는 칸이 어떻게 느는지, 그 실패가 "종류 하나", "수비 하나", "대형 하나"의 문제로 묶이는지(합), 칸마다 따로인지(곱)를 본다.
 //   실패한 칸의 수, 그 칸들을 모두 덮는 데 필요한 줄(종류, 수비, 대형)의 가장 작은 수, 덧셈 모형(종류 + 수비 + 대형)이 설명하지 못한 변동의 비율.
-// 사용법: node src/cells.ts [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--seeds=300] [--held] [--formations=gun_2x2,...] [--out=파일]
+// 사용법: node src/cells.ts [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--seeds=300] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--out=파일]
 import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
 import { ruleEngine, type Engine } from "./engine.ts";
@@ -14,6 +14,7 @@ export const LOSS_MIN = 0.05, LOSS_MAX = 0.3;
 export function cellTable(engine: Engine, concepts: RunConcept[], defenses: DefenseSpec[], formations: FormationName[], seeds = 300, seedBase = 7919): Cell[] {
   const cells: Cell[] = [];
   for (const f of formations) for (const c of concepts) {
+    if (c.formations && !c.formations.includes(f)) continue; // 이 대형에서는 돌릴 수 없는 런 (리드할 풀백이 없음)
     const play = runPlayOf(c, f);
     for (const d of defenses) {
       const def = buildDefense(d, play, SETUP); let loss = 0, sum = 0, oob = 0;
@@ -41,7 +42,9 @@ export function minCover(cells: Cell[]): { size: number; lines: string[] } {
   return { size: lines.length, lines };
 }
 /** 덧셈 모형 loss ≈ 전체 평균 + 종류의 몫 + 수비의 몫 + 대형의 몫 (칸이 고르게 차 있으므로 각 줄의 평균으로 낸다)이 설명하지 못한 변동의 비율. */
-export function interactionShare(cells: Cell[]): number {
+export function interactionShare(all: Cell[]): number {
+  const nForm = new Set(all.map((c) => c.formation)).size, per = new Map<string, Set<string>>(); for (const c of all) per.set(c.concept, (per.get(c.concept) ?? new Set()).add(c.formation));
+  const cells = all.filter((c) => per.get(c.concept)!.size === nForm); // 칸이 고르게 찬 부분(모든 대형에서 돌린 런)에서만
   const m = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length, mu = m(cells.map((c) => c.loss));
   const eff = (key: (c: Cell) => string) => { const g = new Map<string, number[]>(); for (const c of cells) g.set(key(c), [...(g.get(key(c)) ?? []), c.loss]); return new Map([...g].map(([k, v]) => [k, m(v) - mu])); };
   const a = eff((c) => c.concept), b = eff((c) => c.defense), f = eff((c) => c.formation);
@@ -64,7 +67,8 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
   const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const engine = ruleEngine({ runRule: loadRule(arg("rule")), schemeRule: { ...loadScheme(arg("scheme")).rule, shared: process.argv.includes("--shared") }, schemeBlocking: !process.argv.includes("--no-scheme") });
   const defs = DEFENSE_BUNDLE.filter((d) => !!d.heldOut === process.argv.includes("--held")), forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
-  const cells = cellTable(engine, CONCEPTS, defs, forms, +(arg("seeds") ?? 300));
+  const step = +(arg("step") ?? 3), names = arg("concepts")?.split(","); // 기본은 3번째 종류까지(지금의 엔진이 가진 것). --step=5면 새 종류까지
+  const cells = cellTable(engine, CONCEPTS.filter((c) => (names ? names.includes(c.name) : c.step <= step)), defs, forms, +(arg("seeds") ?? 300));
   printTable(cells);
   const s = summarize(cells);
   console.log(`\n칸 ${s.n_cells}개 중 실패 ${s.n_fail}개 (${(100 * s.fail_share).toFixed(0)}%). 실패한 칸을 모두 덮는 가장 적은 줄: ${s.cover_size}개 (${s.cover_lines.join(", ")}). 덧셈 모형이 설명하지 못한 변동: ${(100 * s.interaction_share).toFixed(0)}%. 0야드 이하의 평균 ${(100 * s.mean_loss).toFixed(0)}%`);

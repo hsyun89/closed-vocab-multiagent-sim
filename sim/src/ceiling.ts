@@ -24,7 +24,7 @@ const ok = (loss: number) => loss >= LOSS_MIN && loss <= LOSS_MAX;
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const rule = loadRule(arg("rule")), schemeRule = loadScheme(arg("scheme")).rule, forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
 const defs = DEFENSE_BUNDLE.filter((d) => !d.heldOut), rows: { formation: string; concept: string; defense: string; scheme: number; start: number; best: number; evals: number; assign: number[] }[] = [];
-for (const f of forms) for (const c of CONCEPTS) {
+for (const f of forms) for (const c of CONCEPTS.filter((x) => x.step === 2 || x.step === 3)) { // 기준을 적을 때 정한 세 런 (Inside Zone, Outside Zone, Power)
   const play = runPlayOf(c, f);
   for (const d of defs) {
     const { input } = runInputOf(play, buildDefense(d, play, SETUP), { setup: SETUP, limits: LIMITS, runRule: rule, schemeRule, schemeBlocking: true });

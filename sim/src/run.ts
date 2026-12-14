@@ -21,6 +21,7 @@ export interface RunRule {
   chaseSpeed: number;    // 볼캐리어가 스크리미지 라인을 넘은 뒤의 추격 속도 (최고 속도에 곱하는 값)
   contact: number;       // 블로커가 이 거리 안에서 앞을 막고 있으면 붙은 것으로 본다(야드)
   engagedSpeed: number;  // 붙어 있는 수비수의 속도 상한(yd/s)
+  engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
   shedRate: number;      // 붙어 있는 1초마다 블로커를 벗겨 낼 확률 비율(1/초)
   blockCarry: number;    // 붙어 있는 수비수가 블로커의 움직임에 끌려가는 정도 (0이면 제자리, 1이면 블로커와 같은 속도)
   // 블로커: 맡은 수비수와 볼캐리어 사이를 지킨다
@@ -360,7 +361,8 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
       }
       const bpos = bs.map((b) => b.pos);
       const bvel = bs.map((b) => b.vel);
-      for (const d of ds) stepRunDefender(d, t, c, bpos, rule, dt, bvel);
+      if (rule.engageAssignedOnly) ds.forEach((d, q) => { const mine = plan.map((st, i) => (st.target === q ? i : -1)).filter((i) => i >= 0); stepRunDefender(d, t, c, mine.map((i) => bpos[i]), rule, dt, mine.map((i) => bvel[i])); });
+      else for (const d of ds) stepRunDefender(d, t, c, bpos, rule, dt, bvel);
       const dpos = ds.map((d) => d.pos);
       bs.forEach((b, i) => stepSchemeBlocker(b, plan[i], t, dpos, claimedBy(plan, i), c.pos, rule, sr, dt));
       if (k > hand) {

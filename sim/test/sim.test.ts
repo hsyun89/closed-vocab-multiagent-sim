@@ -446,6 +446,15 @@ test("런: 수비수가 없으면 끝까지 달리고, 정면에 자유로운 �
   assert.equal(met.ended, "tackle"); assert.ok(met.contactTime !== undefined && met.gain < 10, `gain ${met.gain.toFixed(1)}`);
 });
 
+test("런: 진단용 engageAssignedOnly를 켜면 수비수는 자기를 맡은 블로커와만 붙는다", () => {
+  const script = Array.from({ length: 14 }, (_, i) => ({ x: 0, y: -5 + 0.1 * i }));
+  const inp = (target: number) => ({ carrierScript: script, carrierLim: limits.S, blockers: [{ pos: { x: 0, y: 0.3 }, lim: limits.OL }], defenders: [{ pos: { x: 0, y: 1 }, lim: limits.DL, cls: "front" as const }], fixedTargets: [target] });
+  const moved = (target: number, on: boolean) => { const r = simulateRun(inp(target), { ...DEFAULT_RUN_RULE, engageAssignedOnly: on }, 1.2); return 1 - r.defenders[0][r.defenders[0].length - 1].y; };
+  assert.ok(moved(-1, false) < 0.5, `기본: 아무도 맡지 않았어도 곁의 블로커에 붙어 멈춘다 (${moved(-1, false).toFixed(2)})`);
+  assert.ok(moved(-1, true) > 1.5, `켬: 맡지 않은 블로커는 막지 못한다 (${moved(-1, true).toFixed(2)})`);
+  assert.ok(moved(0, true) < 0.5, `켬: 맡은 블로커와는 붙는다 (${moved(0, true).toFixed(2)})`);
+});
+
 test("런 플레이: Inside Zone을 수비 작전과 함께 실행하면 실제와 비슷한 야드가 나온다", () => {
   const iz = loadPlay(new URL("examples/inside_zone.json", root).pathname.replace(/^\/(\w:)/, "$1")), c3 = loadPlay(new URL("examples/defense_cover3.json", root).pathname.replace(/^\/(\w:)/, "$1"));
   const opt = { setup, duration: 12, limits };

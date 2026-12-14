@@ -5,7 +5,7 @@
 //   best:   start에서 시작해 블로커를 한 명씩 다른 수비수(8야드 안, 또는 아무도 맡지 않음)로 바꿔 보는 탐색이 찾은 배정
 // 탐색은 따로 둔 시드 40개로 "0야드 이하의 비율이 17.5%에서 떨어진 정도"를 줄인다. 두 바퀴.
 // 탐색이 모든 배정을 보지 않으므로 best는 천장의 아래쪽 추정이다.
-// 사용법: node src/ceiling.ts [--rule=파일] [--scheme=파일] [--formations=gun_2x2,...] [--out=파일]
+// 사용법: node src/ceiling.ts [--rule=파일] [--scheme=파일] [--engage-assigned] [--formations=gun_2x2,...] [--out=파일]
 import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
 import { loadLimits } from "./sim.ts";
@@ -22,7 +22,7 @@ const lossOf = (inp: RunInput, rule: RunRule, n: number, base: number) => { let 
 const ok = (loss: number) => loss >= LOSS_MIN && loss <= LOSS_MAX;
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-const rule = loadRule(arg("rule")), schemeRule = loadScheme(arg("scheme")).rule, forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
+const rule = { ...loadRule(arg("rule")), ...(process.argv.includes("--engage-assigned") ? { engageAssignedOnly: true } : {}) }, schemeRule = loadScheme(arg("scheme")).rule, forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
 const defs = DEFENSE_BUNDLE.filter((d) => !d.heldOut), rows: { formation: string; concept: string; defense: string; scheme: number; start: number; best: number; evals: number; assign: number[] }[] = [];
 for (const f of forms) for (const c of CONCEPTS.filter((x) => x.step === 2 || x.step === 3)) { // 기준을 적을 때 정한 세 런 (Inside Zone, Outside Zone, Power)
   const play = runPlayOf(c, f);

@@ -63,7 +63,7 @@ P1은 자료에 맞출수록 좋아지고, P2와 P3은 구조가 있어야 지�
 
 ### 3-2. 사실성 (P1), 패스
 
-패스 쪽은 부품마다 실제 자료에 맞추고 검증한 숫자가 문서에 있습니다 ([man_coverage.md](man_coverage.md), [zone_coverage.md](zone_coverage.md), [pass_rush.md](pass_rush.md), [ball_reaction.md](ball_reaction.md), [qb_read.md](qb_read.md), [replay_validation.md](replay_validation.md)). 22명을 모두 돌린 패스 플레이의 결과(성공률, 야드)를 실제와 견주는 검사는 **1판에 없습니다.** 잡은 뒤의 전진이 엔진에 없어 패스 플레이가 야드로 끝나지 않고, 패스 쪽 자료는 이 판을 쓴 환경에 없었습니다. 2판에서 넣어야 할 빈 곳입니다.
+패스 쪽은 부품마다 실제 자료에 맞추고 검증한 숫자가 문서에 있습니다 ([man_coverage.md](man_coverage.md), [zone_coverage.md](zone_coverage.md), [pass_rush.md](pass_rush.md), [ball_reaction.md](ball_reaction.md), [qb_read.md](qb_read.md), [replay_validation.md](replay_validation.md)). 22명을 모두 돌린 패스 플레이의 결과(성공률, 야드)를 실제와 견주는 검사는 **1판에 없습니다.** 잡은 뒤의 전진이 엔진에 없어 패스 플레이가 야드로 끝나지 않고, 패스 쪽 자료는 이 판을 쓴 환경에 없었습니다. 2판에서 넣어야 할 빈 곳입니다. (덧붙임, 2026-12-14: 그 뒤 패스 쪽 부품의 자료를 받아, 부품마다의 맞춤과 검증이 기록된 값을 그대로 내는 것을 확인했습니다. 연구 그래프의 N17. 22명 검사가 없다는 것은 그대로입니다.)
 
 ### 3-3. 의도 충실도 (P2)
 

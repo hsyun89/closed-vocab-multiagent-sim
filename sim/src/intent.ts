@@ -80,6 +80,9 @@ export function buildTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919): { 
     const key = JSON.stringify([play, defense]);
     if (!runCache.has(key)) runCache.set(key, Array.from({ length: N_RUN }, (_, k) => {
       const r = engine.runPlay(play, defense, CTX, seedBase + k), c = crossing(r);
+      // 시험이 읽는 프레임은 2.5초와 스크리미지 라인을 넘은 시각까지뿐이다. 그 뒤는 버린다 (플레이가 길게 이어지는 값에서는 시드 1,000개의 궤적이 수 GB가 된다)
+      const keep = Math.round(Math.max(2.5, c.t ?? 2.5) / 0.1) + 1;
+      for (const p of [...r.players, ...r.defenders]) if (p.frames.length > keep) p.frames.length = keep;
       return { r, gain: r.gain, crossX: c.x, crossT: c.t };
     }));
     return runCache.get(key)!;

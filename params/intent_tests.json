@@ -176,19 +176,19 @@
   "tests": [
    {
     "id": "X1",
-    "title": "Inside Zone이 백필드에서 지나치게 자주 잡히지 않는다",
+    "title": "Inside Zone: 백필드에서 지나치게 자주 잡히지 않는다",
     "pass": false,
     "measured": "0야드 이하: Cover 3 18%, Cover 2 35%, Cover 1 18%"
    },
    {
     "id": "X2",
-    "title": "Outside Zone이 백필드에서 지나치게 자주 잡히지 않는다",
+    "title": "Outside Zone: 백필드에서 지나치게 자주 잡히지 않는다",
     "pass": false,
     "measured": "0야드 이하: Cover 3 24%, Cover 2 46%, Cover 1 62%"
    },
    {
     "id": "X3",
-    "title": "Power이 백필드에서 지나치게 자주 잡히지 않는다",
+    "title": "Power: 백필드에서 지나치게 자주 잡히지 않는다",
     "pass": false,
     "measured": "0야드 이하: Cover 3 42%, Cover 2 17%, Cover 1 38%"
    }

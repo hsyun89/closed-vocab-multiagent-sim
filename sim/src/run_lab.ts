@@ -5,8 +5,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
 import type { MotionLimits } from "./kinematics.ts";
-import { assignRunBlocks, assignSchemeBlocks, simulateRun, stepCarrier, stepRunBlocker, stepRunDefender, stepSchemeBlocker,
-  type BlockRole, type DefClass, type Mover, type RunDefender, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
+import { assignRunBlocks, assignSchemeBlocks, claimedBy, simulateRun, stepCarrier, stepRunBlocker, stepRunDefender, stepSchemeBlocker, turned,
+  type BlockRole, type CarrierPolicy, type DefClass, type Mover, type RunDefender, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
 import { limits, localPath, mean, quantile } from "./realroutes.ts";
 
@@ -98,7 +98,7 @@ export function simBlockers(pl: LabPlay, rule: RunRule, sr: SchemeRule, roles: B
   for (let k = 0; k < pl.stop; k++) {
     for (let j = 0; j < SUB; j++) {
       const f = (j + 1) / SUB, c = lerp(pl.car, k, f), dp = pl.def.map((d) => lerp(d.p, k, f)), t = k * 0.1 + (j + 1) * DT;
-      bs.forEach((b, i) => stepSchemeBlocker(b, st[i], t, dp, (q) => st.some((s, m) => m !== i && s.target === q), c, rule, sr, DT));
+      bs.forEach((b, i) => stepSchemeBlocker(b, st[i], t, dp, claimedBy(st, i), c, rule, sr, DT));
     }
     bs.forEach((b, i) => out[i].push({ ...b.pos }));
   }
@@ -114,6 +114,19 @@ export function simCarrier(pl: LabPlay, rule: RunRule): Vec[] {
       const ds: RunDefender[] = pl.def.map((d) => { const pos = lerp(d.p, k, f); return { pos, vel: velAt(d.p, k + 1), lim: d.lim, cls: d.cls, engaged: bl.some((b) => dist(b, pos) < rule.contact) }; });
       stepCarrier(c, ds, rule, DT);
     }
+    out.push({ ...c.pos });
+  }
+  return out;
+}
+/** 볼캐리어만, 방향 고르기를 바꿔 끼워서 (N15). 다른 21명은 실제 궤적이고, 0.1초마다 그 프레임의 장면을 보고 방향을 고른다. */
+export function simCarrierPolicy(pl: LabPlay, rule: RunRule, policy: CarrierPolicy): Vec[] {
+  const h = pl.s.handoff, c: Mover = { pos: { ...pl.car[h] }, vel: velAt(pl.car, h), lim: limits.S };
+  const out = [{ ...c.pos }], at = (p: Vec[], k: number) => p[Math.min(k, p.length - 1)];
+  for (let k = h; k < pl.stop; k++) {
+    const bl = pl.off.map((o) => at(o.p, k));
+    const ds: RunDefender[] = pl.def.map((d) => { const pos = at(d.p, k); return { pos, vel: velAt(d.p, Math.min(k, d.p.length - 1)), lim: d.lim, cls: d.cls, engaged: bl.some((b) => dist(b, pos) < rule.contact) }; });
+    const dir = turned(c, policy(c, ds, bl, pl.s.left, pl.s.right));
+    for (let j = 0; j < SUB; j++) stepCarrier(c, ds, rule, DT, undefined, undefined, 1, dir);
     out.push({ ...c.pos });
   }
   return out;
@@ -169,7 +182,7 @@ export function lossDefLate(r: RunRule, set: LabPlay[]): number {
 export const errPaths = (sim: Vec[], real: Vec[], from = 0) => mean(sim.map((p, i) => dist(p, real[from + i])));
 export const lossDef = (r: RunRule, set: LabPlay[], only?: DefClass) => mean(set.flatMap((pl) => simDefenders(pl, r).map((p, i) => ({ c: pl.def[i].cls, e: errPaths(p, pl.def[i].p) })).filter((o) => !only || o.c === only).map((o) => o.e)));
 export const lossBlk = (r: RunRule, set: LabPlay[]) => mean(set.flatMap((pl) => { const { paths, plan } = simBlockersMan(pl, r); return paths.filter((_, i) => plan[i] >= 0).map((p, i2, arr) => errPaths(p, pl.off[paths.indexOf(arr[i2])].p)); }));
-export const lossCar = (r: RunRule, set: LabPlay[]) => mean(set.map((pl) => errPaths(simCarrier(pl, r), pl.car, pl.s.handoff)));
+export const lossCar = (r: RunRule, set: LabPlay[], policy?: CarrierPolicy) => mean(set.map((pl) => errPaths(policy ? simCarrierPolicy(pl, r, policy) : simCarrier(pl, r), pl.car, pl.s.handoff)));
 /** 라인맨의 위치 오차 (선수별 오차의 평균). paths는 플레이의 모든 블로커의 궤적을 준다. */
 export const olError = (set: LabPlay[], paths: (pl: LabPlay) => Vec[][]) => mean(set.flatMap((pl) => { const P = paths(pl); return lineOf(pl).map((i) => errPaths(P[i], pl.off[i].p)); }));
 export const stillPaths = (pl: LabPlay) => pl.off.map((o) => Array.from({ length: pl.stop + 1 }, () => o.p[0]));
@@ -203,7 +216,8 @@ export function lossFull(sim: RunFromSnap, set: LabPlay[]): number {
 export const SEEDS12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; // 플레이별 상관은 시드 평균으로 잰다. 같은 플레이의 야드는 시드끼리의 상관이 0.3쯤이라 시드가 적으면 낮게 나온다
 /** 전체 플레이의 지표. 시드 sd의 k번째 플레이는 sd * 100003 + k로 돌린다. */
 export function fullMetrics(sim: RunFromSnap, test: LabPlay[], SEEDS: number[] = SEEDS12) {
-  const sims = SEEDS.flatMap((sd) => test.map((pl, k) => sim(pl, sd * 100003 + k)));
+  // 블로커와 수비수의 궤적은 여기서 쓰지 않으므로 버린다 (플레이가 길게 이어지는 값에서는 메모리가 수 GB가 된다)
+  const sims = SEEDS.flatMap((sd) => test.map((pl, k) => { const r = sim(pl, sd * 100003 + k); return { gain: r.gain, contactTime: r.contactTime, contactY: r.contactY, endTime: r.endTime, carrier: r.carrier }; }));
   const realGain = test.map((pl) => pl.s.gain), simGain = sims.map((r) => r.gain);
   const rc = test.filter((pl) => pl.s.contact), sc = sims.filter((r) => r.contactTime !== undefined);
   return {

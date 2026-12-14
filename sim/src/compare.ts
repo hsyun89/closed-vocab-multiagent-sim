@@ -42,7 +42,7 @@ console.log(`검사 ${ids.length}개 (명세가 바뀌라고 한 것 ${[...S].jo
 console.log(`\n| 팔 | 때 | 사실성 | 의도 | 사후 | 평균 야드 (실제) | 뒤집힘 | 그중 의도하지 않은 것 (문턱 위 빼고) | 실패로 간 것 | S(c) 안에서 움직임 | S(c) 밖에서 움직임 |\n|---|---|---|---|---|---|---|---|---|---|---|`);
 for (const arm of ARMS) {
   const pre = read(`${arm}_pre`), post = read(`${arm}_post`), refit = read(`${arm}_refit`); if (!pre) continue;
-  const s1 = (f: File) => { const n = by(f, "S1")?.nums ?? []; return `${n[0]} (${n[1]})`; };
+  const s1 = (f: File) => by(f, "S1")?.text.replace("평균 야드 ", "") ?? "";
   const row = (when: string, f: File, d?: ReturnType<typeof diff>) => console.log(`| ${arm} | ${when} | ${count(f, "realism")} | ${count(f, "intent")} | ${count(f, "post_hoc")} | ${s1(f)} | ${d ? d.flipped.join(" ") || "없음" : ""} | ${d ? `${d.unintended.join(" ") || "없음"} (${d.unintended_solid})` : ""} | ${d ? d.lost.join(" ") || "없음" : ""} | ${d ? `${d.moved_expected.length}/${[...S].length}` : ""} | ${d ? `${d.moved_outside.length}/${d.n_outside}` : ""} |`);
   const a: any = (out.arms[arm] = { theta_pre: theta(pre), parts_pre: pre.parts, pass_pre: { realism: count(pre, "realism"), intent: count(pre, "intent"), post_hoc: count(pre, "post_hoc") } });
   row("변경 전", pre);

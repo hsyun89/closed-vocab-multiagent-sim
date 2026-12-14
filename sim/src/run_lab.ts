@@ -66,10 +66,10 @@ export function rolesOf(pl: LabPlay, opt: { scheme: boolean; wide: number; noFro
 
 // ---- 부품 하나만 시뮬레이션 (나머지는 실제 궤적) ----
 /** 수비수만. 실제 볼캐리어와 실제 블로커를 둔다. */
-export function simDefenders(pl: LabPlay, rule: RunRule): Vec[][] {
+export function simDefenders(pl: LabPlay, rule: RunRule, to = pl.stop): Vec[][] {
   const ds: RunDefender[] = pl.def.map((d) => ({ pos: { ...d.p[0] }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls }));
   const out = ds.map((d) => [{ ...d.pos }]);
-  for (let k = 0; k < pl.stop; k++) {
+  for (let k = 0; k < to; k++) {
     for (let j = 0; j < SUB; j++) {
       const f = (j + 1) / SUB, c: Mover = { pos: lerp(pl.car, k, f), vel: velAt(pl.car, k + 1), lim: limits.S }, bl = pl.off.map((o) => lerp(o.p, k, f)), bv = pl.off.map((o) => velAt(o.p, Math.min(k + 1, o.p.length - 1)));
       for (const d of ds) stepRunDefender(d, k * 0.1 + (j + 1) * DT, c, bl, rule, DT, bv);
@@ -116,6 +116,54 @@ export function simCarrier(pl: LabPlay, rule: RunRule): Vec[] {
     out.push({ ...c.pos });
   }
   return out;
+}
+// ---- 접촉, 태클, 블록 벗기, 넘은 뒤의 추격: 각자의 관측량 (전체 시뮬레이션 없이 실제 궤적에서 바로 잰다) ----
+/** 프레임 k에 블로커와 붙어 있는 수비수인가: 실제 블로커가 contact 안에 있다 (엔진의 정의와 같되 이력은 보지 않는다). */
+const engagedReal = (pl: LabPlay, d: number, k: number, contact: number) => { const q = pl.def[d].p[Math.min(k, pl.def[d].p.length - 1)]; return pl.off.some((o) => dist(o.p[Math.min(k, o.p.length - 1)], q) < contact); };
+/** 프레임 k에 볼캐리어와 접촉 중인 수비수의 수: 붙어 있지 않고 radius 안. */
+export const touchingReal = (pl: LabPlay, k: number, radius: number, contact: number) => pl.def.filter((d, i) => dist(d.p[Math.min(k, d.p.length - 1)], pl.car[Math.min(k, pl.car.length - 1)]) <= radius && !engagedReal(pl, i, k, contact)).length;
+/**
+ * 접촉과 태클의 값을 자기 관측량에서 낸다.
+ *  tackleRadius: 실제 첫 접촉의 순간, 볼캐리어에게 가장 가까운 수비수까지의 거리의 중앙값.
+ *  tackleRate:   일정한 위험률의 최대 가능도 추정 = (플레이 수) / (핸드오프부터 끝까지, 접촉 중인 수비수의 수를 시간으로 더한 것).
+ *  contactDrag:  접촉 중인 프레임의 볼캐리어 속력의 중앙값 / 접촉이 없는 프레임(핸드오프 0.5초 뒤부터)의 속력의 중앙값.
+ */
+export function ownContact(set: LabPlay[], contact: number) {
+  const first = set.filter((pl) => pl.s.contact).map((pl) => Math.min(...pl.def.map((d) => dist(d.p[Math.min(pl.s.contact!, d.p.length - 1)], pl.car[pl.s.contact!]))));
+  const tackleRadius = +quantile(first, 0.5).toFixed(2);
+  let exposure = 0, n = 0; const sTouch: number[] = [], sFree: number[] = [];
+  for (const pl of set) {
+    n++;
+    for (let k = pl.s.handoff + 1; k <= pl.s.end && k < pl.car.length; k++) {
+      const t = touchingReal(pl, k, tackleRadius, contact), v = velAt(pl.car, k), sp = Math.hypot(v.x, v.y);
+      exposure += t * 0.1;
+      if (t > 0) sTouch.push(sp); else if (k >= pl.s.handoff + 5) sFree.push(sp);
+    }
+  }
+  return { tackleRadius, tackleRate: +(n / exposure).toFixed(2), contactDrag: +(quantile(sTouch, 0.5) / quantile(sFree, 0.5)).toFixed(2), first_contact_distance_quantiles: qs(first) };
+}
+/**
+ * 블록을 벗겨 내는 비율: 붙어 있던 수비수가 플레이가 끝나기 0.3초보다 전에 마지막으로 떨어진 횟수 / 붙어 있던 시간의 합 (1/초).
+ * 블로커가 먼저 떠난 경우도 벗겨 낸 것으로 세므로 위쪽으로 치우친 값이다.
+ */
+export function ownShedRate(set: LabPlay[], contact: number): number {
+  let time = 0, sheds = 0;
+  for (const pl of set) pl.def.forEach((_, i) => {
+    let last = -1, eng = 0, on = false;
+    for (let k = 0; k <= pl.s.end; k++) { const near = Math.min(...pl.off.map((o) => dist(o.p[Math.min(k, o.p.length - 1)], pl.def[i].p[Math.min(k, pl.def[i].p.length - 1)]))); on = near < (on ? 1.5 * contact : contact); if (on) { eng++; last = k; } }
+    time += eng * 0.1; if (eng > 0 && last < pl.s.end - 3) sheds++;
+  });
+  return +(sheds / time).toFixed(3);
+}
+/** 볼캐리어가 스크리미지 라인을 넘은 뒤 플레이가 끝날 때까지, 수비수만 시뮬레이션한 위치 오차 (chaseSpeed의 자기 관측량). */
+export function lossDefLate(r: RunRule, set: LabPlay[]): number {
+  const e: number[] = [];
+  for (const pl of set) {
+    const cross = pl.car.findIndex((q, k) => k > pl.s.handoff && q.y > 0); if (cross < 0 || cross >= pl.s.end) continue;
+    const to = Math.min(pl.s.end, pl.car.length - 1), P = simDefenders(pl, r, to);
+    pl.def.forEach((d, i) => { let s = 0, n = 0; for (let k = cross; k <= to && k < d.p.length; k++) { s += dist(P[i][k], d.p[k]); n++; } if (n) e.push(s / n); });
+  }
+  return mean(e);
 }
 export const errPaths = (sim: Vec[], real: Vec[], from = 0) => mean(sim.map((p, i) => dist(p, real[from + i])));
 export const lossDef = (r: RunRule, set: LabPlay[], only?: DefClass) => mean(set.flatMap((pl) => simDefenders(pl, r).map((p, i) => ({ c: pl.def[i].cls, e: errPaths(p, pl.def[i].p) })).filter((o) => !only || o.c === only).map((o) => o.e)));

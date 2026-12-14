@@ -1,0 +1,213 @@
+{
+ "source": "data/derived/run_samples.json (2017 시즌 핸드오프 런, 볼캐리어가 러닝백)과 data/bdb2019/plays.csv. node src/matchup.ts --write",
+ "rule": {
+  "core_pad": 2,
+  "core_depth": -2.5,
+  "box_depth": 6,
+  "box_pad": 3,
+  "agreement_with_charted_box": 0.642,
+  "within_one_of_charted_box": 0.959
+ },
+ "fit": {
+  "a": -1.701,
+  "b": 0.179,
+  "se_b": 0.065
+ },
+ "base_share": 0.16,
+ "support": [
+  -2,
+  2
+ ],
+ "min_n": 50,
+ "flat_band": [
+  0.05,
+  0.3
+ ],
+ "main": {
+  "name": "골라인에서 20야드 넘게 떨어진 곳, 남은 거리 5야드 이상",
+  "n": 2659,
+  "loss_share": 0.16,
+  "fit": {
+   "a": -1.701,
+   "b": 0.179,
+   "se_b": 0.065
+  },
+  "table": [
+   {
+    "m": -4,
+    "n": 2,
+    "k": 0,
+    "share": 0
+   },
+   {
+    "m": -3,
+    "n": 6,
+    "k": 1,
+    "share": 0.167
+   },
+   {
+    "m": -2,
+    "n": 75,
+    "k": 5,
+    "share": 0.067
+   },
+   {
+    "m": -1,
+    "n": 360,
+    "k": 55,
+    "share": 0.153
+   },
+   {
+    "m": 0,
+    "n": 1220,
+    "k": 187,
+    "share": 0.153
+   },
+   {
+    "m": 1,
+    "n": 911,
+    "k": 157,
+    "share": 0.172
+   },
+   {
+    "m": 2,
+    "n": 83,
+    "k": 20,
+    "share": 0.241
+   },
+   {
+    "m": 3,
+    "n": 2,
+    "k": 1,
+    "share": 0.5
+   }
+  ]
+ },
+ "all_runs": {
+  "name": "모든 런",
+  "n": 3578,
+  "loss_share": 0.166,
+  "fit": {
+   "a": -1.699,
+   "b": 0.235,
+   "se_b": 0.054
+  },
+  "table": [
+   {
+    "m": -4,
+    "n": 2,
+    "k": 0,
+    "share": 0
+   },
+   {
+    "m": -3,
+    "n": 7,
+    "k": 1,
+    "share": 0.143
+   },
+   {
+    "m": -2,
+    "n": 84,
+    "k": 5,
+    "share": 0.06
+   },
+   {
+    "m": -1,
+    "n": 443,
+    "k": 62,
+    "share": 0.14
+   },
+   {
+    "m": 0,
+    "n": 1546,
+    "k": 239,
+    "share": 0.155
+   },
+   {
+    "m": 1,
+    "n": 1307,
+    "k": 240,
+    "share": 0.184
+   },
+   {
+    "m": 2,
+    "n": 180,
+    "k": 44,
+    "share": 0.244
+   },
+   {
+    "m": 3,
+    "n": 9,
+    "k": 2,
+    "share": 0.222
+   }
+  ]
+ },
+ "short_or_goal_line": {
+  "name": "짧은 거리나 골라인 근처 (나머지)",
+  "n": 919,
+  "loss_share": 0.182,
+  "fit": {
+   "a": -1.726,
+   "b": 0.348,
+   "se_b": 0.102
+  },
+  "table": [
+   {
+    "m": -3,
+    "n": 1,
+    "k": 0,
+    "share": 0
+   },
+   {
+    "m": -2,
+    "n": 9,
+    "k": 0,
+    "share": 0
+   },
+   {
+    "m": -1,
+    "n": 83,
+    "k": 7,
+    "share": 0.084
+   },
+   {
+    "m": 0,
+    "n": 326,
+    "k": 52,
+    "share": 0.16
+   },
+   {
+    "m": 1,
+    "n": 396,
+    "k": 83,
+    "share": 0.21
+   },
+   {
+    "m": 2,
+    "n": 97,
+    "k": 24,
+    "share": 0.247
+   },
+   {
+    "m": 3,
+    "n": 7,
+    "k": 1,
+    "share": 0.143
+   }
+  ]
+ },
+ "alignment": {
+  "edge_outside_tackle_no_te": 2.07,
+  "edge_outside_attached_te": 1.29,
+  "front_shift_toward_te": 0.29,
+  "dropped_safety_depth_box8": 3.66,
+  "dropped_safety_from_center_box8": 6.24,
+  "n": {
+   "no_te": 3035,
+   "te": 3404,
+   "shift": 1905,
+   "box8": 729
+  }
+ }
+}

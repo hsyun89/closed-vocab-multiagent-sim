@@ -97,7 +97,8 @@ export function buildDefense(spec: DefenseSpec, offense: Play, setup: FieldSetup
   const out: { slot: string; position: string; x: number; y: number }[] = [], put = (slot: string, position: string, x: number, y: number) => out.push({ slot, position, x: +x.toFixed(2), y });
   const edge = (q: typeof S) => (q.te ? q.emol + 0.7 : q.tackle + 2.2); // 끝의 수비수: 태클의 2.2야드 바깥, 타이트엔드가 붙으면 그 바깥 어깨
   // 프런트
-  // 새 묶음의 정렬 규칙 (자리의 숫자는 실제 런의 중앙값, params/run_matchup.json의 alignment):
+  // 새 묶음의 정렬 규칙. 1)의 숫자는 실제 런의 중앙값이다 (params/run_matchup.json의 alignment). 2)와 3)의 자리는 테크닉의 통상의 자리를 손으로 적었고, 실제의 중앙값과 대강만 견줬다:
+  //   수비 라인의 좌우 평균은 실제로 타이트엔드 쪽으로 0.29야드 치우치고 이 규칙은 0.35~0.53야드, 내려온 세이프티는 실제로 가운데에서 6.24야드에 깊이 3.66야드이고 이 규칙은 5.0~6.5야드에 깊이 3.7야드.
   //   1) 끝의 수비수는 타이트엔드가 붙으면 그 1.3야드 바깥, 없으면 태클의 2.1야드 바깥에 선다 (이전 묶음은 두 경우가 같은 자리였다)
   //   2) 프런트는 강한 쪽으로 옮긴다: 4인 라인의 오버는 강한 쪽 가드의 바깥 어깨(3테크닉)와 약한 쪽 센터의 어깨(1테크닉), 언더는 그 반대
   //   3) 내려온 세이프티는 강한 쪽 라인 끝의 2야드 바깥, 깊이 3.7야드에 선다 (박스 안)

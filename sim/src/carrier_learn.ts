@@ -3,7 +3,7 @@
 //   knn: 가장 비슷한 실제 장면 k개의 평균   mlp: 은닉층 둘인 작은 신경망 (역전파를 손으로 짬)
 // 배우는 값은 "지금 달리는 방향과 0.5초 뒤까지 실제로 간 방향의 각도"다. 특징은 볼캐리어가 달리는 방향을 앞으로 둔 좌표로 적는다.
 import type { Vec } from "./types.ts";
-import type { CarrierPolicy } from "./run.ts";
+import { chooseHeading, DEFAULT_RUN_RULE, type CarrierPolicy, type RunRule } from "./run.ts";
 import type { LabPlay } from "./run_lab.ts";
 
 export const N_DEF = 6, N_BLK = 4, N_FEAT = 5 + N_DEF * 5 + N_BLK * 2, AHEAD = 5, MAX_TURN = Math.PI / 2;
@@ -53,7 +53,7 @@ export function scenesOf(plays: LabPlay[], contact: number): { X: Float64Array[]
 }
 
 // ---- 모델 ----
-export interface CarrierModel { kind: "straight" | "linear" | "knn" | "mlp"; mean?: number[]; std?: number[];
+export interface CarrierModel { kind: "straight" | "linear" | "knn" | "mlp" | "rule"; mean?: number[]; std?: number[]; split?: string; contact?: number; // split, contact: 어느 나눔의 맞추는 절반에서, "붙었다"의 거리를 얼마로 두고 배웠는가
   w?: number[]; b?: number;                       // linear
   k?: number; X?: Float32Array; y?: Float32Array; // knn (표준화한 특징의 표. 실제 장면이므로 저장소에 넣지 않는다)
   layers?: { W: number[][]; b: number[] }[] }     // mlp (마지막 층은 선형)
@@ -61,7 +61,7 @@ export function standardizer(X: Float64Array[]) {
   const n = X.length, mean = new Array(N_FEAT).fill(0), std = new Array(N_FEAT).fill(0);
   for (const x of X) for (let j = 0; j < N_FEAT; j++) mean[j] += x[j] / n;
   for (const x of X) for (let j = 0; j < N_FEAT; j++) std[j] += (x[j] - mean[j]) ** 2 / n;
-  return { mean, std: std.map((s) => Math.sqrt(s) || 1) };
+  return { mean, std: std.map((s) => (s < 1e-12 ? 1 : Math.sqrt(s))) }; // 값이 하나뿐인 특징은 나누지 않는다 (반올림 때문에 분산이 정확히 0이 되지 않는다)
 }
 const zOf = (m: CarrierModel, x: Float64Array) => { const z = new Float64Array(N_FEAT); for (let j = 0; j < N_FEAT; j++) z[j] = (x[j] - m.mean![j]) / m.std![j]; return z; };
 export function predict(m: CarrierModel, x: Float64Array): number {
@@ -86,8 +86,16 @@ export function predict(m: CarrierModel, x: Float64Array): number {
   return Math.max(-MAX_TURN, Math.min(MAX_TURN, out));
 }
 /** 엔진에 끼우는 꼴. 붙었는지는 엔진이 주는 값을 쓴다. */
-export const policyOf = (m: CarrierModel): CarrierPolicy => (c, defenders, blockers, xMin, xMax) =>
-  predict(m, carrierFeatures({ pos: c.pos, vel: c.vel, defenders: defenders.map((d) => ({ pos: d.pos, vel: d.vel, engaged: !!d.engaged })), blockers, xMin, xMax }));
+/**
+ * 배운 각도를 엔진에 넣을 때 곱하는 값. 배우는 것은 "0.5초 뒤까지 간 방향"의 각도인데 엔진은 받은 방향을 0.1초 한 걸음에 다 돈다.
+ * 꾸준히 도는 길에서 그 각도는 0.30 × 각속도(현의 가운데가 0.25초 뒤, 속도는 0.05초 전의 것)이고 한 걸음에 돌아야 하는 각도는 0.1 × 각속도이므로 1/3이다.
+ * 자료에 맞춘 값이 아니다. N15의 측정 코드 검수에서 나와, 결과를 재기 전에 넣었다 (곱하지 않으면 배운 대로 정확히 내는 후보가 세 배 빨리 돈다).
+ */
+export const TURN_GAIN = 1 / 3;
+export const policyOf = (m: CarrierModel, rule?: RunRule): CarrierPolicy => m.kind === "rule"
+  // 지금의 규칙(K1)을 같은 자리에 끼운 것: 0.1초마다 한 번 묻는다. 엔진의 기본 길(0.02초마다 물음)과 견주려고 둔다
+  ? (c, defenders, _b, xMin, xMax) => { const d = chooseHeading(c, defenders, rule ?? DEFAULT_RUN_RULE, xMin, xMax), t = Math.atan2(d.x, d.y) - headingOf(c.vel); return Math.atan2(Math.sin(t), Math.cos(t)); }
+  : (c, defenders, blockers, xMin, xMax) => TURN_GAIN * predict(m, carrierFeatures({ pos: c.pos, vel: c.vel, defenders: defenders.map((d) => ({ pos: d.pos, vel: d.vel, engaged: !!d.engaged })), blockers, xMin, xMax }));
 
 // ---- 맞추기 ----
 /** 능형 회귀: 표준화한 특징에서 (XᵀX + λI) w = Xᵀ(y - 평균). */

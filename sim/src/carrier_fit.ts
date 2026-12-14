@@ -6,10 +6,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { rng } from "./protection.ts";
 import { mean } from "./realroutes.ts";
 import { loadRunPlays, lossCar, straightCarrierError } from "./run_lab.ts";
-import { fitKnn, fitLinear, fitMlp, mirrored, N_FEAT, policyOf, predict, scenesOf, type CarrierModel } from "./carrier_learn.ts";
+import { fitKnn, fitLinear, fitMlp, mirrored, N_FEAT, policyOf, predict, scenesOf, TURN_GAIN, type CarrierModel } from "./carrier_learn.ts";
 
 export function loadCarrierModel(file: string): CarrierModel {
-  if (file === "straight") return { kind: "straight" };
+  if (file === "straight" || file === "rule") return { kind: file };
   const m = JSON.parse(readFileSync(file, "utf8")) as CarrierModel & { table?: string; n?: number };
   if (m.kind === "knn") { const buf = readFileSync(file.replace(/\.json$/, ".bin")), all = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4), n = m.n!; m.X = all.subarray(0, n * N_FEAT); m.y = all.subarray(n * N_FEAT); }
   return m;
@@ -24,23 +24,28 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/carrier_fit.ts")) {
     const aug = (s: { X: Float64Array[]; y: number[] }) => ({ X: [...s.X, ...s.X.map(mirrored)], y: [...s.y, ...s.y.map((v) => -v)] });
     const A = aug(scenesOf(fit, rule.contact)), T = aug(scenesOf(tr, rule.contact)), V = scenesOf(va, rule.contact);
     console.log(`맞추는 절반 ${fit.length}개 플레이, 장면 ${A.X.length / 2}개 (좌우를 뒤집어 ${A.X.length}개). 틀어야 했던 각도의 표준편차 ${deg(Math.sqrt(mean(A.y.map((v) => v * v))))}도`);
-    const lin = fitLinear(A.X, A.y, 1); writeFileSync(`${dir}/linear.json`, JSON.stringify(lin) + "\n");
+    const tag = { split: "game", contact: rule.contact }; // 어느 절반에서, "붙었다"의 거리를 얼마로 두고 배웠는지 모델에 적어 둔다
+    const lin = { ...fitLinear(A.X, A.y, 1), ...tag }; writeFileSync(`${dir}/linear.json`, JSON.stringify(lin) + "\n");
     const knn = fitKnn(A.X, A.y, 20), table = new Float32Array(knn.X!.length + knn.y!.length); table.set(knn.X!); table.set(knn.y!, knn.X!.length);
-    writeFileSync(`${dir}/knn.bin`, Buffer.from(table.buffer)); writeFileSync(`${dir}/knn.json`, JSON.stringify({ kind: "knn", mean: knn.mean, std: knn.std, k: knn.k, n: knn.y!.length }) + "\n");
-    const { model: mlp, log } = fitMlp(T.X, T.y, V, rng(20261214)); writeFileSync(`${dir}/mlp.json`, JSON.stringify(mlp) + "\n");
+    writeFileSync(`${dir}/knn.bin`, Buffer.from(table.buffer)); writeFileSync(`${dir}/knn.json`, JSON.stringify({ kind: "knn", ...tag, mean: knn.mean, std: knn.std, k: knn.k, n: knn.y!.length }) + "\n");
+    const { model: mlp, log } = fitMlp(T.X, T.y, V, rng(20261214)); Object.assign(mlp, tag); writeFileSync(`${dir}/mlp.json`, JSON.stringify(mlp) + "\n");
     const rmse = (m: CarrierModel, s: { X: Float64Array[]; y: number[] }) => deg(Math.sqrt(mean(s.X.map((x, i) => (predict(m, x) - s.y[i]) ** 2))));
     console.log(`신경망: ${log.length}번 돌고 멈춤. 떼어 둔 10%에서 각도 오차 ${rmse(mlp, V)}도 (틀지 않음 ${rmse({ kind: "straight" }, V)}도, 선형 ${rmse(lin, V)}도. 선형은 그 10%도 보고 맞춘 것)`);
     writeFileSync(`${dir}/fit_log.json`, JSON.stringify({ n_plays: fit.length, n_scenes: A.X.length / 2, mlp_log: log }, null, 1) + "\n");
   } else {
     const dir = arg("models")!, held = all.filter((p) => p.heldOut), H = scenesOf(held, rule.contact), rows: Record<string, unknown>[] = [];
-    const names = (arg("only")?.split(",") ?? ["straight", "linear", "knn", "mlp"]).filter((n) => n === "straight" || existsSync(`${dir}/${n}.json`));
+    const names = arg("only")?.split(",") ?? ["straight", "rule", "linear", "knn", "mlp"];
+    for (const n of names) if (n !== "straight" && n !== "rule" && !existsSync(`${dir}/${n}.json`)) throw new Error(`모델 파일이 없음: ${dir}/${n}.json`);
     console.log(`검증용 절반 ${held.length}개 플레이, 장면 ${H.X.length}개`);
-    console.log(`자기 지표 (볼캐리어만 돌린 위치 오차, 야드): 핸드오프 때의 속도 그대로 직진 ${straightCarrierError(held).toFixed(3)}, 규칙(K1) ${lossCar(rule, held).toFixed(3)}`);
+    console.log(`자기 지표 (볼캐리어만 돌린 위치 오차, 야드): 핸드오프 때의 속도 그대로 직진 ${straightCarrierError(held).toFixed(3)}, 규칙(K1, 엔진의 기본 길: 0.02초마다 물음) ${lossCar(rule, held).toFixed(3)}. 아래 표의 rule은 같은 규칙을 배운 후보와 같은 자리(0.1초마다)에 끼운 것`);
     for (const n of names) {
-      const m = loadCarrierModel(n === "straight" ? n : `${dir}/${n}.json`), err = H.X.map((x, i) => predict(m, x) - H.y[i]);
-      const row = { model: n, angle_rmse_deg: deg(Math.sqrt(mean(err.map((e) => e * e)))), angle_mae_deg: deg(mean(err.map(Math.abs))), own_error_yd: +lossCar(rule, held, policyOf(m)).toFixed(3) };
+      const m = loadCarrierModel(n === "straight" || n === "rule" ? n : `${dir}/${n}.json`);
+      if (m.contact !== undefined && m.contact !== rule.contact) throw new Error(`${n}: 배울 때의 contact(${m.contact})와 잴 때의 contact(${rule.contact})가 다름`);
+      // 한 걸음의 각도 오차는 배운 후보와 직진에서만 뜻이 있다 (규칙은 0.5초 뒤까지의 각도를 내지 않는다)
+      const err = n === "rule" ? [] : H.X.map((x, i) => predict(m, x) - H.y[i]);
+      const row = { model: n, angle_rmse_deg: err.length ? deg(Math.sqrt(mean(err.map((e) => e * e)))) : null, angle_mae_deg: err.length ? deg(mean(err.map(Math.abs))) : null, own_error_yd: +lossCar(rule, held, policyOf(m, rule)).toFixed(3) };
       rows.push(row); console.log(JSON.stringify(row));
     }
-    if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ split: "game", set: "held", n_plays: held.length, n_scenes: H.X.length, straight_at_handoff_velocity: +straightCarrierError(held).toFixed(3), rule: +lossCar(rule, held).toFixed(3), rows }, null, 1) + "\n");
+    if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ split: "game", set: "held", rule_file: arg("rule") ?? "params/run_play.json", models: dir, contact: rule.contact, turn_gain: TURN_GAIN, n_plays: held.length, n_scenes: H.X.length, straight_at_handoff_velocity: +straightCarrierError(held).toFixed(3), rule: +lossCar(rule, held).toFixed(3), rows }, null, 1) + "\n");
   }
 }

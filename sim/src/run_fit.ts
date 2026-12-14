@@ -55,6 +55,8 @@ if (!process.argv.includes("--eval")) {
   if (STAGES.includes("def")) for (let s = 0; s < 2; s++) { descend("defenders (yd)", (r, set) => lossDef(r, set), { contact: grid(0.9, 1.7, 0.2), engagedSpeed: grid(0.5, 5, 0.5) }, 8, 1); for (const c of ["front", "lb", "back"] as const) descendClass(c, 8); }
   if (STAGES.includes("blk")) descend("blockers (yd)", lossBlk, { standoff: grid(0.4, 1.4, 0.2), blockGain: grid(1, 6, 1) }, 8);
   if (STAGES.includes("car")) descend("carrier (yd)", lossCar, { look: grid(1, 6, 1), sigma: grid(0.5, 4, 0.5), wThreat: grid(0, 4, 0.5), wInertia: grid(0, 6, 0.5), wBlocked: grid(0, 1, 0.2), carrierAccel: grid(0.2, 1.2, 0.2), carrierSpeed: grid(0.4, 1, 0.1) }, 4);
+  // carrule: 볼캐리어의 방향 규칙의 다섯 값만 (속도와 가속은 그대로 둔다). N15에서 규칙(K1)을 배운 후보와 같은 절반에서 맞추려고 쓴다
+  if (STAGES.includes("carrule")) descend("carrier direction rule (yd)", lossCar, { look: grid(1, 6, 1), sigma: grid(0.5, 4, 0.5), wThreat: grid(0, 4, 0.5), wInertia: grid(0, 6, 0.5), wBlocked: grid(0, 1, 0.2) }, 4);
   if (STAGES.includes("own")) {
     const c = ownContact(fitSet, rule.contact); rule = { ...rule, tackleRadius: c.tackleRadius, tackleRate: c.tackleRate, contactDrag: c.contactDrag, shedRate: ownShedRate(fitSet, rule.contact) };
     console.log(`own observables: tackleRadius ${rule.tackleRadius} (distance to the nearest defender at the real first contact, p10/25/50/75/90 ${JSON.stringify(c.first_contact_distance_quantiles)})  tackleRate ${rule.tackleRate}  contactDrag ${rule.contactDrag}  shedRate ${rule.shedRate}`);

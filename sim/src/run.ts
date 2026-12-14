@@ -196,20 +196,26 @@ export function assignSchemeBlocks(blockers: { pos: Vec; role: BlockRole }[], de
 }
 
 // ---- 함께 푸는 배정 (N14b의 구조 S1) ----
-// 종류는 "이 블로커가 이 수비수를 맡기 어려운 정도"(야드. 맡을 수 없으면 Infinity)만 내놓는다. 기하와 값은 차례로 고르는 규칙이 보던 것과 같다.
-// 배정은 하나의 문제다: 짝의 어려운 정도의 합 + 아무도 맡지 않은 수비수의 벌점의 합이 가장 작은 배정.
-/** 손으로 정한 상수. 맞추지 않는다. 박스(라인의 양 끝에서 boxPad 바깥까지)에서 아무도 맡지 않은 수비수의 벌점: 1단계 firstLevel, secondDepth까지의 2단계 secondLevel. */
-export const SHARED = { firstLevel: 10, secondLevel: 3, boxPad: 2, secondDepth: 7 };
-type BlockCost = (b: { pos: Vec; role: BlockRole }, d: { pos: Vec; cls: DefClass }, sr: SchemeRule, maxReach: number) => number;
-const geo = (b: { pos: Vec; role: BlockRole }, d: { pos: Vec }) => ({ o: (d.pos.x - b.pos.x) * b.role.dir, depth: d.pos.y - b.pos.y, s: dist(d.pos, b.pos) });
-export const BLOCK_COST: Record<string, BlockCost> = {
-  man: (b, d, _, maxReach) => { const g = geo(b, d); return g.s <= maxReach && !(b.role.noFront && d.cls === "front") ? g.s : Infinity; },
-  zone: (b, d, sr) => { const g = geo(b, d); return (g.depth <= sr.lineDepth && g.o >= -sr.zoneBack && g.o <= sr.zoneFront) || (g.depth <= SHARED.secondDepth && g.o >= -1 && g.o <= sr.zoneFront + 1.5) ? g.s : Infinity; },
-  gap: (b, d, sr) => { const g = geo(b, d);
+// 종류는 "이 블로커가 이 수비수를 맡기 어려운 정도"(야드. 맡을 수 없으면 Infinity)와, 언제 만나는가(스냅 때부터 / 가서), 어디로 가는가만 내놓는다. 기하와 값은 차례로 고르는 규칙이 보던 것과 같다.
+// 배정은 하나의 문제다: 짝의 어려운 정도의 합 + 아무도 맡지 않은 수비수의 벌점의 합이 가장 작은 배정. 종류를 더할 때 배정 함수는 고치지 않고 BLOCK_KINDS에 한 줄을 더한다.
+/** 박스(라인의 양 끝에서 boxPad 바깥까지)에서 아무도 맡지 않은 수비수의 벌점: 1단계 firstLevel, secondDepth까지의 2단계 secondLevel.
+ *  첫 시도는 손으로 정한 값(firstLevel 10, secondLevel 3, boxPad 2)이었고, 두 번째 시도에서 셋을 개발용 칸에 맞췄다 (shared_fit.ts). secondDepth는 맞추지 않았다. */
+export const SHARED = { firstLevel: 10, secondLevel: 10, boxPad: 4, secondDepth: 7 };
+type Blk = { pos: Vec; role: BlockRole };
+type BlockCost = (b: Blk, d: { pos: Vec; cls: DefClass }, sr: SchemeRule, maxReach: number) => number;
+/** 종류 하나. later: 맡은 수비수를 스냅 때부터 쫓지 않고 가서 만난다 (풀). spot: 가서 올라갈 자리의 x. double: 맡을 수비수가 남지 않으면 가장 가까운 수비수를 같이 막는다. */
+export interface BlockKind { cost: BlockCost; later?: boolean; spot?: (b: Blk, line: Blk[], sr: SchemeRule) => number; double?: boolean }
+const geo = (b: Blk, d: { pos: Vec }) => ({ o: (d.pos.x - b.pos.x) * b.role.dir, depth: d.pos.y - b.pos.y, s: dist(d.pos, b.pos) });
+/** 풀러가 올라갈 자리: 플레이 쪽 맨 끝의 (풀하지 않는) 라인맨을 지나서. 차례로 고르는 규칙과 같다. */
+const pullSpot = (b: Blk, line: Blk[], sr: SchemeRule, inside = 0) => (Math.max(...line.filter((m) => !m.role.pull).map((m) => m.pos.x * b.role.dir), b.pos.x * b.role.dir) + sr.pullPast - inside) * b.role.dir;
+export const BLOCK_KINDS: Record<string, BlockKind> = {
+  man: { double: true, cost: (b, d, _, maxReach) => { const g = geo(b, d); return g.s <= maxReach && !(b.role.noFront && d.cls === "front") ? g.s : Infinity; } },
+  zone: { cost: (b, d, sr) => { const g = geo(b, d); return (g.depth <= sr.lineDepth && g.o >= -sr.zoneBack && g.o <= sr.zoneFront) || (g.depth <= SHARED.secondDepth && g.o >= -1 && g.o <= sr.zoneFront + 1.5) ? g.s : Infinity; } },
+  gap: { cost: (b, d, sr) => { const g = geo(b, d);
     if (b.role.slot === 0) return g.depth <= sr.lineDepth && Math.abs(g.o) <= 2.5 ? g.s : Infinity;
-    return (g.depth <= sr.lineDepth && g.o >= -sr.downWin && g.o <= 0.5) || (g.depth <= SHARED.secondDepth && g.o >= -sr.downWin - 1 && g.o <= 2) ? g.s : Infinity; },
+    return (g.depth <= sr.lineDepth && g.o >= -sr.downWin && g.o <= 0.5) || (g.depth <= SHARED.secondDepth && g.o >= -sr.downWin - 1 && g.o <= 2) ? g.s : Infinity; } },
   // 풀러: 플레이 쪽으로 가는 길에서 만나는 차례(길을 따라간 거리)와 깊이
-  pull: (b, d) => { const g = geo(b, d); return g.o > 1 && g.depth > -3 && g.depth <= SHARED.secondDepth ? g.o - 1 + Math.abs(g.depth) : Infinity; },
+  pull: { later: true, spot: (b, line, sr) => pullSpot(b, line, sr), cost: (b, d) => { const g = geo(b, d); return g.o > 1 && g.depth > -3 && g.depth <= SHARED.secondDepth ? g.o - 1 + Math.abs(g.depth) : Infinity; } },
 };
 export const kindOf = (r: BlockRole) => r.kind ?? (r.pull ? "pull" : r.scheme);
 /** 박스의 좌우 끝: 스크리미지 라인에 선 블로커 중 2.5야드 안으로 이어진 가장 큰 무리(라인맨과 붙은 타이트엔드). */
@@ -219,11 +225,11 @@ function boxOf(blockers: { pos: Vec }[]): [number, number] {
   for (let i = 0; i <= xs.length; i++) if (i === xs.length || (i > 0 && xs[i] - xs[i - 1] > 2.5)) { if (i - from > best[1] - best[0] + 1) best = [from, i - 1]; from = i; }
   return best[1] < best[0] ? [Infinity, -Infinity] : [xs[best[0]] - SHARED.boxPad, xs[best[1]] + SHARED.boxPad];
 }
-export function assignShared(blockers: { pos: Vec; role: BlockRole }[], defenders: { pos: Vec; cls: DefClass }[], sr: SchemeRule = DEFAULT_SCHEME_RULE, maxReach = 12): BlockState[] {
+export function assignShared(blockers: Blk[], defenders: { pos: Vec; cls: DefClass }[], sr: SchemeRule = DEFAULT_SCHEME_RULE, maxReach = 12): BlockState[] {
   const st: BlockState[] = blockers.map((b) => ({ role: b.role, home: { ...b.pos }, target: -1 }));
-  const nB = blockers.length, nD = defenders.length, full = 1 << nD, [x0, x1] = boxOf(blockers);
+  const nB = blockers.length, nD = defenders.length, full = 1 << nD, [x0, x1] = boxOf(blockers), kinds = blockers.map((b) => BLOCK_KINDS[kindOf(b.role)] ?? BLOCK_KINDS.man);
   const pen = defenders.map((d) => (d.pos.x < x0 || d.pos.x > x1 ? 0 : d.pos.y <= sr.lineDepth ? SHARED.firstLevel : d.pos.y <= SHARED.secondDepth ? SHARED.secondLevel : 0));
-  const cost = blockers.map((b) => defenders.map((d) => (BLOCK_COST[kindOf(b.role)] ?? BLOCK_COST.man)(b, d, sr, maxReach)));
+  const cost = blockers.map((b, i) => defenders.map((d) => kinds[i].cost(b, d, sr, maxReach)));
   // 블로커를 차례로 놓으며 "이미 맡긴 수비수의 집합"마다 가장 작은 합을 든다. choice[i][mask]: 블로커 i가 고른 수비수(-1은 아무도)
   let f = new Float64Array(full).fill(Infinity); f[0] = 0;
   const choice = blockers.map(() => new Int8Array(full).fill(-2));
@@ -236,14 +242,12 @@ export function assignShared(blockers: { pos: Vec; role: BlockRole }[], defender
   }
   let bestMask = 0, best = Infinity;
   for (let m = 0; m < full; m++) { if (f[m] === Infinity) continue; let v = f[m]; for (let j = 0; j < nD; j++) if (!(m & (1 << j))) v += pen[j]; if (v < best - 1e-12) { best = v; bestMask = m; } }
-  for (let i = nB - 1, m = bestMask; i >= 0; i--) { const j = choice[i][m]; if (j >= 0) { if (blockers[i].role.pull) st[i].reserved = j; else st[i].target = j; m &= ~(1 << j); } }
-  // 풀러가 올라갈 자리는 차례로 고르는 규칙과 같다
-  const line = blockers.map((_, i) => i).filter((i) => blockers[i].role.scheme !== "man");
-  for (const i of line) { const r = blockers[i].role; if (!r.pull) continue;
-    const edge = Math.max(...line.filter((m) => !blockers[m].role.pull).map((m) => blockers[m].pos.x * r.dir), blockers[i].pos.x * r.dir);
-    st[i].pullTo = (edge + sr.pullPast) * r.dir; }
-  // 스킴이 없는 블로커 중 남은 사람은 가장 가까운 수비수를 같이 막는다 (차례로 고르는 규칙의 마지막 줄과 같다)
-  blockers.forEach((b, i) => { if (b.role.scheme !== "man" || st[i].target >= 0) return; let bd = Infinity; defenders.forEach((d, j) => { const c = BLOCK_COST.man(b, d, sr, maxReach); if (c < bd) { bd = c; st[i].target = j; } }); });
+  for (let i = nB - 1, m = bestMask; i >= 0; i--) { const j = choice[i][m]; if (j >= 0) { if (kinds[i].later) st[i].reserved = j; else st[i].target = j; m &= ~(1 << j); } }
+  const line = blockers.filter((b) => b.role.scheme !== "man");
+  blockers.forEach((b, i) => {
+    if (kinds[i].spot) st[i].pullTo = kinds[i].spot!(b, line, sr);
+    if (kinds[i].double && st[i].target < 0) { let bd = Infinity; defenders.forEach((d, j) => { const c = kinds[i].cost(b, d, sr, maxReach); if (c < bd) { bd = c; st[i].target = j; } }); }
+  });
   return st;
 }
 

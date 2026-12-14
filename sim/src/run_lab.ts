@@ -205,12 +205,29 @@ const share = (a: number[], f: (x: number) => boolean) => +(a.filter(f).length /
 export const crossAt = (path: Vec[], h: number): number => { for (let k = Math.max(1, h); k < path.length; k++) if (path[k].y >= 0) { const a = path[k - 1], b = path[k], u = b.y === a.y ? 1 : -a.y / (b.y - a.y); return a.x + (b.x - a.x) * Math.min(1, Math.max(0, u)); } return path[path.length - 1].x; };
 
 /** 최종 결과에 맞출 때의 손실: 야드, 첫 접촉 지점과 시각, 플레이 길이의 분위수 차와 긴 런의 비율 차를 더한 것. (run_fit.ts의 full 단계) */
-export function lossFull(sim: RunFromSnap, set: LabPlay[]): number {
-  const sims = set.map((pl, k) => sim(pl, 1000 + k)), rc = set.filter((pl) => pl.s.contact), sc = sims.filter((x) => x.contactTime !== undefined);
+export function lossFull(sim: RunFromSnap, set: LabPlay[], reps = 1): number {
+  // reps: 플레이마다 돌리는 시드의 수. 1이면 기록된 절차 그대로다. 시드 하나로는 같은 값에서도 손실이 표준편차 0.4쯤 흔들린다 (N12의 검수)
+  const sims = Array.from({ length: reps }, (_, r) => set.map((pl, k) => sim(pl, 1000 + 7919 * r + k))).flat(), rc = set.filter((pl) => pl.s.contact), sc = sims.filter((x) => x.contactTime !== undefined);
   if (sc.length < 10) return 99;
   const d = (a: number[], b: number[]) => mean(qs(a).map((x, i) => Math.abs(x - qs(b)[i])));
   return d(sims.map((x) => x.gain), set.map((pl) => pl.s.gain)) + d(sc.map((x) => x.contactY!), rc.map((pl) => pl.car[pl.s.contact!].y)) + 3 * d(sc.map((x) => x.contactTime!), rc.map((pl) => pl.s.contact! / 10)) + 3 * d(sims.map((x) => x.endTime), set.map((pl) => pl.s.end / 10))
     + 20 * Math.abs(sims.filter((x) => x.gain >= 10).length / sims.length - set.filter((pl) => pl.s.gain >= 10).length / set.length) + 40 * Math.abs(sims.filter((x) => x.gain >= 20).length / sims.length - set.filter((pl) => pl.s.gain >= 20).length / set.length);
+}
+
+/** 엔진이 만든 플레이를 표본의 꼴로 (실제 궤적용 추정기를 엔진의 출력에 그대로 돌리려고). 핸드오프 뒤 0.8초가 안 되는 플레이는 실제 표본처럼 뺀다. */
+export function simAsPlay(pl: LabPlay, o: RunOutcome): LabPlay | undefined {
+  const end = o.carrier.length - 1; if (end - pl.s.handoff < 8) return undefined;
+  const contact = o.contactTime === undefined ? null : Math.min(end, Math.round(o.contactTime * 10));
+  return { ...pl, s: { ...pl.s, contact, end, gain: o.gain }, car: o.carrier, off: pl.off.map((x, k) => ({ ...x, p: o.blockers[k] })), def: pl.def.map((x, k) => ({ ...x, p: o.defenders[k] })), stop: Math.min(contact ?? end, end) };
+}
+/** 접촉, 태클, 블록 벗기의 네 통계 (ownContact, ownShedRate). 실제 자료에도 엔진의 출력에도 같은 코드로 낸다. */
+export function ownStats(set: LabPlay[], contact: number) { const c = ownContact(set, contact); return { tackleRadius: c.tackleRadius, tackleRate: c.tackleRate, contactDrag: c.contactDrag, shedRate: ownShedRate(set, contact) }; }
+export type OwnStats = ReturnType<typeof ownStats>;
+/** 부품의 통계를 닫힌 고리로 맞출 때의 손실 (N12b의 A′): 엔진이 만든 플레이의 네 통계와 자료의 네 통계의 상대 차의 제곱의 합. 최종 야드는 보지 않는다. */
+export function lossOwnSim(sim: RunFromSnap, set: LabPlay[], target: OwnStats, contact: number, reps = 2): { loss: number; stats: OwnStats } {
+  const made = Array.from({ length: reps }, (_, r) => set.map((pl, k) => simAsPlay(pl, sim(pl, 1000 + 7919 * r + k)))).flat().filter((x): x is LabPlay => !!x);
+  const stats = ownStats(made, contact);
+  return { loss: (Object.keys(target) as (keyof OwnStats)[]).reduce((s, k) => s + ((stats[k] - target[k]) / target[k]) ** 2, 0), stats };
 }
 
 export const SEEDS12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; // 플레이별 상관은 시드 평균으로 잰다. 같은 플레이의 야드는 시드끼리의 상관이 0.3쯤이라 시드가 적으면 낮게 나온다

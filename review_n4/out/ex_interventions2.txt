@@ -1,0 +1,104 @@
+### outside_zone:cover2 base trace
+file:///home/user/review/n4/review_scripts/ex_diag.ts:49
+    if (arg("trace")) { for (const tt of [1.3, 2.0, 3.0, 4.0]) for (const sl of arg("trace") .split(",")) { const tr = [...r.players, ...r.defenders].find((x) => x.slot === sl) ; if (r.endTime >= tt) { const f = tr.frames[Math.round(tt / 0.1)]; const key = `${tt}|${sl}`; const e = (TR[key] ??= { n: 0, x: 0, y: 0 }); e.n++; e.x += f.pos.x - SETUP.ballX; e.y += f.pos.y - SETUP.losY; } } }
+                                                                                                                                                                                                                                                                                                                                              ^
+
+TypeError: Cannot read properties of undefined (reading 'pos')
+    at file:///home/user/review/n4/review_scripts/ex_diag.ts:49:335
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.23.5
+### outside_zone:cover2 --carry=0 trace
+file:///home/user/review/n4/review_scripts/ex_diag.ts:49
+    if (arg("trace")) { for (const tt of [1.3, 2.0, 3.0, 4.0]) for (const sl of arg("trace") .split(",")) { const tr = [...r.players, ...r.defenders].find((x) => x.slot === sl) ; if (r.endTime >= tt) { const f = tr.frames[Math.round(tt / 0.1)]; const key = `${tt}|${sl}`; const e = (TR[key] ??= { n: 0, x: 0, y: 0 }); e.n++; e.x += f.pos.x - SETUP.ballX; e.y += f.pos.y - SETUP.losY; } } }
+                                                                                                                                                                                                                                                                                                                                              ^
+
+TypeError: Cannot read properties of undefined (reading 'pos')
+    at file:///home/user/review/n4/review_scripts/ex_diag.ts:49:335
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.23.5
+### outside_zone:cover2 --man --carry=0 trace
+file:///home/user/review/n4/review_scripts/ex_diag.ts:49
+    if (arg("trace")) { for (const tt of [1.3, 2.0, 3.0, 4.0]) for (const sl of arg("trace") .split(",")) { const tr = [...r.players, ...r.defenders].find((x) => x.slot === sl) ; if (r.endTime >= tt) { const f = tr.frames[Math.round(tt / 0.1)]; const key = `${tt}|${sl}`; const e = (TR[key] ??= { n: 0, x: 0, y: 0 }); e.n++; e.x += f.pos.x - SETUP.ballX; e.y += f.pos.y - SETUP.losY; } } }
+                                                                                                                                                                                                                                                                                                                                              ^
+
+TypeError: Cannot read properties of undefined (reading 'pos')
+    at file:///home/user/review/n4/review_scripts/ex_diag.ts:49:335
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.23.5
+### outside_zone:cover3 base trace
+file:///home/user/review/n4/review_scripts/ex_diag.ts:49
+    if (arg("trace")) { for (const tt of [1.3, 2.0, 3.0, 4.0]) for (const sl of arg("trace") .split(",")) { const tr = [...r.players, ...r.defenders].find((x) => x.slot === sl) ; if (r.endTime >= tt) { const f = tr.frames[Math.round(tt / 0.1)]; const key = `${tt}|${sl}`; const e = (TR[key] ??= { n: 0, x: 0, y: 0 }); e.n++; e.x += f.pos.x - SETUP.ballX; e.y += f.pos.y - SETUP.losY; } } }
+                                                                                                                                                                                                                                                                                                                                              ^
+
+TypeError: Cannot read properties of undefined (reading 'pos')
+    at file:///home/user/review/n4/review_scripts/ex_diag.ts:49:335
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.23.5
+### inside_zone:cover2 --hold=M,LE
+inside_zone   cover2    mean 2.67  loss<=0 15.2%
+### inside_zone:cover2 --hold=M,LE,S
+inside_zone   cover2    mean 2.58  loss<=0 15.8%
+### inside_zone:cover2 --man --carry=0 (previous rule)
+inside_zone   cover2    mean 2.69  loss<=0 16.5%
+     blocks at snap: C→M LG→DT1 RG→DT2 LT→LE RT→RE X→RC H→W Y→S Z→LC
+     first contact: median t 2.70s, depth 0.2 yd, x 5.4 from ball;  by: W 49%, RE 20%, DT2 11%, S 7%
+     in the 99 loss runs: tackled by DT2 24%, RE 22%, S 12%, S+RE 6%;  first-contact defender unassigned at snap 0%, never engaged 0%, had shed a block 100%
+### power:cover3 --man --carry=0 (previous rule)
+power         cover3    mean 2.85  loss<=0 26.3%
+     blocks at snap: C→W LG→DT1 RG→DT2 LT→LE RT→RE X→RC H→N Y→SS Z→LC
+     first contact: median t 1.86s, depth -1.4 yd, x 2.7 from ball;  by: M 79%, DT2 10%, RE 6%, DT1 5%
+     in the 158 loss runs: tackled by M 60%, DT2 15%, M+RE 10%, RE 6%;  first-contact defender unassigned at snap 73%, never engaged 72%, had shed a block 28%
+### outside_zone:man_free --man --carry=0 (previous rule)
+outside_zone  man_free  mean 3.74  loss<=0 13.3%
+     blocks at snap: C→W LG→DT1 RG→DT2 LT→LE RT→RE X→RC H→SS Y→N Z→LC
+     first contact: median t 3.00s, depth 1.0 yd, x 7.5 from ball;  by: RE 22%, N 20%, M 20%, DT2 9%
+     in the 80 loss runs: tackled by RE 49%, DT2 20%, N 8%, DT2+RE 6%;  first-contact defender unassigned at snap 1%, never engaged 0%, had shed a block 100%
+### all with --te
+inside_zone   cover3    mean 2.91  loss<=0 31.5%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→W RT→M X→RC H→N Y→RE Z→SS
+     first contact: median t 3.06s, depth -0.7 yd, x 6.6 from ball;  by: LC 27%, RE 26%, DT2 13%, M 10%
+     in the 189 loss runs: tackled by RE 23%, DT2 14%, LC 8%, M 5%;  first-contact defender unassigned at snap 28%, never engaged 22%, had shed a block 72%
+inside_zone   cover2    mean 2.14  loss<=0 34.0%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→M RT→S X→RC H→W Y→RE Z→LC
+     first contact: median t 2.00s, depth -1.1 yd, x 3.1 from ball;  by: M 78%, DT2 12%, RE 8%, DT1 1%
+     in the 204 loss runs: tackled by M 55%, DT2 14%, M+RE 11%, M+DT1 6%;  first-contact defender unassigned at snap 0%, never engaged 66%, had shed a block 33%
+inside_zone   man_free  mean 5.18  loss<=0 25.3%
+     blocks at snap: C→DT2 LG→DT1 RG→W LT→M RT→N X→RC H→SS Y→RE Z→LC
+     first contact: median t 2.94s, depth -0.1 yd, x 6.9 from ball;  by: RE 31%, N 14%, DT2 14%, LC 11%
+     in the 152 loss runs: tackled by RE 26%, DT2 17%, N 11%, DT2+RE 5%;  first-contact defender unassigned at snap 0%, never engaged 0%, had shed a block 100%
+outside_zone  cover3    mean 1.85  loss<=0 45.5%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→W RT→M X→RC H→N Y→RE Z→SS
+     first contact: median t 3.64s, depth -1.2 yd, x 11.9 from ball;  by: RE 39%, LC 16%, M 15%, DT2 12%
+     in the 273 loss runs: tackled by RE 23%, DT2 15%, M 10%, DT2+RE 6%;  first-contact defender unassigned at snap 3%, never engaged 0%, had shed a block 99%
+outside_zone  cover2    mean 0.86  loss<=0 50.7%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→M RT→S X→RC H→W Y→RE Z→LC
+     first contact: median t 3.54s, depth -2.6 yd, x 11.6 from ball;  by: RE 23%, M 21%, S 17%, SS 14%
+     in the 304 loss runs: tackled by RE 16%, M 14%, S 9%, out_of_bounds 6%;  first-contact defender unassigned at snap 0%, never engaged 13%, had shed a block 68%
+outside_zone  man_free  mean -0.38  loss<=0 67.3%
+     blocks at snap: C→DT2 LG→DT1 RG→W LT→M RT→N X→RC H→SS Y→RE Z→LC
+     first contact: median t 2.48s, depth -2.3 yd, x 6.7 from ball;  by: M 72%, RE 16%, DT2 5%, W 2%
+     in the 404 loss runs: tackled by M 37%, RE 9%, LE 6%, DT2 5%;  first-contact defender unassigned at snap 0%, never engaged 40%, had shed a block 31%
+power         cover3    mean 0.84  loss<=0 51.0%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→M X→RC H→N Y→RE Z→SS
+     first contact: median t 3.34s, depth -1.6 yd, x 9.8 from ball;  by: LC 70%, RE 19%, M 6%, DT2 4%
+     in the 306 loss runs: tackled by LC 28%, RE 16%, DT2+RE 8%, LC+RE 7%;  first-contact defender unassigned at snap 61%, never engaged 44%, had shed a block 40%
+power         cover2    mean 2.91  loss<=0 15.7%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→- X→RC H→W Y→RE Z→LC
+     first contact: median t 2.40s, depth 0.3 yd, x 3.2 from ball;  by: W 43%, RE 18%, SS 11%, DT2 11%
+     in the 94 loss runs: tackled by RE 39%, DT2 20%, S 9%, DT2+RE 7%;  first-contact defender unassigned at snap 12%, never engaged 0%, had shed a block 100%
+power         man_free  mean 4.24  loss<=0 15.0%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→N X→RC H→SS Y→RE Z→LC
+     first contact: median t 4.40s, depth 2.3 yd, x 14.9 from ball;  by: FS 31%, RE 22%, LC 19%, N 9%
+     in the 90 loss runs: tackled by RE 46%, DT2 23%, DT2+RE 7%, W 3%;  first-contact defender unassigned at snap 10%, never engaged 0%, had shed a block 100%

@@ -1,0 +1,6 @@
+held-out half, 1687 plays with five linemen. blockers: scheme rule. position error (yd), snap to first contact
+   simulated blockers (closed loop)    blockCarry 0   : defenders front 2.115  lb 2.126  back 2.450  all 2.256   offensive line 1.769
+   simulated blockers (closed loop)    blockCarry 1   : defenders front 1.831  lb 1.915  back 2.338  all 2.063   offensive line 1.696
+held-out half, 1687 plays with five linemen. blockers: nearest-defender rule. position error (yd), snap to first contact
+   simulated blockers (closed loop)    blockCarry 0   : defenders front 2.371  lb 2.183  back 2.471  all 2.360   offensive line 2.570
+   simulated blockers (closed loop)    blockCarry 1   : defenders front 2.084  lb 2.009  back 2.355  all 2.175   offensive line 2.392

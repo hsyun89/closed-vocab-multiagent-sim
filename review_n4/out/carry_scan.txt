@@ -1,0 +1,9 @@
+blockCarry 0: fit-half error front 1.805  lb 1.875  back 2.361  all 2.051
+blockCarry 0.25: fit-half error front 1.710  lb 1.827  back 2.333  all 1.996
+blockCarry 0.5: fit-half error front 1.624  lb 1.770  back 2.294  all 1.938
+blockCarry 0.75: fit-half error front 1.554  lb 1.715  back 2.237  all 1.877
+blockCarry 1: fit-half error front 1.546  lb 1.672  back 2.171  all 1.835
+
+real	0m37.855s
+user	0m37.262s
+sys	0m0.445s

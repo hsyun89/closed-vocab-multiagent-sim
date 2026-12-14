@@ -4,7 +4,7 @@ import { NFL_FIELD, resolveAlignments } from "./field.ts";
 import { opponentCodes } from "./defense.ts";
 import { POSITION_GROUP, type Frame, type PlayerTrace, type SimOptions, type SimResult } from "./sim.ts";
 import { stepTowardVelocity } from "./coverage.ts";
-import { DEFAULT_RUN_RULE, simulateRun, type BlockRole, type DefClass, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, simulateRun, type BlockRole, type CarrierPolicy, type DefClass, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
 
 export const defClass = (position: string): DefClass => { const g = POSITION_GROUP[position]; return g === "DL" || g === "EDGE" ? "front" : g === "LB" ? "lb" : "back"; };
@@ -12,7 +12,7 @@ export const defClass = (position: string): DefClass => { const g = POSITION_GRO
 export const HANDOFF_TIME = 1.3;
 
 /** schemeBlocking이 false면 블록의 스킴을 읽지 않는다: 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진과 비교할 때 쓴다). */
-export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number }
+export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy }
 
 const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "counter"]);
 /**
@@ -50,8 +50,8 @@ function resolvePoint(a: AnchoredPoint | undefined, align: Map<string, Vec>, set
   return { x: x0[a.anchor] + a.dx, y: setup.losY + a.dy };
 }
 
-/** carry 임무가 있는 공격 작전을 수비 작전과 함께 스냅부터 태클까지 실행한다. seed가 없으면 결정론적이다. */
-export function simulateRunPlay(play: Play, defense: Play, opt: RunPlayOptions): RunPlayResult {
+/** 작전 둘을 run.ts의 입력(스크리미지 라인 기준 좌표)으로 바꾼다. blockers는 block 임무를 받은 선수, idle은 다른 임무를 받았거나 임무가 없는 선수(제자리에 서 있는다). */
+export function runInputOf(play: Play, defense: Play, opt: RunPlayOptions) {
   const rule = opt.runRule ?? DEFAULT_RUN_RULE, setup = opt.setup, L = setup.losY;
   const carry = play.assignments.find((a) => a.task.kind === "carry");
   if (!carry) throw new Error(`${play.name}: carry 임무를 가진 선수가 없음`);
@@ -65,7 +65,7 @@ export function simulateRunPlay(play: Play, defense: Play, opt: RunPlayOptions):
   }
   const dAlign = resolveAlignments(defense, setup, undefined, opp);
   const lim = (position: string) => { const g = POSITION_GROUP[position]; if (!g || !opt.limits[g]) throw new Error(`운동 파라미터가 없는 포지션: ${position}`); return opt.limits[g]; };
-  const rel = (p: Vec): Vec => ({ x: p.x, y: p.y - L }), abs = (p: Vec): Vec => ({ x: p.x, y: p.y + L });
+  const rel = (p: Vec): Vec => ({ x: p.x, y: p.y - L });
   const cp = play.formation.players.find((p) => p.slot === carry.slot)!, cl = lim(cp.position);
   // 핸드오프까지: 겨냥점을 향해 달린다
   const aim = rel(resolvePoint((carry.task as CarryTask).aimPoint, align, setup));
@@ -80,15 +80,23 @@ export function simulateRunPlay(play: Play, defense: Play, opt: RunPlayOptions):
   }
   // block 임무를 받은 선수만 막는다. 다른 임무를 받았거나 임무가 없는 선수는 제자리에 서 있는다
   const roles = blockRoles(play, align, setup, opt.schemeBlocking ?? true), blockers = play.formation.players.filter((p) => roles.has(p.slot)), idle = play.formation.players.filter((p) => p.slot !== cp.slot && !roles.has(p.slot));
-  const out = simulateRun({ carrierScript: script, carrierLim: cl,
+  const input: RunInput = { carrierScript: script, carrierLim: cl,
     blockers: blockers.map((p) => ({ pos: rel(align.get(p.slot)!), lim: lim(p.position), role: roles.get(p.slot) })), schemeRule: opt.schemeRule,
     defenders: defense.formation.players.map((p) => ({ pos: rel(dAlign.get(p.slot)!), lim: lim(p.position), cls: defClass(p.position) })),
-    xMin: 0, xMax: NFL_FIELD.width }, rule, opt.duration, opt.seed === undefined ? undefined : rng(opt.seed));
+    xMin: 0, xMax: NFL_FIELD.width, carrierPolicy: opt.carrierPolicy };
+  return { input, carrier: cp, blockers, idle, idlePos: idle.map((p) => rel(align.get(p.slot)!)) };
+}
+
+/** carry 임무가 있는 공격 작전을 수비 작전과 함께 스냅부터 태클까지 실행한다. seed가 없으면 결정론적이다. */
+export function simulateRunPlay(play: Play, defense: Play, opt: RunPlayOptions): RunPlayResult {
+  const rule = opt.runRule ?? DEFAULT_RUN_RULE, setup = opt.setup, L = setup.losY, abs = (p: Vec): Vec => ({ x: p.x, y: p.y + L });
+  const { input, carrier: cp, blockers, idle, idlePos } = runInputOf(play, defense, opt);
+  const out = simulateRun(input, rule, opt.duration, opt.seed === undefined ? undefined : rng(opt.seed));
   const frames = (path: Vec[]): Frame[] => path.map((p, i) => ({ t: +(i * 0.1).toFixed(1), pos: abs(p), speed: i === 0 ? 0 : Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y) / 0.1 }));
   const n = out.carrier.length;
   const players: PlayerTrace[] = [{ slot: cp.slot, position: cp.position, label: "carry", frames: frames(out.carrier) },
     ...blockers.map((p, i) => ({ slot: p.slot, position: p.position, frames: frames(out.blockers[i]) })),
-    ...idle.map((p) => ({ slot: p.slot, position: p.position, frames: frames(Array.from({ length: n }, () => rel(align.get(p.slot)!))) }))];
+    ...idle.map((p, i) => ({ slot: p.slot, position: p.position, frames: frames(Array.from({ length: n }, () => idlePos[i])) }))];
   return { setup, dt: 0.1, players, defenders: defense.formation.players.map((p, i) => ({ slot: p.slot, position: p.position, frames: frames(out.defenders[i]) })),
     carrier: cp.slot, handoffTime: HANDOFF_TIME, gain: out.gain, endTime: out.endTime, ended: out.ended, contactTime: out.contactTime, contactGain: out.contactY };
 }

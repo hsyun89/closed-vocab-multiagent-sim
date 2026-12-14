@@ -9,7 +9,7 @@ import type { FieldSetup, Play } from "./types.ts";
 import type { MotionLimits } from "./kinematics.ts";
 import { simulateRunPlay, type RunPlayResult } from "./runplay.ts";
 import { simulatePassPlay, type PassPlayOptions, type PassPlayResult } from "./passplay.ts";
-import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, simulateRun, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, simulateRun, type CarrierPolicy, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
 
 /** 공의 위치(s의 일부)와 능력치(θ). */
@@ -28,15 +28,17 @@ export interface RuleEngineOptions extends Pick<PassPlayOptions, "manRule" | "zo
   name?: string; runRule?: RunRule; schemeRule?: SchemeRule;
   /** false면 블록의 스킴을 읽지 않고 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진). */
   schemeBlocking?: boolean;
+  /** 볼캐리어의 방향 고르기를 바꿔 끼운다 (N15의 배운 후보). 없으면 규칙. */
+  carrierPolicy?: CarrierPolicy;
 }
 /** 지금의 후보: 코치가 읽을 수 있는 규칙에 데이터로 값을 맞춘 엔진. 값을 주지 않으면 코드의 기본값(= params/)을 쓴다. */
 export function ruleEngine(opt: RuleEngineOptions = {}): Engine {
   const runRule = opt.runRule ?? DEFAULT_RUN_RULE, schemeRule = opt.schemeRule ?? DEFAULT_SCHEME_RULE, scheme = opt.schemeBlocking ?? true;
   return {
     name: opt.name ?? "rules",
-    runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed }),
+    runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy }),
     passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, manRule: opt.manRule, zoneRule: opt.zoneRule, ballRule: opt.ballRule, qbRule: opt.qbRule, rushRule: opt.rushRule, seed }),
-    runFromSnap: (inp, seed) => simulateRun({ ...inp, schemeRule, blockers: scheme ? inp.blockers : inp.blockers.map((b) => ({ ...b, role: undefined })) }, runRule, 12, seed === undefined ? undefined : rng(seed)),
+    runFromSnap: (inp, seed) => simulateRun({ ...inp, schemeRule, carrierPolicy: opt.carrierPolicy, blockers: scheme ? inp.blockers : inp.blockers.map((b) => ({ ...b, role: undefined })) }, runRule, 12, seed === undefined ? undefined : rng(seed)),
   };
 }
 export const DEFAULT_ENGINE: Engine = ruleEngine();

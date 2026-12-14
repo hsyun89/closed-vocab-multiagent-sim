@@ -555,3 +555,30 @@ test("스킴 블로킹: 존은 플레이 쪽으로 흐르고, Power의 백사이
   assert.ok(dx("power", "LG", 2.0) > 3, `Power의 LG는 2초에 오른쪽으로 ${dx("power", "LG", 2.0).toFixed(2)}야드`);
   assert.ok(dx("power", "RG", 1.0) < 0.5, "Power의 플레이사이드 가드는 옆으로 흐르지 않는다");
 });
+
+import { applyShake, baseRules, passEngine, passShakes } from "../src/entangle_pass.ts";
+import { DEFAULT_ENGINE as BASE_ENGINE } from "../src/engine.ts";
+test("패스 쪽 얽힘 지도: 기본값을 넣은 엔진은 기본 엔진과 같은 플레이를 낸다", () => {
+  const ctx = { setup, limits }, eng = passEngine(baseRules());
+  for (const def of ["defense_cover3", "defense_man_free"]) for (const seed of [undefined, 7919, 7920]) {
+    const d = loadPlay(new URL(`examples/${def}.json`, root)), a = eng.passPlay(smash, d, ctx, seed), b = BASE_ENGINE.passPlay(smash, d, ctx, seed);
+    assert.deepEqual(a.pass, b.pass); assert.deepEqual(a.defenders, b.defenders); assert.deepEqual(a.rushers, b.rushers); assert.deepEqual(a.players, b.players);
+  }
+});
+test("패스 쪽 얽힘 지도: 흔들기 하나는 적힌 자리의 값만 바꾸고, 바꾼 값이 플레이에 닿는다", () => {
+  const base = baseRules(), all = passShakes(base);
+  assert.equal(all.length, 102);
+  const leaves = (o: unknown, p = ""): [string, unknown][] => (o !== null && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => leaves(v, p ? `${p}.${k}` : k)) : [[p, o]]);
+  const b = new Map(leaves(base));
+  for (const s of all) {
+    const changed = leaves(applyShake(base, s)).filter(([k, v]) => b.get(k) !== v);
+    assert.deepEqual(changed.map(([k]) => k).sort(), [...s.paths].sort(), s.param);
+    assert.ok(changed.every(([, v]) => v === s.to) && s.to >= 0 && s.to !== s.from, s.param);
+  }
+  assert.deepEqual(base, baseRules());
+  // 지역 커버의 값을 바꾸면 Cover 3의 수비수 궤적이 달라지고, 대인 커버의 값을 바꾸면 달라지지 않는다
+  const ctx = { setup, limits }, c3 = loadPlay(new URL("examples/defense_cover3.json", root)), ref = passEngine(base).passPlay(smash, c3, ctx);
+  const zone = all.find((s) => s.param === "지역 커버: dropSpeed" && s.dir < 0)!, man = all.find((s) => s.param === "대인 커버: gain" && s.dir > 0)!;
+  assert.notDeepEqual(passEngine(applyShake(base, zone)).passPlay(smash, c3, ctx).defenders, ref.defenders);
+  assert.deepEqual(passEngine(applyShake(base, man)).passPlay(smash, c3, ctx).defenders, ref.defenders);
+});

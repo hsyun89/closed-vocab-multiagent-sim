@@ -18,7 +18,7 @@ const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "
 /**
  * 작전의 block 임무를 블로커의 역할로 바꾼다. 스킴 규칙은 스크리미지 라인에 선 OL과 TE에게만 적용하고, 나머지는 가장 가까운 수비수를 막는다(man).
  * 자리(slot)는 센터를 2로 두고 플레이 방향으로 센다: 0 백사이드 태클, 1 백사이드 가드, 3 플레이사이드 가드, 4 플레이사이드 태클과 그 바깥.
- * power와 counter에서는 백사이드 가드가 풀한다. counter의 두 번째 풀러는 아직 없다.
+ * power와 counter에서는 백사이드 가드가 풀한다. counter에서는 백사이드 태클이 두 번째 풀러로 가드를 따라 돈다.
  */
 export function blockRoles(play: Play, align: Map<string, Vec>, setup: FieldSetup, schemeBlocking = true): Map<string, BlockRole> {
   if (!schemeBlocking) return new Map(play.assignments.filter((a) => a.task.kind === "block").map((a) => [a.slot, { scheme: "man", dir: 1 } as BlockRole]));
@@ -34,7 +34,7 @@ export function blockRoles(play: Play, align: Map<string, Vec>, setup: FieldSetu
   const dir = line[0].dir; line.sort((a, b) => (a.x - b.x) * dir);
   const center = line.reduce((m, p, i) => (Math.abs(p.x - setup.ballX) < Math.abs(line[m].x - setup.ballX) ? i : m), 0);
   line.forEach((p, i) => { const slot = Math.max(0, Math.min(4, 2 + i - center));
-    out.set(p.slot, ZONE.has(p.scheme) ? { scheme: "zone", dir, wide: p.scheme === "outside_zone", slot } : { scheme: "gap", dir, slot, pull: i === center - 1 && p.guard }); });
+    out.set(p.slot, ZONE.has(p.scheme) ? { scheme: "zone", dir, wide: p.scheme === "outside_zone", slot } : p.scheme === "counter" && i === center - 2 && p.guard ? { scheme: "gap", dir, slot, pull: true, kind: "pull2" } : { scheme: "gap", dir, slot, pull: i === center - 1 && p.guard }); });
   return out;
 }
 export interface RunPlayResult extends SimResult {

@@ -153,6 +153,9 @@ export const DEFAULT_SCHEME_RULE: SchemeRule = {
   zoneFlow: { narrow: 2, wide: 4 }, zoneStep: 0, zoneTrack: 0.3, zoneClimb: 1.5, zoneBack: 0, zoneFront: 2, lineDepth: 3,
   downWin: 0.5, pullDepth: 0.25, pullPast: 5, pullSpeed: 0.5, pullMeet: 2.5, hingeFlow: 0.5,
 };
+/** 새로 넣은 종류(N14b의 4, 5단계)의 상수. 손으로 정한 값이고 자료에 맞추지 않았다 (실제 런의 스킴 표시에는 Counter와 Iso가 따로 없다).
+ *  pull2Inside: 두 번째 풀러는 첫 풀러보다 이만큼 안쪽에서 올라간다(야드). pull2Delay: 두 번째 풀러가 떠날 때까지(초). */
+export const KIND_CONST = { pull2Inside: 2.5, pull2Delay: 0.3 };
 export interface BlockState { role: BlockRole; home: Vec; target: number; pullTo?: number; arrived?: boolean; reserved?: number } // reserved: 함께 푸는 배정이 풀러에게 맡긴 수비수 (가서 만난다)
 /** 다른 블로커가 맡은(또는 맡기로 한) 수비수인가. */
 export const claimedBy = (plan: BlockState[], i: number) => (q: number) => plan.some((s, m) => m !== i && (s.target === q || s.reserved === q));
@@ -180,7 +183,7 @@ export function assignSchemeBlocks(blockers: { pos: Vec; role: BlockRole }[], de
     const r = blockers[i].role;
     if (r.pull) { // 플레이 쪽 맨 끝의 라인맨을 지나서 올라간다
       const edge = Math.max(...line.filter((m) => !blockers[m].role.pull).map((m) => blockers[m].pos.x * r.dir), blockers[i].pos.x * r.dir);
-      st[i].pullTo = (edge + sr.pullPast) * r.dir; continue;
+      st[i].pullTo = (edge + sr.pullPast - (r.kind === "pull2" ? KIND_CONST.pull2Inside : 0)) * r.dir; continue;
     }
     if (r.scheme === "zone") pick(i, (o, depth) => o >= -sr.zoneBack && o <= sr.zoneFront && depth <= sr.lineDepth);
     else if (r.slot === 0) pick(i, (o, depth) => o >= -2.5 && o <= 2.5 && depth <= sr.lineDepth); // 백사이드 태클: 자기 앞과 양옆
@@ -216,6 +219,8 @@ export const BLOCK_KINDS: Record<string, BlockKind> = {
     return (g.depth <= sr.lineDepth && g.o >= -sr.downWin && g.o <= 0.5) || (g.depth <= SHARED.secondDepth && g.o >= -sr.downWin - 1 && g.o <= 2) ? g.s : Infinity; } },
   // 풀러: 플레이 쪽으로 가는 길에서 만나는 차례(길을 따라간 거리)와 깊이
   pull: { later: true, spot: (b, line, sr) => pullSpot(b, line, sr), cost: (b, d) => { const g = geo(b, d); return g.o > 1 && g.depth > -3 && g.depth <= SHARED.secondDepth ? g.o - 1 + Math.abs(g.depth) : Infinity; } },
+  // 두 번째 풀러 (Counter): 첫 풀러보다 안쪽으로 올라가 2단계의 수비수를 맡는다
+  pull2: { later: true, spot: (b, line, sr) => pullSpot(b, line, sr, KIND_CONST.pull2Inside), cost: (b, d, sr) => { const g = geo(b, d); return g.o > 1 && d.pos.y > sr.lineDepth - 1.5 && d.pos.y <= SHARED.secondDepth ? g.o - 1 + Math.abs(g.depth) : Infinity; } },
 };
 export const kindOf = (r: BlockRole) => r.kind ?? (r.pull ? "pull" : r.scheme);
 /** 박스의 좌우 끝: 스크리미지 라인에 선 블로커 중 2.5야드 안으로 이어진 가장 큰 무리(라인맨과 붙은 타이트엔드). */
@@ -273,6 +278,7 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
     return;
   }
   if (r.pull) { // 아직 아무도 만나지 못한 풀러
+    if (r.kind === "pull2" && t < KIND_CONST.pull2Delay) return; // 두 번째 풀러는 첫 풀러가 지나간 뒤에 떠난다
     const goal = { x: st.pullTo!, y: st.home.y - sr.pullDepth };
     const res = st.reserved ?? -1; // 함께 푸는 배정이 맡긴 수비수가 있으면 그 수비수만 만난다
     const near = (b.pos.x - st.home.x) * r.dir > 1 ? (res >= 0 ? (dist(defenders[res], b.pos) < sr.pullMeet ? res : -1) : nearestFree((o, depth) => o > -0.5 && depth > -3, sr.pullMeet)) : -1; // 뒤로 뚫고 들어온 수비수도 만나면 막는다

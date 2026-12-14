@@ -4,7 +4,7 @@
 //  3) 볼캐리어: 실제 수비수와 실제 블로커를 두고, 핸드오프부터 첫 접촉까지 진로 선택만 시뮬레이션
 //  4) 전체: 스냅 때의 실제 위치에서 시작해 22명을 모두 시뮬레이션하고 얻은 야드의 분포를 비교
 // 4)에서 블로커는 플레이의 스킴(analysis/run_schemes.py가 읽은 값)대로 막는다. --no-scheme이면 모두 가장 가까운 수비수를 막는다.
-// 사용법: node src/run_fit.ts [--eval] [--no-scheme] [--stages=def,blk,car,full] [--split=game] [--rule=파일] [--out=파일]
+// 사용법: node src/run_fit.ts [--eval] [--no-scheme] [--stages=def,blk,car,full] [--split=game] [--rule=파일] [--scheme=파일] [--out=파일]
 //   --split=game: 경기 단위로 절반을 나눈다 (기본은 플레이를 번갈아 나누는 옛 방식).
 //   --rule=파일: 시작 값을 params/run_play.json 대신 그 파일에서 읽는다. --out=파일: 결과를 그 파일에 쓴다 (기본은 params/run_play.json).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ import { fullMetrics, loadRunPlays, lossBlk, lossCar, lossDef, lossFull, rolesOf
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const SPLIT = (arg("split") ?? "alternate") as Split;
-const SCHEME_FILE = new URL("params/run_scheme.json", root);
+const SCHEME_FILE = arg("scheme") ? new URL(arg("scheme")!, `file://${process.cwd()}/`) : new URL("params/run_scheme.json", root); // --scheme=파일: 스킴 규칙을 읽을 곳
 const plays = loadRunPlays(SPLIT);
 const USE_SCHEME = !process.argv.includes("--no-scheme") && existsSync(SCHEME_FILE) && plays.some((p) => p.lab.scheme);
 const schemeSaved = USE_SCHEME ? JSON.parse(readFileSync(SCHEME_FILE, "utf8")) as { rule: SchemeRule; wide_zone_flow_at_1s: number } : undefined;

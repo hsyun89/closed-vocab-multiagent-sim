@@ -11,7 +11,7 @@ import { root } from "./realroutes.ts";
 import { loadRunPlays, lossBlk, lossCar, lossDef, lossDefLate, olError, ownContact, ownShedRate, rolesOf, simBlockers, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
 import { realismChecks, runRealism, testChecks, type Check } from "./checks.ts";
 
-export interface Candidate { name: string; runRule: RunRule; schemeRule: SchemeRule; schemeBlocking: boolean; carrierPolicy?: CarrierPolicy }
+export interface Candidate { name: string; runRule: RunRule; schemeRule: SchemeRule; schemeBlocking: boolean; carrierPolicy?: CarrierPolicy; carrier?: string } // carrier: 볼캐리어 모델의 파일 이름 (결과 파일에 남기려고. 함수인 carrierPolicy는 JSON에 남지 않는다)
 export interface MeasureOptions { what: string[]; plays?: LabPlay[]; wide?: number; seeds?: number[]; seedBase?: number; runOnly?: boolean; every?: number }
 export interface Measured { name: string; parts?: Record<string, number>; checks: Check[]; realism?: unknown }
 const r3 = (x: number) => +x.toFixed(3);
@@ -41,7 +41,13 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/measure.ts")) {
   const sch = loadScheme(arg("scheme")), saved = new URL("params/run_scheme.json", root);
   const wide = split === "alternate" && !arg("scheme") && existsSync(saved) ? JSON.parse(readFileSync(saved, "utf8")).wide_zone_flow_at_1s : wideZoneFlow(fit);
   const c: Candidate = { name: arg("name") ?? "candidate", runRule: loadRule(arg("rule")), schemeRule: { ...sch.rule, shared: process.argv.includes("--shared") || undefined }, schemeBlocking: !process.argv.includes("--no-scheme"),
-    carrierPolicy: arg("carrier") ? policyOf((await import("./carrier_fit.ts")).loadCarrierModel(arg("carrier")!)) : undefined };
+    carrier: arg("carrier") };
+  if (arg("carrier")) { // 배운 볼캐리어: 경기 단위 나눔에서만 배웠으므로 다른 나눔으로 재면 검증용 절반에 배운 플레이가 섞인다
+    if (split !== "game") throw new Error("--carrier는 --split=game과 함께만 쓴다 (배운 모델은 경기 단위 나눔의 맞추는 절반에서 배웠다)");
+    const m = (await import("./carrier_fit.ts")).loadCarrierModel(arg("carrier")!);
+    if (m.contact !== undefined && m.contact !== c.runRule.contact) throw new Error(`배울 때의 contact(${m.contact})와 잴 때의 contact(${c.runRule.contact})가 다름`);
+    c.carrierPolicy = policyOf(m, c.runRule);
+  }
   const n = +(arg("seeds") ?? 4), m = measure(c, { what: (arg("what") ?? "parts,realism,tests").split(","), plays: set, wide, seeds: Array.from({ length: n }, (_, i) => i + 1 + +(arg("seed-offset") ?? 0)), seedBase: +(arg("seed-base") ?? 7919), runOnly: process.argv.includes("--run-only") });
   if (m.parts) console.log(`${c.name}  parts: ${JSON.stringify(m.parts)}`);
   for (const k of m.checks) console.log(`${k.pass ? "PASS" : "FAIL"}  ${k.id.padEnd(4)} ${k.text}`);

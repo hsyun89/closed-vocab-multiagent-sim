@@ -582,3 +582,20 @@ test("패스 쪽 얽힘 지도: 흔들기 하나는 적힌 자리의 값만 바�
   assert.notDeepEqual(passEngine(applyShake(base, zone)).passPlay(smash, c3, ctx).defenders, ref.defenders);
   assert.deepEqual(passEngine(applyShake(base, man)).passPlay(smash, c3, ctx).defenders, ref.defenders);
 });
+
+import { CONCEPTS as RUN_CONCEPTS, runPlayOf as bundlePlayOf } from "../src/bundle.ts";
+
+test("작전 형식: 예제 Counter와 Iso는 칸의 표가 만드는 작전과 같고, 두 번째 풀러와 리드로 읽힌다", () => {
+  const ex = (n: string) => loadPlay(new URL(`examples/${n}.json`, root));
+  const same = (file: string, concept: string, formation: "gun_2x2" | "i_form") => { const a = ex(file), b = bundlePlayOf(RUN_CONCEPTS.find((c) => c.name === concept)!, formation, 1);
+    assert.deepEqual(a.formation.players, b.formation.players, `${file}: 대형`); assert.deepEqual(a.assignments, b.assignments, `${file}: 임무`); return a; };
+  const counter = same("counter", "Counter", "gun_2x2"), iso = same("iso", "Iso", "i_form");
+  const cr = blockRoles(counter, resolveAlignments(counter, setup), setup), ir = blockRoles(iso, resolveAlignments(iso, setup), setup);
+  assert.deepEqual(["LT", "LG", "C", "RG", "RT"].map((s) => [!!cr.get(s)!.pull, cr.get(s)!.kind ?? ""]), [[true, "pull2"], [true, ""], [false, ""], [false, ""], [false, ""]], "Counter: 백사이드 가드가 풀하고 백사이드 태클이 두 번째 풀러");
+  assert.equal(ir.get("FB")!.kind, "lead");
+  // "lead"를 모르는 말로 바꾸면 형식 검사가 알려 준다
+  const raw = JSON.parse(readFileSync(new URL("examples/iso.json", root), "utf8")); raw.assignments.find((a: any) => a.slot === "FB").task.scheme = "leed";
+  assert.ok(playErrors(raw).length > 0);
+  const c3 = ex("defense_cover3");
+  for (const p of [counter, iso]) { const r = simulateRunPlay(p, c3, { setup, duration: 12, limits, seed: 5 }); assert.ok(Number.isFinite(r.gain), `${p.name}: 끝까지 돈다`); }
+});

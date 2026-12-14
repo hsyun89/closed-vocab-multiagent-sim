@@ -1,0 +1,39 @@
+{
+  "id": "example-iso-i",
+  "name": "Iso (I 대형)",
+  "side": "offense",
+  "format": "11v11",
+  "formation": {
+    "name": "I Formation",
+    "players": [
+      {"slot":"C","position":"C","align":{"anchor":"ball","dx":0,"dy":0}},
+      {"slot":"LG","position":"G","align":{"anchor":"ball","dx":-1.5,"dy":0}},
+      {"slot":"RG","position":"G","align":{"anchor":"ball","dx":1.5,"dy":0}},
+      {"slot":"LT","position":"T","align":{"anchor":"ball","dx":-3,"dy":-0.5}},
+      {"slot":"RT","position":"T","align":{"anchor":"ball","dx":3,"dy":-0.5}},
+      {"slot":"Y","position":"TE","align":{"anchor":"slot","anchorSlot":"RT","dx":1.5,"dy":0}},
+      {"slot":"Z","position":"WR","align":{"anchor":"numbers_right","dx":0,"dy":-1}},
+      {"slot":"X","position":"WR","align":{"anchor":"numbers_left","dx":0,"dy":0}},
+      {"slot":"QB","position":"QB","align":{"anchor":"ball","dx":0,"dy":-1}},
+      {"slot":"FB","position":"FB","align":{"anchor":"ball","dx":0,"dy":-4.5}},
+      {"slot":"F","position":"RB","align":{"anchor":"ball","dx":0,"dy":-7}}
+    ]
+  },
+  "assignments": [
+    {"slot":"C","task":{"kind":"block","scheme":"man","direction":"right"}},
+    {"slot":"LG","task":{"kind":"block","scheme":"man","direction":"right"}},
+    {"slot":"RG","task":{"kind":"block","scheme":"man","direction":"right"}},
+    {"slot":"LT","task":{"kind":"block","scheme":"man","direction":"right"}},
+    {"slot":"RT","task":{"kind":"block","scheme":"man","direction":"right"}},
+    {"slot":"Y","task":{"kind":"block","scheme":"man","direction":"right"}},
+    {"slot":"Z","task":{"kind":"block","scheme":"man","direction":"none"}},
+    {"slot":"X","task":{"kind":"block","scheme":"man","direction":"none"}},
+    {"slot":"FB","task":{"kind":"block","scheme":"lead","direction":"right"}},
+    {"slot":"F","task":{"kind":"carry","aimPoint":{"anchor":"slot","anchorSlot":"RG","dx":0.75,"dy":0},"allowCutback":false}}
+  ],
+  "coachingPoints": [
+    "라인은 자기 앞의 수비수를 막는다.",
+    "풀백이 볼캐리어의 겨냥점으로 먼저 들어가, 올라오는 수비수를 만나면 막는다.",
+    "RB는 풀백의 뒤를 따라 오른쪽 가드 바깥으로 달린다."
+  ]
+}

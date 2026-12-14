@@ -13,7 +13,7 @@ import { loadLimits } from "./sim.ts";
 import { buildDefense, CONCEPTS, DEFENSE_BUNDLE, FORMATIONS, runPlayOf, type DefenseSpec, type FormationName, type RunConcept } from "./bundle.ts";
 
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url)));
-export interface Cell { concept: string; defense: string; formation: string; loss: number; mean: number; out: number; pass: boolean }
+export interface Cell { concept: string; defense: string; formation: string; loss: number; mean: number; out: number; pass: boolean; k?: number; n?: number } // k, n: 0야드 이하로 끝난 수와 돌린 수 (합칠 때 반올림한 비율이 아니라 이 수를 더한다)
 export const LOSS_MIN = 0.05, LOSS_MAX = 0.3;
 /** 수비수의 자리를 좌우와 앞뒤로 by야드까지 흔든 사본. 흔들림은 엔진의 난수(태클의 주사위)와 다른 줄기에서 뽑는다: 같은 시드면 두 구조가 같은 자리를 본다. */
 export function jittered(def: Play, by: number, seed: number): Play {
@@ -28,7 +28,7 @@ export function cellTable(engine: Engine, concepts: RunConcept[], defenses: Defe
     for (const d of defenses) {
       const def = buildDefense(d, play, SETUP); let loss = 0, sum = 0, oob = 0;
       for (let k = 0; k < seeds; k++) { const r = engine.runPlay(play, jitter > 0 ? jittered(def, jitter, seedBase + k) : def, { setup: SETUP, limits: LIMITS }, seedBase + k); if (r.gain <= 0) loss++; sum += r.gain; if (r.ended === "out_of_bounds") oob++; }
-      cells.push({ concept: c.name, defense: d.id, formation: f, loss: +(loss / seeds).toFixed(3), mean: +(sum / seeds).toFixed(2), out: +(oob / seeds).toFixed(3), pass: loss / seeds >= LOSS_MIN && loss / seeds <= LOSS_MAX });
+      cells.push({ concept: c.name, defense: d.id, formation: f, loss: +(loss / seeds).toFixed(3), mean: +(sum / seeds).toFixed(2), out: +(oob / seeds).toFixed(3), pass: loss / seeds >= LOSS_MIN && loss / seeds <= LOSS_MAX, k: loss, n: seeds });
     }
   }
   return cells;
@@ -90,8 +90,10 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
   const step = +(arg("step") ?? 3), names = arg("concepts")?.split(","); // 기본은 3번째 종류까지(지금의 엔진이 가진 것). --step=5면 새 종류까지
   const seeds = +(arg("seeds") ?? 300), bases = (arg("seed-bases") ?? "7919").split(",").map(Number), jitter = +(arg("jitter") ?? 0);
   const sets = bases.map((b) => cellTable(engine, CONCEPTS.filter((c) => (names ? names.includes(c.name) : c.step <= step)), defs, forms, seeds, b, jitter));
-  // 시드 묶음을 합친다: 비율과 평균은 묶음의 평균, 통과는 합친 비율로
-  const cells = sets[0].map((c, i) => { const m = (f: (x: Cell) => number) => sets.reduce((s, t) => s + f(t[i]), 0) / sets.length, loss = m((x) => x.loss); return { ...c, loss: +loss.toFixed(3), mean: +m((x) => x.mean).toFixed(2), out: +m((x) => x.out).toFixed(3), pass: loss >= LOSS_MIN && loss <= LOSS_MAX }; });
+  // 시드 묶음을 합친다: 0야드 이하로 끝난 수를 더해 비율을 내고, 통과는 그 비율로 정한다.
+  // (처음에는 묶음마다 소수 셋째 자리로 반올림한 비율의 평균으로 정했고, 정확히 30.0%인 칸 하나가 30.03%로 읽혀 실패로 찍혔다. 결과의 검수에서 나옴)
+  const cells = sets[0].map((c, i) => { const m = (f: (x: Cell) => number) => sets.reduce((s, t) => s + f(t[i]), 0) / sets.length, k = sets.reduce((s, t) => s + t[i].k!, 0), n = sets.reduce((s, t) => s + t[i].n!, 0);
+    return { ...c, loss: +(k / n).toFixed(3), mean: +m((x) => x.mean).toFixed(2), out: +m((x) => x.out).toFixed(3), pass: k >= LOSS_MIN * n && k <= LOSS_MAX * n, k, n }; });
   printTable(cells);
   const s = summarize(cells, seeds * bases.length), perSet = sets.map((t, i) => ({ seed_base: bases[i], n_fail: t.filter((c) => !c.pass).length }));
   if (sets.length > 1) console.log(`\n시드 묶음마다의 실패한 칸: ${perSet.map((p) => `${p.seed_base}부터 ${p.n_fail}`).join(", ")}`);

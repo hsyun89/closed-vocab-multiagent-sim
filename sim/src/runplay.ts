@@ -10,9 +10,12 @@ import { rng } from "./protection.ts";
 export const defClass = (position: string): DefClass => { const g = POSITION_GROUP[position]; return g === "DL" || g === "EDGE" ? "front" : g === "LB" ? "lb" : "back"; };
 /** 스냅에서 핸드오프까지의 시간. 실제 핸드오프 런 3,859개의 중앙값이다 (params/run_play_stats.json). */
 export const HANDOFF_TIME = 1.3;
+/** 핸드오프까지 볼캐리어의 가속 계수 (운동 한계의 a0에 곱한다). 이 값으로 스크립트의 볼캐리어는 핸드오프 때 2.9 yd/s로 2.0야드를 가 있다.
+ *  실제 런의 중앙값은 4.5 yd/s, 3.1야드이고, 그 속도를 내는 계수는 0.61이다 (연구 그래프의 N20). 기록된 값은 그대로 0.35로 둔다. */
+export const HANDOFF_ACCEL = 0.35;
 
 /** schemeBlocking이 false면 블록의 스킴을 읽지 않는다: 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진과 비교할 때 쓴다). */
-export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy }
+export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy; /** 핸드오프까지의 가속 계수 (없으면 HANDOFF_ACCEL). 진단용 */ handoffAccel?: number }
 
 const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "counter"]);
 /**
@@ -75,7 +78,7 @@ export function runInputOf(play: Play, defense: Play, opt: RunPlayOptions) {
   for (let k = 0; k < Math.round(HANDOFF_TIME / 0.1); k++) {
     for (let j = 0; j < 5; j++) {
       const dx = aim.x - pos.x, dy = aim.y - pos.y, d = Math.hypot(dx, dy) || 1e-9, sp = cl.vMax * rule.carrierSpeed;
-      ({ pos, vel } = stepTowardVelocity(pos, vel, { x: (dx / d) * sp, y: (dy / d) * sp }, cl, 0.35, 0.02)); // 0.35: 실제 핸드오프 때의 속도(4.5 yd/s)와 이동 거리(2.4야드)에 맞춘 값
+      ({ pos, vel } = stepTowardVelocity(pos, vel, { x: (dx / d) * sp, y: (dy / d) * sp }, cl, opt.handoffAccel ?? HANDOFF_ACCEL, 0.02));
     }
     script.push({ ...pos });
   }

@@ -24,8 +24,9 @@ export function kindTests(runRule: RunRule, schemeRule: SchemeRule, seeds = 100)
   const out: KindTest[] = [];
   if (CONCEPTS.some((c) => c.name === "Counter")) {
     // 오른쪽으로 가는 플레이: 백사이드 가드는 LG, 백사이드 태클은 LT. 2.0초의 자리(공 기준)
-    const [both, g, t] = shares("Counter", "gun_2x2", runRule, schemeRule, seeds, (o, slots) => { const G = at(o.blockers[slots.indexOf("LG")], 20).x - SETUP.ballX, T = at(o.blockers[slots.indexOf("LT")], 20).x - SETUP.ballX; return [G >= 2 && T >= 0.5, G >= 2, T >= 0.5]; });
-    out.push({ id: "C1", title: "Counter에서 반대쪽 가드와 태클이 함께 풀한다", pass: both >= 0.8, text: `2.0초에 가드가 공보다 2야드 이상, 태클이 0.5야드 이상 플레이 쪽인 비율 ${(100 * both).toFixed(0)}% (가드만 ${(100 * g).toFixed(0)}%, 태클만 ${(100 * t).toFixed(0)}%)` });
+    const [both, g, t, short, strict] = shares("Counter", "gun_2x2", runRule, schemeRule, seeds, (o, slots) => { const G = at(o.blockers[slots.indexOf("LG")], 20).x - SETUP.ballX, T = at(o.blockers[slots.indexOf("LT")], 20).x - SETUP.ballX, short = o.carrier.length - 1 < 20; return [G >= 2 && T >= 0.5, G >= 2, T >= 0.5, short, !short && G >= 2 && T >= 0.5]; });
+    // 2.0초 전에 끝난 플레이는 마지막 순간의 자리로 본다. 기준을 적을 때 이 경우를 정하지 않았으므로(검수에서 나옴) 다른 두 셈도 함께 적는다
+    out.push({ id: "C1", title: "Counter에서 반대쪽 가드와 태클이 함께 풀한다", pass: both >= 0.8, text: `2.0초에 가드가 공보다 2야드 이상, 태클이 0.5야드 이상 플레이 쪽인 비율 ${(100 * both).toFixed(0)}% (가드만 ${(100 * g).toFixed(0)}%, 태클만 ${(100 * t).toFixed(0)}%). 2.0초 전에 끝난 플레이 ${(100 * short).toFixed(0)}%: 그것을 실패로 세면 ${(100 * strict).toFixed(0)}%, 빼고 세면 ${(100 * strict / (1 - short)).toFixed(0)}%` });
   }
   if (CONCEPTS.some((c) => c.name === "Iso")) {
     const [ahead, met] = shares("Iso", "i_form", runRule, schemeRule, seeds, (o, slots, hand, cls) => {

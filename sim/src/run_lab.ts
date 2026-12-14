@@ -23,7 +23,8 @@ export const clsOf = (pos: string): DefClass => { const g = GROUP[pos] ?? "LB"; 
 
 export interface LabPlay { i: number; s: Raw; lab: Label; heldOut: boolean; car: Vec[]; stop: number;
   off: { pos: string; ol: boolean; wr: boolean; lim: MotionLimits; p: Vec[] }[]; def: { pos: string; lim: MotionLimits; cls: DefClass; p: Vec[] }[] }
-const SAMPLES = localPath("data/derived/run_samples.json"), LABELS = localPath("data/derived/run_schemes.json");
+// RUN_SAMPLES, RUN_LABELS: 다른 표본을 읽는다 (쌍둥이 실험 twin.ts가 엔진으로 만든 자료)
+const SAMPLES = process.env.RUN_SAMPLES ?? localPath("data/derived/run_samples.json"), LABELS = process.env.RUN_LABELS ?? localPath("data/derived/run_schemes.json");
 export const hasRunData = () => existsSync(SAMPLES);
 /**
  * 맞추기와 검증에 쓰는 런 표본. 볼캐리어가 RB, HB, FB이고 핸드오프 뒤 0.8초 넘게 이어진 플레이만 쓴다.

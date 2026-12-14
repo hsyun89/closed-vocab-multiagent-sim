@@ -3,7 +3,8 @@
 //   실패한 칸의 수, 그 칸들을 모두 덮는 데 필요한 줄(종류, 수비, 대형)의 가장 작은 수, 덧셈 모형(종류 + 수비 + 대형)이 설명하지 못한 변동의 비율.
 // 2026-12-15부터: --bundle=v2는 다시 짠 수비 묶음(DEFENSE_BUNDLE_V2)을 쓰고, 통과 범위를 매치업(박스의 수비수 − 블로커, matchup.ts)에 따라 달리한다. --band=flat이면 예전의 5~30%.
 //   기본(--bundle 없음)은 예전 묶음과 5~30%이고, 그래프에 적힌 예전 명령이 같은 값을 낸다.
-// 사용법: node src/cells.ts [--bundle=v2] [--band=flat|matchup] [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--shared-constants=10,3,2] [--engage-assigned] [--seeds=300] [--seed-bases=7919,100000] [--jitter=0.1] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--out=파일]
+// 사용법: node src/cells.ts [--bundle=v2] [--band=flat|matchup] [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--shared-constants=10,3,2] [--engage-assigned] [--seeds=300] [--seed-bases=7919,100000] [--jitter=0.1] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--handoff-accel=0.61] [--out=파일]
+//   --handoff-accel: 핸드오프까지 볼캐리어의 가속 계수를 바꿔 본다 (기본은 runplay.ts의 0.35. N20의 진단용이고 기록된 엔진은 바꾸지 않는다)
 //   --jitter: 시드마다 수비수의 자리를 좌우와 앞뒤로 그만큼(야드, 고른 분포)까지 흔든다. 손으로 적은 자리가 규칙의 창 끝이나 같은 거리에 정확히 얹혀 칸의 값이 부등호 하나에 갈리는 것을 막는다 (N14 측정 코드의 검수).
 //   --seed-bases: 시드 묶음을 여럿 돌려 합친다. 칸의 통과는 합친 비율로 정하고, 묶음마다의 실패 수도 낸다.
 import { fileURLToPath } from "node:url";
@@ -98,7 +99,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
   const { loadRule, loadScheme } = await import("./measure.ts");
   const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   if (arg("shared-constants")) { const [firstLevel, secondLevel, boxPad] = arg("shared-constants")!.split(",").map(Number); Object.assign((await import("./run.ts")).SHARED, { firstLevel, secondLevel, boxPad }); } // 함께 푸는 배정의 벌점 상수 (1단계, 2단계, 박스의 폭). 미리 적은 값은 10,3,2
-  const engine = ruleEngine({ runRule: { ...loadRule(arg("rule")), ...(process.argv.includes("--engage-assigned") ? { engageAssignedOnly: true } : {}) }, schemeRule: { ...loadScheme(arg("scheme")).rule, shared: process.argv.includes("--shared") }, schemeBlocking: !process.argv.includes("--no-scheme") });
+  const engine = ruleEngine({ runRule: { ...loadRule(arg("rule")), ...(process.argv.includes("--engage-assigned") ? { engageAssignedOnly: true } : {}) }, schemeRule: { ...loadScheme(arg("scheme")).rule, shared: process.argv.includes("--shared") }, schemeBlocking: !process.argv.includes("--no-scheme"), ...(arg("handoff-accel") ? { handoffAccel: +arg("handoff-accel")! } : {}) });
   const v2 = arg("bundle") === "v2", band = (arg("band") ?? (v2 ? "matchup" : "flat")) as Band;
   const defs = (v2 ? DEFENSE_BUNDLE_V2 : DEFENSE_BUNDLE).filter((d) => !!d.heldOut === process.argv.includes("--held")), forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
   const step = +(arg("step") ?? 3), names = arg("concepts")?.split(","); // 기본은 3번째 종류까지(지금의 엔진이 가진 것). --step=5면 새 종류까지
@@ -125,6 +126,6 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
     console.log(`자료가 있는 매치업의 칸 ${inS.length}개 중 실패 ${inS.filter((c) => !c.pass).length}개, 자료 밖의 칸 ${outS.length}개 중 실패 ${outS.filter((c) => !c.pass).length}개. 예전의 5~30%로는 실패 ${cells.filter(flatFail).length}개 (판정이 달라지는 칸 ${cells.filter((c) => flatFail(c) === c.pass).length}개). 수비수 한 명당 로짓의 기울기 ${slope.toFixed(2)}, 자료가 있는 칸만으로 ${slopeIn.toFixed(2)} (실제 ${(await import("./matchup.ts")).loadMatchup().fit.b})`);
   }
   const { SHARED, KIND_CONST } = await import("./run.ts");
-  const meta = { bundle: v2 ? "v2" : "v1", band, shared: process.argv.includes("--shared"), scheme_blocking: !process.argv.includes("--no-scheme"), rule: arg("rule") ?? "params/run_play.json", scheme: arg("scheme") ?? "params/run_scheme.json", seeds, seed_bases: bases, jitter, held: process.argv.includes("--held"), shared_constants: SHARED, kind_constants: KIND_CONST, argv: process.argv.slice(2) };
+  const meta = { bundle: v2 ? "v2" : "v1", band, handoff_accel: arg("handoff-accel") ? +arg("handoff-accel")! : "default", shared: process.argv.includes("--shared"), scheme_blocking: !process.argv.includes("--no-scheme"), rule: arg("rule") ?? "params/run_play.json", scheme: arg("scheme") ?? "params/run_scheme.json", seeds, seed_bases: bases, jitter, held: process.argv.includes("--held"), shared_constants: SHARED, kind_constants: KIND_CONST, argv: process.argv.slice(2) };
   if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ meta, summary: s, ...(matchup ? { matchup } : {}), per_seed_set: perSet, cells }, null, 1) + "\n");
 }

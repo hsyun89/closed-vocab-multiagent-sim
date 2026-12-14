@@ -2,7 +2,7 @@
 //   parts:   부품별 자기 지표 (나머지는 실제 궤적). 구현의 안쪽을 부르므로 규칙 후보에만 쓴다.
 //   realism: 실제 스냅에서 22명을 모두 돌린 사실성 검사 S1~S9 (공통 인터페이스).
 //   tests:   의도 시험과 사후 추가 시험 (공통 인터페이스). runOnly면 런 시험(R, X)만.
-// 사용법: node src/measure.ts --name=이름 [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--split=game] [--set=held|fit] [--seeds=4] [--seed-base=7919] [--what=parts,realism,tests] [--carrier=배운 볼캐리어 모델] [--out=파일]
+// 사용법: node src/measure.ts --name=이름 [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--engage-assigned] [--split=game] [--set=held|fit] [--seeds=4] [--seed-base=7919] [--what=parts,realism,tests] [--carrier=배운 볼캐리어 모델] [--out=파일]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { ruleEngine } from "./engine.ts";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, type CarrierPolicy, type RunRule, type SchemeRule } from "./run.ts";
@@ -40,7 +40,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/measure.ts")) {
   const split = (arg("split") ?? "alternate") as Split, all = loadRunPlays(split), fit = all.filter((p) => !p.heldOut), set = arg("set") === "fit" ? fit : all.filter((p) => p.heldOut);
   const sch = loadScheme(arg("scheme")), saved = new URL("params/run_scheme.json", root);
   const wide = split === "alternate" && !arg("scheme") && existsSync(saved) ? JSON.parse(readFileSync(saved, "utf8")).wide_zone_flow_at_1s : wideZoneFlow(fit);
-  const c: Candidate = { name: arg("name") ?? "candidate", runRule: loadRule(arg("rule")), schemeRule: { ...sch.rule, shared: process.argv.includes("--shared") || undefined }, schemeBlocking: !process.argv.includes("--no-scheme"),
+  const c: Candidate = { name: arg("name") ?? "candidate", runRule: { ...loadRule(arg("rule")), ...(process.argv.includes("--engage-assigned") ? { engageAssignedOnly: true } : {}) }, schemeRule: { ...sch.rule, shared: process.argv.includes("--shared") || undefined }, schemeBlocking: !process.argv.includes("--no-scheme"),
     carrier: arg("carrier") };
   if (arg("carrier")) { // 배운 볼캐리어: 경기 단위 나눔에서만 배웠으므로 다른 나눔으로 재면 검증용 절반에 배운 플레이가 섞인다
     if (split !== "game") throw new Error("--carrier는 --split=game과 함께만 쓴다 (배운 모델은 경기 단위 나눔의 맞추는 절반에서 배웠다)");

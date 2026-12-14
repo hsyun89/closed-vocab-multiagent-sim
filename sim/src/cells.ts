@@ -1,7 +1,7 @@
 // 칸의 표: 런의 종류 × 수비 × 대형의 모든 칸에서 같은 성질 시험을 건다 (사후 추가 시험 X1~X3과 같은 기준: 0야드 이하로 끝난 런의 비율이 5~30%).
 // 범위(n, m, f)를 늘릴 때 실패하는 칸이 어떻게 느는지, 그 실패가 "종류 하나", "수비 하나", "대형 하나"의 문제로 묶이는지(합), 칸마다 따로인지(곱)를 본다.
 //   실패한 칸의 수, 그 칸들을 모두 덮는 데 필요한 줄(종류, 수비, 대형)의 가장 작은 수, 덧셈 모형(종류 + 수비 + 대형)이 설명하지 못한 변동의 비율.
-// 사용법: node src/cells.ts [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--seeds=300] [--seed-bases=7919,100000] [--jitter=0.1] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--out=파일]
+// 사용법: node src/cells.ts [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--shared-constants=10,3,2] [--engage-assigned] [--seeds=300] [--seed-bases=7919,100000] [--jitter=0.1] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--out=파일]
 //   --jitter: 시드마다 수비수의 자리를 좌우와 앞뒤로 그만큼(야드, 고른 분포)까지 흔든다. 손으로 적은 자리가 규칙의 창 끝이나 같은 거리에 정확히 얹혀 칸의 값이 부등호 하나에 갈리는 것을 막는다 (N14 측정 코드의 검수).
 //   --seed-bases: 시드 묶음을 여럿 돌려 합친다. 칸의 통과는 합친 비율로 정하고, 묶음마다의 실패 수도 낸다.
 import { fileURLToPath } from "node:url";
@@ -85,7 +85,8 @@ export function printTable(cells: Cell[]) {
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
   const { loadRule, loadScheme } = await import("./measure.ts");
   const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-  const engine = ruleEngine({ runRule: loadRule(arg("rule")), schemeRule: { ...loadScheme(arg("scheme")).rule, shared: process.argv.includes("--shared") }, schemeBlocking: !process.argv.includes("--no-scheme") });
+  if (arg("shared-constants")) { const [firstLevel, secondLevel, boxPad] = arg("shared-constants")!.split(",").map(Number); Object.assign((await import("./run.ts")).SHARED, { firstLevel, secondLevel, boxPad }); } // 함께 푸는 배정의 벌점 상수 (1단계, 2단계, 박스의 폭). 미리 적은 값은 10,3,2
+  const engine = ruleEngine({ runRule: { ...loadRule(arg("rule")), ...(process.argv.includes("--engage-assigned") ? { engageAssignedOnly: true } : {}) }, schemeRule: { ...loadScheme(arg("scheme")).rule, shared: process.argv.includes("--shared") }, schemeBlocking: !process.argv.includes("--no-scheme") });
   const defs = DEFENSE_BUNDLE.filter((d) => !!d.heldOut === process.argv.includes("--held")), forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
   const step = +(arg("step") ?? 3), names = arg("concepts")?.split(","); // 기본은 3번째 종류까지(지금의 엔진이 가진 것). --step=5면 새 종류까지
   const seeds = +(arg("seeds") ?? 300), bases = (arg("seed-bases") ?? "7919").split(",").map(Number), jitter = +(arg("jitter") ?? 0);

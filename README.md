@@ -59,7 +59,7 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 | 4. 증가 곡선 | 어휘를 하나씩 늘려 가며 얽힘이 어떻게 늘어나는지 잼 |
 | 5. 다른 후보 | 규칙으로 명세에 닿지 못한 부품에 한해 학습하는 방식과 겨룸 |
 
-다섯 단계를 모두 한 번씩 쟀습니다 (2026-12-14. 딸린 진단 몇 개는 아직 재는 중이고 그래프에 "진행"으로 적혀 있습니다). 단계마다의 결과와 한계는 [docs/research_graph.md](docs/research_graph.md)의 노드 N3~N16에, 결정마다의 권고는 [docs/design_recommendation.md](docs/design_recommendation.md)에 있습니다. 런 쪽만 쟀고, 패스 쪽은 자료가 있는 환경에서 다시 재야 합니다.
+다섯 단계를 모두 한 번씩 쟀습니다 (2026-12-14). 단계마다의 결과와 한계는 [docs/research_graph.md](docs/research_graph.md)의 노드 N3~N18에, 결정마다의 권고는 [docs/design_recommendation.md](docs/design_recommendation.md)에 있습니다. 구조의 후보는 런 쪽에서만 겨뤘습니다. 패스 쪽은 기록의 재현과 값을 흔드는 지도까지만 쟀고, 22명을 돌린 패스의 사실성 검사는 아직 없습니다.
 
 ## 연구 결과
 

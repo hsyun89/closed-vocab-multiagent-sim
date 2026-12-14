@@ -4,13 +4,16 @@
 //  3) 볼캐리어: 실제 수비수와 실제 블로커를 두고, 핸드오프부터 첫 접촉까지 진로 선택만 시뮬레이션
 //  4) 전체: 스냅 때의 실제 위치에서 시작해 22명을 모두 시뮬레이션하고 얻은 야드의 분포를 비교
 // 4)에서 블로커는 플레이의 스킴(analysis/run_schemes.py가 읽은 값)대로 막는다. --no-scheme이면 모두 가장 가까운 수비수를 막는다.
-// 사용법: node src/run_fit.ts [--eval] [--no-scheme] [--stages=def,blk,car,full] [--split=game] [--rule=파일] [--scheme=파일] [--out=파일]
+//  own) 접촉, 태클, 블록 벗기, 넘은 뒤의 추격을 전체 시뮬레이션 없이 각자의 관측량에서 낸다 (run_lab.ts의 ownContact, ownShedRate, lossDefLate).
+//       --stages=def,blk,car,own 이면 어느 값도 최종 야드에 맞추지 않는다. 기본 단계에는 들어 있지 않다.
+//  --anchor=λ: full 단계에서, 시작 값에서 벗어난 만큼(격자 폭 대비의 제곱)에 λ를 곱해 손실에 더한다 (따로 맞춘 값 근처에 묶어 두고 함께 맞추기).
+// 사용법: node src/run_fit.ts [--eval] [--no-scheme] [--stages=def,blk,car,own,full] [--split=game] [--rule=파일] [--scheme=파일] [--out=파일]
 //   --split=game: 경기 단위로 절반을 나눈다 (기본은 플레이를 번갈아 나누는 옛 방식).
 //   --rule=파일: 시작 값을 params/run_play.json 대신 그 파일에서 읽는다. --out=파일: 결과를 그 파일에 쓴다 (기본은 params/run_play.json).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, type DefClass, type RunRule, type SchemeRule } from "./run.ts";
 import { root } from "./realroutes.ts";
-import { fullMetrics, loadRunPlays, lossBlk, lossCar, lossDef, lossFull, rolesOf, ruleRunFromSnap, stillError, straightCarrierError, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
+import { fullMetrics, loadRunPlays, lossBlk, lossCar, lossDef, lossDefLate, lossFull, ownContact, ownShedRate, rolesOf, ruleRunFromSnap, stillError, straightCarrierError, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const SPLIT = (arg("split") ?? "alternate") as Split;
@@ -50,7 +53,15 @@ if (!process.argv.includes("--eval")) {
   if (STAGES.includes("def")) for (let s = 0; s < 2; s++) { descend("defenders (yd)", (r, set) => lossDef(r, set), { contact: grid(0.9, 1.7, 0.2), engagedSpeed: grid(0.5, 5, 0.5) }, 8, 1); for (const c of ["front", "lb", "back"] as const) descendClass(c, 8); }
   if (STAGES.includes("blk")) descend("blockers (yd)", lossBlk, { standoff: grid(0.4, 1.4, 0.2), blockGain: grid(1, 6, 1) }, 8);
   if (STAGES.includes("car")) descend("carrier (yd)", lossCar, { look: grid(1, 6, 1), sigma: grid(0.5, 4, 0.5), wThreat: grid(0, 4, 0.5), wInertia: grid(0, 6, 0.5), wBlocked: grid(0, 1, 0.2), carrierAccel: grid(0.2, 1.2, 0.2), carrierSpeed: grid(0.4, 1, 0.1) }, 4);
-  if (STAGES.includes("full")) descend("full play (gain, contact depth, contact time, duration)", (r, set) => lossFull(full(r), set), { chaseSpeed: grid(0.5, 1, 0.1), shedRate: [0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3], tackleRate: [0.3, 0.5, 0.7, 1, 1.5, 2, 3], contactDrag: grid(0.2, 1, 0.2), carrierSpeed: grid(0.4, 1, 0.1), tackleRadius: grid(1, 1.4, 0.2), engagedSpeed: grid(0, 2, 0.5) }, 2, 3);
+  if (STAGES.includes("own")) {
+    const c = ownContact(fitSet, rule.contact); rule = { ...rule, tackleRadius: c.tackleRadius, tackleRate: c.tackleRate, contactDrag: c.contactDrag, shedRate: ownShedRate(fitSet, rule.contact) };
+    console.log(`own observables: tackleRadius ${rule.tackleRadius} (distance to the nearest defender at the real first contact, p10/25/50/75/90 ${JSON.stringify(c.first_contact_distance_quantiles)})  tackleRate ${rule.tackleRate}  contactDrag ${rule.contactDrag}  shedRate ${rule.shedRate}`);
+    descend("defenders after the carrier crosses the line (yd)", lossDefLate, { chaseSpeed: grid(0.4, 1, 0.1) }, 4, 1);
+  }
+  const ANCHOR = +(arg("anchor") ?? 0), start: RunRule = arg("anchor-rule") ? { ...DEFAULT_RUN_RULE, ...JSON.parse(readFileSync(new URL(arg("anchor-rule")!, `file://${process.cwd()}/`), "utf8")).rule } : rule, // --anchor-rule=파일: 묶어 둘 중심 (없으면 시작 값)
+   SPAN: Partial<Record<Num, number>> = { chaseSpeed: 0.5, shedRate: 0.3, tackleRate: 2.7, contactDrag: 0.8, carrierSpeed: 0.6, tackleRadius: 0.4, engagedSpeed: 2 };
+  const anchor = (r: RunRule) => ANCHOR * (Object.keys(SPAN) as Num[]).reduce((s, k) => s + (((r[k] as number) - (start[k] as number)) / SPAN[k]!) ** 2, 0);
+  if (STAGES.includes("full")) descend(`full play (gain, contact depth, contact time, duration)${ANCHOR ? `, anchored with weight ${ANCHOR}` : ""}`, (r, set) => lossFull(full(r), set) + anchor(r), { chaseSpeed: grid(0.5, 1, 0.1), shedRate: [0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3], tackleRate: [0.3, 0.5, 0.7, 1, 1.5, 2, 3], contactDrag: grid(0.2, 1, 0.2), carrierSpeed: grid(0.4, 1, 0.1), tackleRadius: grid(1, 1.4, 0.2), engagedSpeed: grid(0, 2, 0.5) }, 2, 3);
 }
 
 console.log(`\nheld-out: ${test.length} runs${SPLIT === "game" ? " (split by game)" : ""}. blockers in the full play: ${USE_SCHEME ? "scheme rules" : "nearest-defender rule"}`);

@@ -13,7 +13,7 @@ const engine = ruleEngine({ runRule: loadRule(arg("rule")), schemeRule: { ...loa
 const GRID = { boxPad: [2, 3, 4], firstLevel: [6, 10, 20], secondLevel: [3, 6, 10] }, rows: { boxPad: number; firstLevel: number; secondLevel: number; fail: number; off: number }[] = [];
 for (const boxPad of GRID.boxPad) for (const firstLevel of GRID.firstLevel) for (const secondLevel of GRID.secondLevel) {
   Object.assign(SHARED, { boxPad, firstLevel, secondLevel });
-  const cells = cellTable(engine, CONCEPTS, defs, FORMATIONS, 100, 300000); // 시드는 칸의 표(7919~)와 겹치지 않게
+  const cells = cellTable(engine, CONCEPTS.filter((c) => c.step === 2 || c.step === 3), defs, FORMATIONS, 100, 300000); // 시드는 칸의 표(7919~)와 겹치지 않게
   rows.push({ boxPad, firstLevel, secondLevel, fail: cells.filter((c) => !c.pass).length, off: +(cells.reduce((s, c) => s + Math.abs(c.loss - 0.175), 0) / cells.length).toFixed(3) });
   console.log(JSON.stringify(rows[rows.length - 1]));
 }

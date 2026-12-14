@@ -16,17 +16,21 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/twin.ts")) {
   const sim = ruleRunFromSnap(TWIN_TRUTH, (pl) => rolesOf(pl, { scheme: true, wide }), DEFAULT_SCHEME_RULE);
   const back = (p: Vec): [number, number] => [+p.y.toFixed(3), +p.x.toFixed(3)]; // 시뮬레이터(x 오른쪽, y 공격 방향) → 표본(앞이 공격 방향)
   let retries = 0;
-  const raw: Raw[] = plays.map((pl, i) => {
+  // 핸드오프 뒤 0.8초가 안 되는 플레이는 읽을 때 걸러져서 라벨과 줄 수가 어긋난다. 다시 뽑아도 짧으면 그 플레이를 라벨과 함께 뺀다.
+  const kept: typeof plays = [];
+  const raw: Raw[] = plays.flatMap((pl, i) => {
     let o = sim(pl, seed0 + i);
     for (let r = 1; o.carrier.length - 1 - pl.s.handoff < 8 && r < 50; r++) { o = sim(pl, seed0 + i + 1000003 * r); retries++; }
+    if (o.carrier.length - 1 - pl.s.handoff < 8) return [];
+    kept.push(pl);
     const end = o.carrier.length - 1;
-    return { ...pl.s, contact: o.contactTime === undefined ? null : Math.min(end, Math.round(o.contactTime * 10)), end, gain: +o.gain.toFixed(2),
-      carrier: { pos: pl.s.carrier.pos, path: o.carrier.map(back) }, offense: pl.s.offense.map((x, k) => ({ pos: x.pos, path: o.blockers[k].map(back) })), defense: pl.s.defense.map((x, k) => ({ pos: x.pos, path: o.defenders[k].map(back) })) };
+    return [{ ...pl.s, contact: o.contactTime === undefined ? null : Math.min(end, Math.round(o.contactTime * 10)), end, gain: +o.gain.toFixed(2),
+      carrier: { pos: pl.s.carrier.pos, path: o.carrier.map(back) }, offense: pl.s.offense.map((x, k) => ({ pos: x.pos, path: o.blockers[k].map(back) })), defense: pl.s.defense.map((x, k) => ({ pos: x.pos, path: o.defenders[k].map(back) })) }];
   });
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}/run_samples.json`, JSON.stringify(raw));
-  writeFileSync(`${dir}/run_schemes.json`, JSON.stringify(plays.map((p) => p.lab)));
-  writeFileSync(`${dir}/truth.json`, JSON.stringify({ rule: TWIN_TRUTH, scheme_rule: DEFAULT_SCHEME_RULE, wide_zone_flow_at_1s: wide, seed: seed0, n_plays: raw.length, retried: retries }, null, 1) + "\n");
+  writeFileSync(`${dir}/run_schemes.json`, JSON.stringify(kept.map((p) => p.lab)));
+  writeFileSync(`${dir}/truth.json`, JSON.stringify({ rule: TWIN_TRUTH, scheme_rule: DEFAULT_SCHEME_RULE, wide_zone_flow_at_1s: wide, seed: seed0, n_plays: raw.length, dropped: plays.length - raw.length, retried: retries }, null, 1) + "\n");
   const gains = raw.map((r) => r.gain);
-  console.log(`${raw.length} plays, ${retries} retries. mean gain ${(gains.reduce((a, b) => a + b, 0) / gains.length).toFixed(2)}, share with contact ${(raw.filter((r) => r.contact !== null).length / raw.length).toFixed(3)}`);
+  console.log(`${raw.length} plays (${plays.length - raw.length} dropped), ${retries} retries. mean gain ${(gains.reduce((a, b) => a + b, 0) / gains.length).toFixed(2)}, share with contact ${(raw.filter((r) => r.contact !== null).length / raw.length).toFixed(3)}`);
 }

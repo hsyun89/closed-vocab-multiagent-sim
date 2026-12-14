@@ -44,7 +44,7 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 
 - [docs/research_graph.md](docs/research_graph.md): 작업 그래프. 질문 단위의 노드, 통과 기준, 상태, 다음에 할 일
 - [docs/intent_tests.md](docs/intent_tests.md): 의도 시험. 작전을 바꾸면 결과가 코치의 예상대로 바뀌는지 보는 시험 모음과 통과율
-- [docs/engine_spec.md](docs/engine_spec.md): 엔진 명세 1판. 좋은 엔진의 성질과 검사
+- [docs/engine_spec.md](docs/engine_spec.md): 엔진 명세 1.1판. 좋은 엔진의 성질과 검사
 - [docs/entanglement.md](docs/entanglement.md): 얽힘을 재는 법
 - [docs/design_recommendation.md](docs/design_recommendation.md): 설계 권고. 결정마다 고른 선택지와 근거, 권하는 구조, 새 종류를 넣는 절차, 후보의 비교표
 
@@ -59,7 +59,7 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 | 4. 증가 곡선 | 어휘를 하나씩 늘려 가며 얽힘이 어떻게 늘어나는지 잼 |
 | 5. 다른 후보 | 규칙으로 명세에 닿지 못한 부품에 한해 학습하는 방식과 겨룸 |
 
-다섯 단계를 모두 한 번씩 쟀습니다 (2026-12-14). 단계마다의 결과와 한계는 [docs/research_graph.md](docs/research_graph.md)의 노드 N3~N18에, 결정마다의 권고는 [docs/design_recommendation.md](docs/design_recommendation.md)에 있습니다. 구조의 후보는 런 쪽에서만 겨뤘습니다. 패스 쪽은 기록의 재현과 값을 흔드는 지도까지만 쟀고, 22명을 돌린 패스의 사실성 검사는 아직 없습니다.
+다섯 단계를 모두 한 번씩 쟀습니다 (2026-12-14). 단계마다의 결과와 한계는 [docs/research_graph.md](docs/research_graph.md)의 노드 N3~N19에, 결정마다의 권고는 [docs/design_recommendation.md](docs/design_recommendation.md)에 있습니다. 구조의 후보는 런 쪽에서만 겨뤘습니다. 패스 쪽은 기록의 재현과 값을 흔드는 지도까지만 쟀고, 22명을 돌린 패스의 사실성 검사는 아직 없습니다. 2026-12-15에 제품의 결정 셋(어휘, 수비 묶음, 칸의 통과 범위)에 답을 받아 수비 묶음을 다시 짜고 손으로 그린 칸의 표를 다시 쟀습니다 (N19).
 
 ## 연구 결과
 

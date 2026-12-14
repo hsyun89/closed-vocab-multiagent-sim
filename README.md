@@ -66,7 +66,7 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 - [docs/l0_calibration.md](docs/l0_calibration.md): 포지션별 운동 파라미터 보정
 - [docs/route_templates.md](docs/route_templates.md): 루트 템플릿과 선 인식 방식 검증
 - [params/](params/): 시뮬레이터가 읽을 수치 (운동 파라미터, 루트 기본 모양)
-- [examples/](examples/): 스키마로 쓴 작전 예시. 패스 4개(Smash, Slant-Flat, Curl-Flat, Four Verticals), 런 3개(Inside Zone, Outside Zone, Power), 수비 3개(Cover 2, Cover 3, 대인)
+- [examples/](examples/): 스키마로 쓴 작전 예시. 패스 4개(Smash, Slant-Flat, Curl-Flat, Four Verticals), 런 5개(Inside Zone, Outside Zone, Power, Counter, Iso), 수비 3개(Cover 2, Cover 3, 대인)
 
 `data/` 폴더는 저장소에 올리지 않습니다. 데이터 출처는 nflverse 공개 릴리스와 NFL Big Data Bowl(Kaggle)입니다.
 

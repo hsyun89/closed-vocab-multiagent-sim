@@ -1,7 +1,9 @@
 // 칸의 표: 런의 종류 × 수비 × 대형의 모든 칸에서 같은 성질 시험을 건다 (사후 추가 시험 X1~X3과 같은 기준: 0야드 이하로 끝난 런의 비율이 5~30%).
 // 범위(n, m, f)를 늘릴 때 실패하는 칸이 어떻게 느는지, 그 실패가 "종류 하나", "수비 하나", "대형 하나"의 문제로 묶이는지(합), 칸마다 따로인지(곱)를 본다.
 //   실패한 칸의 수, 그 칸들을 모두 덮는 데 필요한 줄(종류, 수비, 대형)의 가장 작은 수, 덧셈 모형(종류 + 수비 + 대형)이 설명하지 못한 변동의 비율.
-// 사용법: node src/cells.ts [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--shared-constants=10,3,2] [--engage-assigned] [--seeds=300] [--seed-bases=7919,100000] [--jitter=0.1] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--out=파일]
+// 2026-12-15부터: --bundle=v2는 다시 짠 수비 묶음(DEFENSE_BUNDLE_V2)을 쓰고, 통과 범위를 매치업(박스의 수비수 − 블로커, matchup.ts)에 따라 달리한다. --band=flat이면 예전의 5~30%.
+//   기본(--bundle 없음)은 예전 묶음과 5~30%이고, 그래프에 적힌 예전 명령이 같은 값을 낸다.
+// 사용법: node src/cells.ts [--bundle=v2] [--band=flat|matchup] [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--shared-constants=10,3,2] [--engage-assigned] [--seeds=300] [--seed-bases=7919,100000] [--jitter=0.1] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--out=파일]
 //   --jitter: 시드마다 수비수의 자리를 좌우와 앞뒤로 그만큼(야드, 고른 분포)까지 흔든다. 손으로 적은 자리가 규칙의 창 끝이나 같은 거리에 정확히 얹혀 칸의 값이 부등호 하나에 갈리는 것을 막는다 (N14 측정 코드의 검수).
 //   --seed-bases: 시드 묶음을 여럿 돌려 합친다. 칸의 통과는 합친 비율로 정하고, 묶음마다의 실패 수도 낸다.
 import { fileURLToPath } from "node:url";
@@ -10,17 +12,26 @@ import { ruleEngine, type Engine } from "./engine.ts";
 import { rng } from "./protection.ts";
 import type { Play } from "./types.ts";
 import { loadLimits } from "./sim.ts";
-import { buildDefense, CONCEPTS, DEFENSE_BUNDLE, FORMATIONS, runPlayOf, type DefenseSpec, type FormationName, type RunConcept } from "./bundle.ts";
+import { buildDefense, CONCEPTS, DEFENSE_BUNDLE, DEFENSE_BUNDLE_V2, FORMATIONS, runPlayOf, type DefenseSpec, type FormationName, type RunConcept } from "./bundle.ts";
+import { resolveAlignments } from "./field.ts";
+import { bandOf, matchupOf } from "./matchup.ts";
 
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url)));
-export interface Cell { concept: string; defense: string; formation: string; loss: number; mean: number; out: number; pass: boolean; k?: number; n?: number } // k, n: 0야드 이하로 끝난 수와 돌린 수 (합칠 때 반올림한 비율이 아니라 이 수를 더한다)
+export interface Cell { concept: string; defense: string; formation: string; loss: number; mean: number; out: number; pass: boolean; k?: number; n?: number; // k, n: 0야드 이하로 끝난 수와 돌린 수 (합칠 때 반올림한 비율이 아니라 이 수를 더한다)
+  box?: number; blockers?: number; m?: number; lo?: number; hi?: number; supported?: boolean } // 매치업과 그에 따른 통과 범위. supported: 실제 런에 그 매치업이 충분히 있는가
 export const LOSS_MIN = 0.05, LOSS_MAX = 0.3;
+export type Band = "flat" | "matchup";
+/** 스냅 때의 자리로 센 박스의 수비수, 블로커, 그 차 (흔들기 전의 자리). */
+export function matchupOfPlays(off: Play, def: Play) {
+  const spots = (p: Play, keep: (q: Play["formation"]["players"][number]) => boolean) => { const al = resolveAlignments(p, SETUP); return p.formation.players.filter(keep).map((q) => ({ x: al.get(q.slot)!.x - SETUP.ballX, y: al.get(q.slot)!.y - SETUP.losY, ol: ["C", "G", "T"].includes(q.position) })); };
+  return matchupOf(spots(off, (q) => q.position !== "QB" && q.slot !== "F"), spots(def, () => true))!;
+}
 /** 수비수의 자리를 좌우와 앞뒤로 by야드까지 흔든 사본. 흔들림은 엔진의 난수(태클의 주사위)와 다른 줄기에서 뽑는다: 같은 시드면 두 구조가 같은 자리를 본다. */
 export function jittered(def: Play, by: number, seed: number): Play {
   const r = rng((seed * 2654435761 + 12345) >>> 0);
   return { ...def, formation: { ...def.formation, players: def.formation.players.map((p) => ({ ...p, align: { ...p.align, dx: (p.align.dx ?? 0) + by * (2 * r() - 1), dy: (p.align.dy ?? 0) + by * (2 * r() - 1) } })) } } as Play;
 }
-export function cellTable(engine: Engine, concepts: RunConcept[], defenses: DefenseSpec[], formations: FormationName[], seeds = 300, seedBase = 7919, jitter = 0): Cell[] {
+export function cellTable(engine: Engine, concepts: RunConcept[], defenses: DefenseSpec[], formations: FormationName[], seeds = 300, seedBase = 7919, jitter = 0, band: Band = "flat"): Cell[] {
   const cells: Cell[] = [];
   for (const f of formations) for (const c of concepts) {
     if (c.formations && !c.formations.includes(f)) continue; // 이 대형에서는 돌릴 수 없는 런 (리드할 풀백이 없음)
@@ -28,7 +39,8 @@ export function cellTable(engine: Engine, concepts: RunConcept[], defenses: Defe
     for (const d of defenses) {
       const def = buildDefense(d, play, SETUP); let loss = 0, sum = 0, oob = 0;
       for (let k = 0; k < seeds; k++) { const r = engine.runPlay(play, jitter > 0 ? jittered(def, jitter, seedBase + k) : def, { setup: SETUP, limits: LIMITS }, seedBase + k); if (r.gain <= 0) loss++; sum += r.gain; if (r.ended === "out_of_bounds") oob++; }
-      cells.push({ concept: c.name, defense: d.id, formation: f, loss: +(loss / seeds).toFixed(3), mean: +(sum / seeds).toFixed(2), out: +(oob / seeds).toFixed(3), pass: loss / seeds >= LOSS_MIN && loss / seeds <= LOSS_MAX, k: loss, n: seeds });
+      const mu = matchupOfPlays(play, def), b = band === "matchup" ? bandOf(mu.m) : { lo: LOSS_MIN, hi: LOSS_MAX, supported: true };
+      cells.push({ concept: c.name, defense: d.id, formation: f, loss: +(loss / seeds).toFixed(3), mean: +(sum / seeds).toFixed(2), out: +(oob / seeds).toFixed(3), pass: loss >= b.lo * seeds && loss <= b.hi * seeds, k: loss, n: seeds, ...mu, lo: +b.lo.toFixed(4), hi: +b.hi.toFixed(4), supported: b.supported });
     }
   }
   return cells;
@@ -79,7 +91,7 @@ export function printTable(cells: Cell[]) {
   const pct = (x: number) => `${(100 * x).toFixed(0)}%`, defs = [...new Set(cells.map((c) => c.defense))];
   console.log(`| 대형 | 런 | ${defs.join(" | ")} |\n|---|---|${defs.map(() => "---").join("|")}|`);
   for (const f of new Set(cells.map((c) => c.formation))) for (const k of new Set(cells.filter((c) => c.formation === f).map((c) => c.concept)))
-    console.log(`| ${f} | ${k} | ${defs.map((d) => { const c = cells.find((x) => x.formation === f && x.concept === k && x.defense === d); return !c ? "" : c.pass ? pct(c.loss) : `**${pct(c.loss)}**`; }).join(" | ")} |`);
+    console.log(`| ${f} | ${k} | ${defs.map((d) => { const c = cells.find((x) => x.formation === f && x.concept === k && x.defense === d); return !c ? "" : (c.pass ? pct(c.loss) : `**${pct(c.loss)}**`) + (c.supported === false ? "°" : ""); }).join(" | ")} |`);
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
@@ -87,19 +99,31 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
   const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   if (arg("shared-constants")) { const [firstLevel, secondLevel, boxPad] = arg("shared-constants")!.split(",").map(Number); Object.assign((await import("./run.ts")).SHARED, { firstLevel, secondLevel, boxPad }); } // 함께 푸는 배정의 벌점 상수 (1단계, 2단계, 박스의 폭). 미리 적은 값은 10,3,2
   const engine = ruleEngine({ runRule: { ...loadRule(arg("rule")), ...(process.argv.includes("--engage-assigned") ? { engageAssignedOnly: true } : {}) }, schemeRule: { ...loadScheme(arg("scheme")).rule, shared: process.argv.includes("--shared") }, schemeBlocking: !process.argv.includes("--no-scheme") });
-  const defs = DEFENSE_BUNDLE.filter((d) => !!d.heldOut === process.argv.includes("--held")), forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
+  const v2 = arg("bundle") === "v2", band = (arg("band") ?? (v2 ? "matchup" : "flat")) as Band;
+  const defs = (v2 ? DEFENSE_BUNDLE_V2 : DEFENSE_BUNDLE).filter((d) => !!d.heldOut === process.argv.includes("--held")), forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
   const step = +(arg("step") ?? 3), names = arg("concepts")?.split(","); // 기본은 3번째 종류까지(지금의 엔진이 가진 것). --step=5면 새 종류까지
   const seeds = +(arg("seeds") ?? 300), bases = (arg("seed-bases") ?? "7919").split(",").map(Number), jitter = +(arg("jitter") ?? 0);
-  const sets = bases.map((b) => cellTable(engine, CONCEPTS.filter((c) => (names ? names.includes(c.name) : c.step <= step)), defs, forms, seeds, b, jitter));
+  const sets = bases.map((b) => cellTable(engine, CONCEPTS.filter((c) => (names ? names.includes(c.name) : c.step <= step)), defs, forms, seeds, b, jitter, band));
   // 시드 묶음을 합친다: 0야드 이하로 끝난 수를 더해 비율을 내고, 통과는 그 비율로 정한다.
   // (처음에는 묶음마다 소수 셋째 자리로 반올림한 비율의 평균으로 정했고, 정확히 30.0%인 칸 하나가 30.03%로 읽혀 실패로 찍혔다. 결과의 검수에서 나옴)
   const cells = sets[0].map((c, i) => { const m = (f: (x: Cell) => number) => sets.reduce((s, t) => s + f(t[i]), 0) / sets.length, k = sets.reduce((s, t) => s + t[i].k!, 0), n = sets.reduce((s, t) => s + t[i].n!, 0);
-    return { ...c, loss: +(k / n).toFixed(3), mean: +m((x) => x.mean).toFixed(2), out: +m((x) => x.out).toFixed(3), pass: k >= LOSS_MIN * n && k <= LOSS_MAX * n, k, n }; });
+    return { ...c, loss: +(k / n).toFixed(3), mean: +m((x) => x.mean).toFixed(2), out: +m((x) => x.out).toFixed(3), pass: k >= c.lo! * n && k <= c.hi! * n, k, n }; });
   printTable(cells);
   const s = summarize(cells, seeds * bases.length), perSet = sets.map((t, i) => ({ seed_base: bases[i], n_fail: t.filter((c) => !c.pass).length }));
   if (sets.length > 1) console.log(`\n시드 묶음마다의 실패한 칸: ${perSet.map((p) => `${p.seed_base}부터 ${p.n_fail}`).join(", ")}`);
   console.log(`\n칸 ${s.n_cells}개 중 실패 ${s.n_fail}개 (${(100 * s.fail_share).toFixed(0)}%). 실패한 칸을 모두 덮는 가장 적은 줄: ${s.cover_size}개 (${s.cover_lines.join(", ")}). 덧셈 모형이 설명하지 못한 변동: ${(100 * s.interaction_share).toFixed(0)}%. 몫의 표준편차(%p): 종류 ${(100 * s.parts.concept_sd).toFixed(0)}, 수비 ${(100 * s.parts.defense_sd).toFixed(0)}, 대형 ${(100 * s.parts.formation_sd).toFixed(0)}, 칸마다 따로 ${(100 * s.parts.interaction_sd).toFixed(0)}. 0야드 이하의 평균 ${(100 * s.mean_loss).toFixed(0)}%`);
+  let matchup: Record<string, unknown> | undefined;
+  if (band === "matchup") {
+    // 자료가 있는 매치업의 칸과 자료 밖의 칸을 따로 센다. 예전의 5~30%로 판정이 달라지는 칸, 매치업에 따른 기울기(로짓 눈금)도 낸다
+    const inS = cells.filter((c) => c.supported), outS = cells.filter((c) => !c.supported), flatFail = (c: Cell) => !(c.k! >= LOSS_MIN * c.n! && c.k! <= LOSS_MAX * c.n!), lg = (c: Cell) => Math.log((c.k! + 0.5) / (c.n! - c.k! + 0.5));
+    const mx = cells.reduce((s, c) => s + c.m!, 0) / cells.length, my = cells.reduce((s, c) => s + lg(c), 0) / cells.length, slope = cells.reduce((s, c) => s + (c.m! - mx) * (lg(c) - my), 0) / cells.reduce((s, c) => s + (c.m! - mx) ** 2, 0);
+    const byM = [...new Set(cells.map((c) => c.m!))].sort((a, b) => a - b).map((m) => { const g = cells.filter((c) => c.m === m); return { m, n_cells: g.length, n_fail: g.filter((c) => !c.pass).length, n_low: g.filter((c) => c.k! < c.lo! * c.n!).length, n_high: g.filter((c) => c.k! > c.hi! * c.n!).length, mean_loss: +(g.reduce((s, c) => s + c.loss, 0) / g.length).toFixed(3), lo: g[0].lo, hi: g[0].hi, supported: g[0].supported }; });
+    matchup = { supported: { n_cells: inS.length, n_fail: inS.filter((c) => !c.pass).length }, out_of_support: { n_cells: outS.length, n_fail: outS.filter((c) => !c.pass).length }, n_fail_flat_band: cells.filter(flatFail).length, n_verdict_differs_from_flat: cells.filter((c) => flatFail(c) === c.pass).length, logit_slope_per_defender: +slope.toFixed(3), by_matchup: byM };
+    console.log(`\n매치업별 (박스의 수비수 − 블로커. °는 실제 런에 그 매치업이 거의 없는 칸):`);
+    for (const r of byM) console.log(`  m=${r.m}${r.supported ? "" : "°"}: 칸 ${r.n_cells}개, 실패 ${r.n_fail}개 (범위 위 ${r.n_high}, 아래 ${r.n_low}), 0야드 이하의 평균 ${(100 * r.mean_loss).toFixed(0)}%, 범위 ${(100 * r.lo!).toFixed(1)}~${(100 * r.hi!).toFixed(1)}%`);
+    console.log(`자료가 있는 매치업의 칸 ${inS.length}개 중 실패 ${inS.filter((c) => !c.pass).length}개, 자료 밖의 칸 ${outS.length}개 중 실패 ${outS.filter((c) => !c.pass).length}개. 예전의 5~30%로는 실패 ${cells.filter(flatFail).length}개 (판정이 달라지는 칸 ${cells.filter((c) => flatFail(c) === c.pass).length}개). 수비수 한 명당 로짓의 기울기 ${slope.toFixed(2)} (실제 ${(await import("./matchup.ts")).loadMatchup().fit.b})`);
+  }
   const { SHARED, KIND_CONST } = await import("./run.ts");
-  const meta = { shared: process.argv.includes("--shared"), scheme_blocking: !process.argv.includes("--no-scheme"), rule: arg("rule") ?? "params/run_play.json", scheme: arg("scheme") ?? "params/run_scheme.json", seeds, seed_bases: bases, jitter, held: process.argv.includes("--held"), shared_constants: SHARED, kind_constants: KIND_CONST, argv: process.argv.slice(2) };
-  if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ meta, summary: s, per_seed_set: perSet, cells }, null, 1) + "\n");
+  const meta = { bundle: v2 ? "v2" : "v1", band, shared: process.argv.includes("--shared"), scheme_blocking: !process.argv.includes("--no-scheme"), rule: arg("rule") ?? "params/run_play.json", scheme: arg("scheme") ?? "params/run_scheme.json", seeds, seed_bases: bases, jitter, held: process.argv.includes("--held"), shared_constants: SHARED, kind_constants: KIND_CONST, argv: process.argv.slice(2) };
+  if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ meta, summary: s, ...(matchup ? { matchup } : {}), per_seed_set: perSet, cells }, null, 1) + "\n");
 }

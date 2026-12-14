@@ -33,6 +33,7 @@ export const CONCEPTS: RunConcept[] = [
   { name: "Outside Zone", scheme: "outside_zone", aim: { anchorSlot: "RT", dx: 2 }, cutback: true, step: 2 },
   { name: "Power", scheme: "power", aim: { anchorSlot: "RT", dx: 0.75 }, cutback: false, step: 3 },
   { name: "Counter", scheme: "counter", aim: { anchorSlot: "RT", dx: 0.75 }, cutback: false, step: 4 },
+  { name: "Iso", scheme: "man", aim: { anchorSlot: "RG", dx: 0.75 }, cutback: false, step: 5, kinds: { FB: "lead" }, formations: ["i_form"] }, // "lead"는 어휘(작전 스키마)에 아직 없는 말이다. 여기서는 코드로만 만든다
 ];
 const FLIP: Record<string, string> = { RG: "LG", RT: "LT", LG: "RG", LT: "RT", C: "C" };
 /** 런 작전 하나: 대형, 런의 종류, 방향(+1 오른쪽). 라인맨과 붙은 타이트엔드는 스킴대로, 나머지는 가까운 수비수를 막는다. gun_2x2의 오른쪽 플레이는 examples/의 작전과 같다. */

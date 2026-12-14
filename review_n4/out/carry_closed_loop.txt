@@ -1,0 +1,26 @@
+fit half, 1678 plays with five linemen. blockers: scheme rule. position error (yd), snap to first contact
+   real blockers (as in --carry-scan)    blockCarry 0   : defenders front 1.816  lb 1.875  back 2.367  all 2.059
+   real blockers (as in --carry-scan)    blockCarry 0.25: defenders front 1.720  lb 1.828  back 2.339  all 2.004
+   real blockers (as in --carry-scan)    blockCarry 0.5 : defenders front 1.632  lb 1.770  back 2.299  all 1.944
+   real blockers (as in --carry-scan)    blockCarry 0.75: defenders front 1.561  lb 1.712  back 2.242  all 1.883
+   real blockers (as in --carry-scan)    blockCarry 1   : defenders front 1.554  lb 1.670  back 2.176  all 1.842
+   real blockers (as in --carry-scan)    blockCarry 1.25: defenders front 1.590  lb 1.672  back 2.174  all 1.853
+   real blockers (as in --carry-scan)    blockCarry 1.5 : defenders front 1.618  lb 1.670  back 2.180  all 1.864
+   simulated blockers (closed loop)    blockCarry 0   : defenders front 2.149  lb 2.110  back 2.466  all 2.269   offensive line 1.783
+   simulated blockers (closed loop)    blockCarry 0.25: defenders front 2.072  lb 2.071  back 2.449  all 2.227   offensive line 1.756
+   simulated blockers (closed loop)    blockCarry 0.5 : defenders front 2.000  lb 2.021  back 2.427  all 2.181   offensive line 1.733
+   simulated blockers (closed loop)    blockCarry 0.75: defenders front 1.924  lb 1.961  back 2.397  all 2.129   offensive line 1.710
+   simulated blockers (closed loop)    blockCarry 1   : defenders front 1.843  lb 1.894  back 2.351  all 2.066   offensive line 1.710
+fit half, 1678 plays with five linemen. blockers: nearest-defender rule. position error (yd), snap to first contact
+   real blockers (as in --carry-scan)    blockCarry 0   : defenders front 1.816  lb 1.875  back 2.367  all 2.059
+   real blockers (as in --carry-scan)    blockCarry 0.25: defenders front 1.720  lb 1.828  back 2.339  all 2.004
+   real blockers (as in --carry-scan)    blockCarry 0.5 : defenders front 1.632  lb 1.770  back 2.299  all 1.944
+   real blockers (as in --carry-scan)    blockCarry 0.75: defenders front 1.561  lb 1.712  back 2.242  all 1.883
+   real blockers (as in --carry-scan)    blockCarry 1   : defenders front 1.554  lb 1.670  back 2.176  all 1.842
+   real blockers (as in --carry-scan)    blockCarry 1.25: defenders front 1.590  lb 1.672  back 2.174  all 1.853
+   real blockers (as in --carry-scan)    blockCarry 1.5 : defenders front 1.618  lb 1.670  back 2.180  all 1.864
+   simulated blockers (closed loop)    blockCarry 0   : defenders front 2.402  lb 2.177  back 2.485  all 2.375   offensive line 2.590
+   simulated blockers (closed loop)    blockCarry 0.25: defenders front 2.344  lb 2.147  back 2.468  all 2.341   offensive line 2.555
+   simulated blockers (closed loop)    blockCarry 0.5 : defenders front 2.269  lb 2.110  back 2.446  all 2.298   offensive line 2.510
+   simulated blockers (closed loop)    blockCarry 0.75: defenders front 2.191  lb 2.065  back 2.415  all 2.249   offensive line 2.458
+   simulated blockers (closed loop)    blockCarry 1   : defenders front 2.108  lb 2.003  back 2.364  all 2.185   offensive line 2.409

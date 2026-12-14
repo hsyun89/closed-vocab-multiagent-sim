@@ -1,0 +1,9 @@
+inside_zone   cover3    same gain and end time in 400/400 seeds;  mean 3.23 vs mirrored 3.23;  loss 20.5% vs 20.5%;  seed 0 largest trace mismatch 8.8e-11 yd
+inside_zone   cover2    same gain and end time in 400/400 seeds;  mean 2.06 vs mirrored 2.06;  loss 34.3% vs 34.3%;  seed 0 largest trace mismatch 2.6e-11 yd
+inside_zone   man_free  same gain and end time in 400/400 seeds;  mean 5.68 vs mirrored 5.68;  loss 19.0% vs 19.0%;  seed 0 largest trace mismatch 2.9e-12 yd
+outside_zone  cover3    same gain and end time in 400/400 seeds;  mean 2.31 vs mirrored 2.31;  loss 26.0% vs 26.0%;  seed 0 largest trace mismatch 1.5e-10 yd
+outside_zone  cover2    same gain and end time in 400/400 seeds;  mean 1.47 vs mirrored 1.47;  loss 47.0% vs 47.0%;  seed 0 largest trace mismatch 1.2e-9 yd
+outside_zone  man_free  same gain and end time in 400/400 seeds;  mean 0.05 vs mirrored 0.05;  loss 64.0% vs 64.0%;  seed 0 largest trace mismatch 1.1e-9 yd
+power         cover3    same gain and end time in 400/400 seeds;  mean 1.39 vs mirrored 1.39;  loss 41.0% vs 41.0%;  seed 0 largest trace mismatch 5.4e-10 yd
+power         cover2    same gain and end time in 400/400 seeds;  mean 3.42 vs mirrored 3.42;  loss 17.5% vs 17.5%;  seed 0 largest trace mismatch 2.8e-11 yd
+power         man_free  same gain and end time in 400/400 seeds;  mean 1.61 vs mirrored 1.61;  loss 37.3% vs 37.3%;  seed 0 largest trace mismatch 2.5e-11 yd

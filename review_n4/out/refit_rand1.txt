@@ -1,0 +1,19 @@
+start (rand:1): {"zoneFlow":{"narrow":2,"wide":1},"zoneStep":0.3,"zoneTrack":1,"zoneClimb":2,"zoneBack":0.25,"zoneFront":3,"lineDepth":3.5,"downWin":1.5,"pullDepth":1.5,"pullPast":2,"pullSpeed":0.7,"pullMeet":1,"hingeFlow":0.75}
+zone (fit half): 1.219 yd  {"zoneFlow":{"narrow":1.75,"wide":4},"zoneStep":0,"zoneTrack":0.3,"zoneClimb":1.25,"zoneBack":0,"zoneFront":2,"lineDepth":3,"downWin":1.5,"pullDepth":1.5,"pullPast":2,"pullSpeed":0.7,"pullMeet":1,"hingeFlow":0.75}
+gap (fit half): 1.606 yd  {"zoneFlow":{"narrow":1.75,"wide":4},"zoneStep":0,"zoneTrack":0.3,"zoneClimb":1.25,"zoneBack":0,"zoneFront":2,"lineDepth":3,"downWin":0.5,"pullDepth":0.25,"pullPast":3,"pullSpeed":0.5,"pullMeet":2.5,"hingeFlow":0.5}
+   other blockers: {"wide_receivers":{"standing_still":4.025,"rule":2.32},"tight_ends_and_backs":{"standing_still":3.267,"rule":2.252}}
+
+held-out: 1687 plays with five linemen. offensive line position error (yd), snap to first contact
+   all          n=1687  standing 2.86   nearest-defender rule 1.86   mean path of the scheme 1.49   scheme rule 1.35
+   zone_narrow  n= 483  standing 2.37   nearest-defender rule 1.55   mean path of the scheme 1.25   scheme rule 1.08
+   zone_wide    n= 504  standing 4.40   nearest-defender rule 2.33   mean path of the scheme 1.61   scheme rule 1.34
+   gap          n= 264  standing 2.65   nearest-defender rule 2.17   mean path of the scheme 1.74   scheme rule 1.64
+   other        n= 436  standing 1.74   nearest-defender rule 1.48   mean path of the scheme 1.45   scheme rule 1.47
+   scheme rule vs nearest-defender rule: 27.5% smaller
+   zone_narrow  lateral move by 1s, backside tackle to playside tackle: real [1.54,1.41,1.32,0.93,1.17]   rule [1.25,1.06,1.05,0.86,1.19]
+   zone_narrow  lateral move by 2s, backside tackle to playside tackle: real [3.37,3.21,2.89,2.42,2.47]   rule [3.29,3.08,2.75,2.32,2.19]
+   zone_wide    lateral move by 1s, backside tackle to playside tackle: real [2.52,2.53,2.43,2.1,2.1]   rule [1.86,1.8,1.7,1.63,1.82]
+   zone_wide    lateral move by 2s, backside tackle to playside tackle: real [6.06,6.04,5.84,5,5.17]   rule [5.85,5.72,5.36,4.89,4.69]
+   gap          lateral move by 1s, backside tackle to playside tackle: real [1.3,2.2,-0.07,-0.15,-0.71]   rule [0.29,1.96,-0.29,-0.11,-0.86]
+   gap          lateral move by 2s, backside tackle to playside tackle: real [2.23,4.82,0.26,-0.06,-0.85]   rule [1.72,5.65,0.76,0.76,-0.87]
+FINAL rand:1: fit-half zone 1.2188 gap 1.6055  held-out scheme rule all 1.348 zone_narrow 1.078 zone_wide 1.345 gap 1.638  {"zoneFlow":{"narrow":1.75,"wide":4},"zoneStep":0,"zoneTrack":0.3,"zoneClimb":1.25,"zoneBack":0,"zoneFront":2,"lineDepth":3,"downWin":0.5,"pullDepth":0.25,"pullPast":3,"pullSpeed":0.5,"pullMeet":2.5,"hingeFlow":0.5}

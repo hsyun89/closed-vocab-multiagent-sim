@@ -1,58 +1,24 @@
 // 스킴 블로킹 규칙을 실제 런에 맞추고 검증한다. 실제 수비수와 실제 볼캐리어를 두고 블로커만 시뮬레이션한다 (스냅부터 첫 접촉까지).
 // 플레이의 스킴과 방향은 analysis/run_schemes.py가 라인의 첫 움직임에서 읽은 값이다 (data/derived/run_schemes.json).
 // 절반으로 맞추고 나머지 절반으로 잰다 (run_fit.ts와 같은 표본, 같은 나눔).
-// 사용법: node src/scheme_fit.ts [--eval]
+// 사용법: node src/scheme_fit.ts [--eval] [--split=game] [--out=파일]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
-import { assignSchemeBlocks, DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, stepSchemeBlocker, type BlockRole, type DefClass, type Mover, type RunRule, type SchemeRule } from "./run.ts";
-import { limits, localPath, mean, quantile, root } from "./realroutes.ts";
+import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, type RunRule, type SchemeRule } from "./run.ts";
+import { mean, quantile, root } from "./realroutes.ts";
+import { dist, groupOf, lineOf as lineOfPlay, loadRunPlays, rolesOf, simBlockers as simBlockersWith, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
 
-interface Raw { handoff: number; contact: number | null; end: number; gain: number;
-  carrier: { pos: string; path: [number, number][] }; offense: { pos: string; path: [number, number][] }[]; defense: { pos: string; path: [number, number][] }[] }
-interface Label { scheme: "zone" | "gap" | "other" | null; direction?: number; flow?: number; pulls?: [number, number, number][] }
-const v = (p: [number, number]): Vec => ({ x: p[1], y: p[0] }); // 데이터(x 공격 방향, y 오른쪽 +) → 시뮬레이터(x 오른쪽 +, y 공격 방향)
-const GROUP: Record<string, string> = { C: "OL", G: "OL", T: "OL", OT: "OL", OG: "OL", TE: "TE", WR: "WR", RB: "S", HB: "S", FB: "LB", QB: "TE",
-  DE: "EDGE", DT: "DL", NT: "DL", OLB: "LB", ILB: "LB", MLB: "LB", LB: "LB", CB: "CB", DB: "CB", FS: "S", SS: "S", S: "S" };
-const lim = (pos: string) => limits[GROUP[pos] ?? "LB"];
-const cls = (pos: string): DefClass => { const g = GROUP[pos] ?? "LB"; return g === "DL" || g === "EDGE" ? "front" : g === "LB" ? "lb" : "back"; };
-const raw: Raw[] = (JSON.parse(readFileSync(localPath("data/derived/run_samples.json"), "utf8")) as Raw[]).filter((s) => ["RB", "HB", "FB"].includes(s.carrier.pos) && s.end - s.handoff >= 8);
-const labels: Label[] = JSON.parse(readFileSync(localPath("data/derived/run_schemes.json"), "utf8"));
-if (labels.length !== raw.length) throw new Error("run_schemes.json과 run_samples.json의 플레이 수가 다름. analysis/run_schemes.py를 다시 돌릴 것");
-const all = raw.map((s, i) => ({ s, i, heldOut: i % 2 === 1, lab: labels[i], car: s.carrier.path.map(v),
-  off: s.offense.map((o) => ({ ol: GROUP[o.pos] === "OL", wr: GROUP[o.pos] === "WR", lim: lim(o.pos), p: o.path.map(v) })), def: s.defense.map((d) => ({ lim: lim(d.pos), cls: cls(d.pos), p: d.path.map(v) })),
-  stop: Math.min(s.contact ?? s.end, s.end) })).filter((pl) => pl.lab.scheme);
-type Play = (typeof all)[number];
+const SPLIT = (process.argv.find((a) => a.startsWith("--split="))?.slice(8) ?? "alternate") as Split; // --split=game: 경기 단위로 나눈다
+const all = loadRunPlays(SPLIT).filter((pl) => pl.lab.scheme);
+type Play = LabPlay;
 const fitSet = all.filter((p) => !p.heldOut), test = all.filter((p) => p.heldOut);
 // 존을 좁게 가는 것과 넓게 가는 것으로 나누는 기준: 맞추는 절반에서 흐름 크기의 중앙값
-const WIDE = +quantile(fitSet.filter((p) => p.lab.scheme === "zone").map((p) => Math.abs(p.lab.flow!)), 0.5).toFixed(2);
-const group = (pl: Play) => (pl.lab.scheme === "zone" ? (Math.abs(pl.lab.flow!) >= WIDE ? "zone_wide" : "zone_narrow") : pl.lab.scheme!) as "zone_wide" | "zone_narrow" | "gap" | "other";
-/** 라인맨 5명의 번호를 왼쪽부터. */
-const lineOf = (pl: Play) => pl.off.map((o, i) => ({ o, i })).filter((x) => x.o.ol).sort((a, b) => a.o.p[0].x - b.o.p[0].x).map((x) => x.i);
+const WIDE = wideZoneFlow(fitSet);
+const group = (pl: Play) => groupOf(pl, WIDE);
+const lineOf = lineOfPlay;
 /** 코치의 작전이 주는 것만: 스킴, 방향, 넓게 가는지, 누가 풀하는지. */
-function roles(pl: Play, withScheme: boolean): BlockRole[] {
-  const out: BlockRole[] = pl.off.map((o) => ({ scheme: "man", dir: 1, noFront: withScheme && o.wr && !process.argv.includes("--wr-any") })); // 리시버는 수비 라인을 맡지 않는다
-  if (!withScheme || pl.lab.scheme === "other") return out;
-  const dir = Math.sign(pl.lab.direction!) || 1, line = lineOf(pl), g = group(pl);
-  line.forEach((i, k) => { out[i] = { scheme: g === "gap" ? "gap" : "zone", dir, wide: g === "zone_wide", slot: dir > 0 ? k : 4 - k, pull: g === "gap" && pl.lab.pulls!.some((p) => p[0] === k) }; });
-  return out;
-}
-const lerp = (p: Vec[], k: number, f: number): Vec => { const a = p[k], b = p[Math.min(k + 1, p.length - 1)]; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; };
-const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
-const DT = 0.02, SUB = 5;
-
-function simBlockers(pl: Play, rule: RunRule, sr: SchemeRule, withScheme: boolean): Vec[][] {
-  const rs = roles(pl, withScheme), bs: Mover[] = pl.off.map((o) => ({ pos: { ...o.p[0] }, vel: { x: 0, y: 0 }, lim: o.lim }));
-  const st = assignSchemeBlocks(bs.map((b, i) => ({ pos: b.pos, role: rs[i] })), pl.def.map((d) => ({ pos: d.p[0], cls: d.cls })), sr);
-  const out = bs.map((b) => [{ ...b.pos }]);
-  for (let k = 0; k < pl.stop; k++) {
-    for (let j = 0; j < SUB; j++) {
-      const f = (j + 1) / SUB, c = lerp(pl.car, k, f), dp = pl.def.map((d) => lerp(d.p, k, f)), t = k * 0.1 + (j + 1) * DT;
-      bs.forEach((b, i) => stepSchemeBlocker(b, st[i], t, dp, (q) => st.some((s, m) => m !== i && s.target === q), c, rule, sr, DT));
-    }
-    bs.forEach((b, i) => out[i].push({ ...b.pos }));
-  }
-  return out;
-}
+const roles = (pl: Play, withScheme: boolean) => rolesOf(pl, { scheme: withScheme, wide: WIDE, noFront: withScheme && !process.argv.includes("--wr-any") }); // 리시버는 수비 라인을 맡지 않는다
+const simBlockers = (pl: Play, rule: RunRule, sr: SchemeRule, withScheme: boolean): Vec[][] => simBlockersWith(pl, rule, sr, roles(pl, withScheme));
 const errPath = (sim: Vec[], real: Vec[]) => mean(sim.map((p, i) => dist(p, real[i])));
 /** 라인맨 5명의 위치 오차 (플레이별 평균의 평균이 아니라 선수별 오차의 평균). only: 그 무리의 플레이만. */
 const olError = (set: Play[], paths: (pl: Play) => Vec[][], only?: string) => mean(set.filter((pl) => !only || group(pl) === only).flatMap((pl) => { const P = paths(pl); return lineOf(pl).map((i) => errPath(P[i], pl.off[i].p)); }));
@@ -67,8 +33,10 @@ for (const pl of fitSet) lineOf(pl).forEach((i, k) => {
 const template = (pl: Play) => { const line = lineOf(pl), dir = Math.sign(pl.lab.direction!) || 1; return pl.off.map((o, i) => { const k = line.indexOf(i), e = k >= 0 ? TEMPLATE.get(slotKey(pl, k)) : undefined;
   return Array.from({ length: pl.stop + 1 }, (_, f) => { const g = e ? Math.min(f, e.n.findLastIndex((n) => n >= 20)) : -1; return g >= 0 ? { x: o.p[0].x + (dir * e!.x[g]) / e!.n[g], y: o.p[0].y + e!.y[g] / e!.n[g] } : o.p[0]; }); }); };
 
-const SAVED = new URL("params/run_scheme.json", root);
-const runRule: RunRule = { ...DEFAULT_RUN_RULE, ...JSON.parse(readFileSync(new URL("params/run_play.json", root), "utf8")).rule };
+const argv = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const fileArg = (name: string, fallback: string) => (argv(name) ? new URL(argv(name)!, `file://${process.cwd()}/`) : new URL(fallback, root));
+const SAVED = fileArg("start", "params/run_scheme.json"), OUT = fileArg("out", "params/run_scheme.json"); // --start=파일: 시작 값, --out=파일: 결과를 쓸 곳, --run-rule=파일: 런 규칙(standoff, blockGain)을 읽을 곳
+const runRule: RunRule = { ...DEFAULT_RUN_RULE, ...JSON.parse(readFileSync(fileArg("run-rule", "params/run_play.json"), "utf8")).rule };
 let sr: SchemeRule = { ...DEFAULT_SCHEME_RULE, ...(existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, "utf8")).rule : {}) };
 const grid = (lo: number, hi: number, step: number) => { const o: number[] = []; for (let x = lo; x <= hi + 1e-9; x += step) o.push(+x.toFixed(3)); return o; };
 const loss = (r: SchemeRule, set: Play[], only: string[]) => mean(set.filter((pl) => only.includes(group(pl))).flatMap((pl) => { const P = simBlockers(pl, runRule, r, true); return lineOf(pl).map((i) => errPath(P[i], pl.off[i].p)); }));
@@ -102,7 +70,7 @@ for (const [k, o] of Object.entries(res)) console.log(`   ${k.padEnd(12)} n=${St
 console.log(`   scheme rule vs nearest-defender rule: ${(100 * (1 - res.all.scheme_rule / res.all.nearest_defender_rule)).toFixed(1)}% smaller`);
 for (const [g, o] of Object.entries(moves)) for (const [t, m] of Object.entries(o as object)) console.log(`   ${g.padEnd(12)} lateral move by ${t}, backside tackle to playside tackle: real ${JSON.stringify((m as any).real)}   rule ${JSON.stringify((m as any).rule)}`);
 if (!process.argv.includes("--eval")) {
-  writeFileSync(SAVED, JSON.stringify({ note: "스킴 블로킹 규칙. sim/src/scheme_fit.ts가 2017 시즌 핸드오프 런(라인맨 5명)의 절반에 맞추고 나머지 절반으로 잰 값이다. 스킴과 방향은 analysis/run_schemes.py가 읽은 값. 단위는 초, 야드, yd/s.",
+  writeFileSync(OUT, JSON.stringify({ note: "스킴 블로킹 규칙. sim/src/scheme_fit.ts가 2017 시즌 핸드오프 런(라인맨 5명)의 절반에 맞추고 나머지 절반으로 잰 값이다. 스킴과 방향은 analysis/run_schemes.py가 읽은 값. 단위는 초, 야드, yd/s.",
     rule: sr, wide_zone_flow_at_1s: WIDE, n_fit: fitSet.length, n_held_out: test.length, held_out: { offensive_line_position_error: res, other_blockers_position_error: resOthers, improvement_over_nearest_defender_rule: +(1 - res.all.scheme_rule / res.all.nearest_defender_rule).toFixed(3), lateral_move_median: moves } }, null, 1) + "\n");
-  console.log("wrote params/run_scheme.json");
+  console.log(`wrote ${OUT.pathname}`);
 }

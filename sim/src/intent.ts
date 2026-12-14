@@ -4,8 +4,9 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AnchoredPoint, Play, Task } from "./types.ts";
 import { loadLimits, type PlayerTrace } from "./sim.ts";
-import { simulatePassPlay, type PassPlayResult } from "./passplay.ts";
-import { simulateRunPlay, type RunPlayResult } from "./runplay.ts";
+import type { PassPlayResult } from "./passplay.ts";
+import type { RunPlayResult } from "./runplay.ts";
+import { DEFAULT_ENGINE, type Engine } from "./engine.ts";
 import { loadPlay } from "./validate.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -62,21 +63,6 @@ function crossing(r: RunPlayResult): { x: number; t: number | undefined } {
   const a = f[k - 1].pos, b = f[k].pos, u = b.y === a.y ? 1 : (SETUP.losY - a.y) / (b.y - a.y);
   return { x: a.x + (b.x - a.x) * u - SETUP.ballX, t: +(k * 0.1).toFixed(1) };
 }
-const runCache = new Map<string, RunSample[]>();
-export function runs(play: Play, defense: Play): RunSample[] {
-  const key = JSON.stringify([play, defense]);
-  if (!runCache.has(key)) runCache.set(key, Array.from({ length: N_RUN }, (_, k) => {
-    const r = simulateRunPlay(play, defense, { setup: SETUP, duration: 12, limits: LIMITS, seed: 7919 + k }), c = crossing(r);
-    return { r, gain: r.gain, crossX: c.x, crossT: c.t };
-  }));
-  return runCache.get(key)!;
-}
-const passCache = new Map<string, PassPlayResult[]>();
-export function passes(play: Play, defense: Play): PassPlayResult[] {
-  const key = JSON.stringify([play, defense]);
-  if (!passCache.has(key)) passCache.set(key, Array.from({ length: N_PASS }, (_, k) => simulatePassPlay(play, defense, { setup: SETUP, duration: 6, limits: LIMITS, seed: 7919 + k })));
-  return passCache.get(key)!;
-}
 const thrown = (rs: PassPlayResult[]) => rs.filter((r) => r.pass);
 const targetShare = (rs: PassPlayResult[], slots: string[]) => share(thrown(rs), (r) => slots.includes(r.pass!.target));
 const throwTime = (rs: PassPlayResult[]) => mean(thrown(rs).map((r) => r.pass!.throwTime));
@@ -86,7 +72,24 @@ const pct = (x: number) => `${(100 * x).toFixed(0)}%`, yd = (x: number) => `${x.
 export interface IntentTest { id: string; title: string; run: () => { pass: boolean; measured: string } }
 const OL = ["LT", "LG", "C", "RG", "RT"];
 
-export function intentTests(): IntentTest[] {
+/** 엔진 하나에 대한 시험들. 시험은 엔진을 공통 인터페이스(engine.ts)로만 부른다. */
+export function intentTests(engine: Engine = DEFAULT_ENGINE): IntentTest[] {
+  const CTX = { setup: SETUP, limits: LIMITS };
+  const runCache = new Map<string, RunSample[]>();
+  const runs = (play: Play, defense: Play): RunSample[] => {
+    const key = JSON.stringify([play, defense]);
+    if (!runCache.has(key)) runCache.set(key, Array.from({ length: N_RUN }, (_, k) => {
+      const r = engine.runPlay(play, defense, CTX, 7919 + k), c = crossing(r);
+      return { r, gain: r.gain, crossX: c.x, crossT: c.t };
+    }));
+    return runCache.get(key)!;
+  };
+  const passCache = new Map<string, PassPlayResult[]>();
+  const passes = (play: Play, defense: Play): PassPlayResult[] => {
+    const key = JSON.stringify([play, defense]);
+    if (!passCache.has(key)) passCache.set(key, Array.from({ length: N_PASS }, (_, k) => engine.passPlay(play, defense, CTX, 7919 + k)));
+    return passCache.get(key)!;
+  };
   const iz = ex("inside_zone"), oz = ex("outside_zone"), power = ex("power");
   const smash = ex("smash"), curl = ex("curl_flat"), slant = ex("slant_flat"), verts = ex("four_verticals");
   const c2 = ex("defense_cover2"), c3 = ex("defense_cover3"), c1 = ex("defense_man_free");
@@ -226,8 +229,8 @@ export function intentTests(): IntentTest[] {
   ];
 }
 
-export function runIntentTests(only?: string[]) {
-  return intentTests().filter((t) => !only || only.includes(t.id)).map((t) => {
+export function runIntentTests(only?: string[], engine: Engine = DEFAULT_ENGINE) {
+  return intentTests(engine).filter((t) => !only || only.includes(t.id)).map((t) => {
     try { return { id: t.id, title: t.title, ...t.run() }; }
     catch (e) { return { id: t.id, title: t.title, pass: false, measured: `실행 실패: ${(e as Error).message}` }; }
   });

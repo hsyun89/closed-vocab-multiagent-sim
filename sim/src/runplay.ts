@@ -11,7 +11,8 @@ export const defClass = (position: string): DefClass => { const g = POSITION_GRO
 /** 스냅에서 핸드오프까지의 시간. 실제 핸드오프 런 3,859개의 중앙값이다 (params/run_play_stats.json). */
 export const HANDOFF_TIME = 1.3;
 
-export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; seed?: number }
+/** schemeBlocking이 false면 블록의 스킴을 읽지 않는다: 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진과 비교할 때 쓴다). */
+export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number }
 
 const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "counter"]);
 /**
@@ -19,7 +20,8 @@ const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "
  * 자리(slot)는 센터를 2로 두고 플레이 방향으로 센다: 0 백사이드 태클, 1 백사이드 가드, 3 플레이사이드 가드, 4 플레이사이드 태클과 그 바깥.
  * power와 counter에서는 백사이드 가드가 풀한다. counter의 두 번째 풀러는 아직 없다.
  */
-export function blockRoles(play: Play, align: Map<string, Vec>, setup: FieldSetup): Map<string, BlockRole> {
+export function blockRoles(play: Play, align: Map<string, Vec>, setup: FieldSetup, schemeBlocking = true): Map<string, BlockRole> {
+  if (!schemeBlocking) return new Map(play.assignments.filter((a) => a.task.kind === "block").map((a) => [a.slot, { scheme: "man", dir: 1 } as BlockRole]));
   const out = new Map<string, BlockRole>(), line: { slot: string; x: number; scheme: string; dir: number; guard: boolean }[] = [];
   for (const a of play.assignments) {
     if (a.task.kind !== "block") continue;
@@ -77,7 +79,7 @@ export function simulateRunPlay(play: Play, defense: Play, opt: RunPlayOptions):
     script.push({ ...pos });
   }
   // block 임무를 받은 선수만 막는다. 다른 임무를 받았거나 임무가 없는 선수는 제자리에 서 있는다
-  const roles = blockRoles(play, align, setup), blockers = play.formation.players.filter((p) => roles.has(p.slot)), idle = play.formation.players.filter((p) => p.slot !== cp.slot && !roles.has(p.slot));
+  const roles = blockRoles(play, align, setup, opt.schemeBlocking ?? true), blockers = play.formation.players.filter((p) => roles.has(p.slot)), idle = play.formation.players.filter((p) => p.slot !== cp.slot && !roles.has(p.slot));
   const out = simulateRun({ carrierScript: script, carrierLim: cl,
     blockers: blockers.map((p) => ({ pos: rel(align.get(p.slot)!), lim: lim(p.position), role: roles.get(p.slot) })), schemeRule: opt.schemeRule,
     defenders: defense.formation.players.map((p) => ({ pos: rel(dAlign.get(p.slot)!), lim: lim(p.position), cls: defClass(p.position) })),

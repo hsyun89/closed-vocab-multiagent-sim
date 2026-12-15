@@ -12,7 +12,9 @@ import { loadPlay } from "./validate.ts";
 const root = new URL("../../", import.meta.url);
 const file = (rel: string) => fileURLToPath(new URL(rel, root));
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(file("params/l0_kinematics.json"));
-const ex = (name: string) => loadPlay(file(`examples/${name}.json`));
+/** --gun-back=play_side: 예제 런의 러닝백을 2026-12-15까지의 자리(쿼터백의 플레이 쪽 1.5야드)에 세워 본다 (N21의 견주는 측정. 기록은 쓰지 않는다). */
+const OLD_BACK = process.argv.includes("--gun-back=play_side");
+const ex = (name: string) => { const p = loadPlay(file(`examples/${name}.json`)); if (OLD_BACK) for (const q of p.formation.players) if (q.slot === "F" && q.align.anchor === "slot" && q.align.anchorSlot === "QB" && q.align.dx === -2.5) q.align.dx = 1.5; return p; };
 export const N_RUN = 1000, N_PASS = 400;
 
 // ---- 작전을 바꾸는 도구 ----
@@ -266,6 +268,6 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
   console.log(`\n${passed} / ${res.length} 통과 (${(100 * passed / res.length).toFixed(0)}%)`);
   console.log("\n사후 추가 시험 (따로 센다):"); (md ? table : lines)(postHoc);
   console.log(`\n${passedX} / ${postHoc.length} 통과`);
-  writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
+  if (!OLD_BACK) writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
     post_hoc: { passed: passedX, total: postHoc.length, tests: postHoc } }, null, 1) + "\n");
 }

@@ -78,14 +78,21 @@ export function speedProfile(L: number, T: number, v: number, lim: MotionLimits)
 }
 
 export interface HandoffOptions { shotgun: boolean; lim: MotionLimits }
-/** 스냅에서 핸드오프까지 0.1초 간격의 볼캐리어의 자리. start와 aim은 y가 스크리미지 라인 기준(공격 쪽이 −)인 좌표, ballX는 같은 좌표에서 공의 좌우 자리. 첫 점이 스냅, 마지막 점이 공을 받는 자리다. */
+/**
+ * 스냅에서 핸드오프까지 0.1초 간격의 볼캐리어의 자리. start와 aim은 y가 스크리미지 라인 기준(공격 쪽이 −)인 좌표, ballX는 같은 좌표에서 공의 좌우 자리. 첫 점이 스냅이다.
+ * 받는 시각은 0.1초로 반올림하지 않는다: 받는 자리에는 규칙의 시각에 닿고, 그 뒤 다음 0.1초 눈금까지는 받을 때의 속도로 같은 길을 곧게 더 간다 (엔진은 마지막 점에서 넘겨받는다).
+ * 백의 깊이나 자리를 조금 옮겨 받는 시각이 눈금을 넘어가도 넘겨받는 자리와 속도가 이어진다 (반올림하면 넘겨받는 때가 0.1초씩 뛰어 결과가 갈렸다. N22).
+ */
 export function handoffScript(start: Vec, aim: Vec, ballX: number, opt: HandoffOptions, rule: HandoffRule = DEFAULT_HANDOFF): Vec[] {
-  const st = handoffStateOf(start, aim, ballX, opt.shotgun, rule), n = Math.max(2, Math.round(st.time / 0.1)), T = n * 0.1;
-  const H = { x: start.x + st.lateralShare * (aim.x - start.x), y: start.y + Math.min(st.forward, Math.max(0, -start.y - MIN_HANDOFF_DEPTH)) };
-  const L = Math.hypot(H.x - start.x, H.y - start.y), prof = speedProfile(L, T, st.speed, opt.lim), out: Vec[] = [];
-  for (let k = 0; k < n; k++) { const f = L > 1e-9 ? Math.min(1, prof.at(k * 0.1) / L) : 0; out.push({ x: start.x + (H.x - start.x) * f, y: start.y + (H.y - start.y) * f }); }
-  out.push({ ...H });
+  const st = handoffStateOf(start, aim, ballX, opt.shotgun, rule), T = st.time, n = Math.max(2, Math.ceil(T / 0.1 - 1e-6));
+  const H = handoffSpot(start, aim, st), L = Math.hypot(H.x - start.x, H.y - start.y), prof = speedProfile(L, T, st.speed, opt.lim), out: Vec[] = [];
+  const u = L > 1e-9 ? { x: (H.x - start.x) / L, y: (H.y - start.y) / L } : { x: 0, y: 1 };
+  for (let k = 0; k <= n; k++) { const t = k * 0.1, d = t < T ? Math.min(L, prof.at(t)) : L + prof.speed * (t - T); out.push({ x: start.x + u.x * d, y: start.y + u.y * d }); }
   return out;
+}
+/** 공을 받는 자리 (규칙의 시각에 닿는 곳). */
+export function handoffSpot(start: Vec, aim: Vec, st: HandoffState): Vec {
+  return { x: start.x + st.lateralShare * (aim.x - start.x), y: start.y + Math.min(st.forward, Math.max(0, -start.y - MIN_HANDOFF_DEPTH)) };
 }
 
 // ---- N21의 스크립트 (그때의 숫자를 다시 내는 데만 쓴다) ----

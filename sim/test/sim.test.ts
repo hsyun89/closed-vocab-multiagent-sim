@@ -504,13 +504,14 @@ test("좌우를 뒤집은 패스 작전은 거울상으로 실행된다 (두 명
 });
 
 // ---- 스킴 블로킹 ----
-import { assignSchemeBlocks, DEFAULT_SCHEME_RULE, type BlockRole, type DefClass } from "../src/run.ts";
+import { assignSchemeBlocks, DEFAULT_AIM_KIND, DEFAULT_AIM_WEIGHT, DEFAULT_SCHEME_RULE, type BlockRole, type DefClass } from "../src/run.ts";
 import { blockRoles } from "../src/runplay.ts";
 const example = (name: string) => loadPlay(new URL(`examples/${name}.json`, root).pathname.replace(/^\/(\w:)/, "$1"));
 
 test("스킴 블로킹: 코드의 기본값은 params/run_scheme.json, params/run_play.json과 같다", () => {
   assert.deepEqual(DEFAULT_SCHEME_RULE, JSON.parse(readFileSync(new URL("params/run_scheme.json", root), "utf8")).rule);
   assert.deepEqual(DEFAULT_RUN_RULE, JSON.parse(readFileSync(new URL("params/run_play.json", root), "utf8")).rule);
+  const aimP = JSON.parse(readFileSync(new URL("params/run_play.json", root), "utf8")).aim; assert.equal(DEFAULT_AIM_KIND, aimP.kind); assert.equal(DEFAULT_AIM_WEIGHT, aimP.weight);
 });
 
 test("스킴 블로킹: 예제 작전 셋의 블록 임무가 스킴, 방향, 자리, 풀러로 바뀐다", () => {

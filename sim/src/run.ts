@@ -36,6 +36,7 @@ export interface RunRule {
 }
 
 export type AimKind = "lane" | "miss" | "line";
+export const DEFAULT_AIM_WEIGHT = 1; // params/run_play.json의 aim과 같아야 한다 (테스트가 묶어 둠)
 export const DEFAULT_AIM_KIND: AimKind = "miss"; // 맞추는 절반에서 고름 (N22): 실제 런의 야드와 0야드 이하를 바꾸지 않고 의도 시험의 R2, R4를 통과하는 것
 export const DEFAULT_RUN_RULE: RunRule = {
   look: 2, sigma: 2.5, wThreat: 2, wInertia: 4.5, wBlocked: 0.4, carrierAccel: 0.2, carrierSpeed: 0.6,
@@ -59,7 +60,7 @@ export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule,
   const h0 = speed > 0.5 ? Math.atan2(c.vel.x, c.vel.y) : 0;
   let best = { x: Math.sin(h0), y: Math.cos(h0) }, bestScore = -Infinity;
   // 겨냥점의 항 (N22). 겨냥점의 깊이에 닿기 전에만 쓴다. 전진의 항은 그대로 두고, 겨냥점의 줄 위에서는 0이 되는 항을 더한다
-  const w = rule.wAim ?? 1, kind = aim && c.pos.y < aim.y ? rule.aimKind ?? DEFAULT_AIM_KIND : undefined;
+  const w = rule.wAim ?? DEFAULT_AIM_WEIGHT, kind = aim && c.pos.y < aim.y ? rule.aimKind ?? DEFAULT_AIM_KIND : undefined;
   const forward = (dir: Vec): number => {
     if (!kind) return dir.y;
     const a = aim!;

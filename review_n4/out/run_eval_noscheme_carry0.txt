@@ -1,0 +1,25 @@
+
+held-out: 1789 runs. blockers in the full play: nearest-defender rule
+defenders, position error          2.04 yd (standing still 2.83)
+   front                           1.78 yd (standing still 2.62)
+   lb                              1.88 yd (standing still 3.03)
+   back                            2.36 yd (standing still 2.85)
+blockers, position error           2.03 yd (standing still 3.20)
+carrier after the handoff          1.65 yd (keeps the handoff velocity 1.66)
+full play from the real snap positions (p10/25/50/75/90):
+   gain_quantiles         real [-0.93,1.06,3.24,5.88,9.72]   sim [-1.18,0.46,2.89,6.19,10.32]
+   gain_mean              real 4.22   sim 4.02
+   loss_or_zero           real 0.16   sim 0.2
+   ten_plus               real 0.094   sim 0.109
+   twenty_plus            real 0.021   sim 0.016
+   first_contact_time     real [2.1,2.3,2.7,3.3,4.1]   sim [1.92,2.16,2.56,3.22,4.12]
+   first_contact_depth    real [-2.06,-0.78,0.75,2.46,5.14]   sim [-2.71,-1.58,-0.03,2.64,6.34]
+   play_duration          real [3.1,3.6,4.2,4.9,5.8]   sim [2.52,3.08,3.9,5,6.26]
+   crossing_point         {"real_abs_quantiles":[0.65,1.69,4,8.63,14.58],"error":{"sim":3.34,"straight_from_handoff":3.33,"always_at_ball":6},"corr":{"sim":0.802,"straight_from_handoff":0.805},"same_side":{"sim":0.926,"straight_from_handoff":0.927}}
+   per_play_gain_corr     0.047
+   per_play_gain_corr_capped_at_15 0.078
+   per_play_gain_rank_corr 0.102
+
+real	1m45.201s
+user	1m48.268s
+sys	0m3.070s

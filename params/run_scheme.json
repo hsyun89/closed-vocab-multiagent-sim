@@ -1,0 +1,178 @@
+{
+ "note": "스킴 블로킹 규칙. sim/src/scheme_fit.ts가 2017 시즌 핸드오프 런(라인맨 5명)의 절반에 맞추고 나머지 절반으로 잰 값이다. 스킴과 방향은 analysis/run_schemes.py가 읽은 값. 단위는 초, 야드, yd/s.",
+ "rule": {
+  "zoneFlow": {
+   "narrow": 2,
+   "wide": 4
+  },
+  "zoneStep": 0,
+  "zoneTrack": 0.3,
+  "zoneClimb": 1.5,
+  "zoneBack": 0,
+  "zoneFront": 2,
+  "lineDepth": 3,
+  "downWin": 0.5,
+  "pullDepth": 0.25,
+  "pullPast": 5,
+  "pullSpeed": 0.5,
+  "pullMeet": 2.5,
+  "hingeFlow": 0.5
+ },
+ "wide_zone_flow_at_1s": 1.76,
+ "n_fit": 1678,
+ "n_held_out": 1687,
+ "held_out": {
+  "offensive_line_position_error": {
+   "all": {
+    "n_plays": 1687,
+    "standing_still": 2.859,
+    "nearest_defender_rule": 1.86,
+    "mean_path_of_the_scheme": 1.485,
+    "scheme_rule": 1.348
+   },
+   "zone_narrow": {
+    "n_plays": 483,
+    "standing_still": 2.373,
+    "nearest_defender_rule": 1.549,
+    "mean_path_of_the_scheme": 1.247,
+    "scheme_rule": 1.082
+   },
+   "zone_wide": {
+    "n_plays": 504,
+    "standing_still": 4.4,
+    "nearest_defender_rule": 2.325,
+    "mean_path_of_the_scheme": 1.614,
+    "scheme_rule": 1.345
+   },
+   "gap": {
+    "n_plays": 264,
+    "standing_still": 2.65,
+    "nearest_defender_rule": 2.169,
+    "mean_path_of_the_scheme": 1.735,
+    "scheme_rule": 1.636
+   },
+   "other": {
+    "n_plays": 436,
+    "standing_still": 1.741,
+    "nearest_defender_rule": 1.48,
+    "mean_path_of_the_scheme": 1.448,
+    "scheme_rule": 1.473
+   }
+  },
+  "other_blockers_position_error": {
+   "wide_receivers": {
+    "standing_still": 4.025,
+    "rule": 2.32
+   },
+   "tight_ends_and_backs": {
+    "standing_still": 3.267,
+    "rule": 2.252
+   }
+  },
+  "improvement_over_nearest_defender_rule": 0.275,
+  "lateral_move_median": {
+   "zone_narrow": {
+    "1s": {
+     "real": [
+      1.54,
+      1.41,
+      1.32,
+      0.93,
+      1.17
+     ],
+     "rule": [
+      1.31,
+      1.11,
+      1.12,
+      0.92,
+      1.25
+     ]
+    },
+    "2s": {
+     "real": [
+      3.37,
+      3.21,
+      2.89,
+      2.42,
+      2.47
+     ],
+     "rule": [
+      3.44,
+      3.24,
+      2.9,
+      2.46,
+      2.34
+     ]
+    }
+   },
+   "zone_wide": {
+    "1s": {
+     "real": [
+      2.52,
+      2.53,
+      2.43,
+      2.1,
+      2.1
+     ],
+     "rule": [
+      1.85,
+      1.8,
+      1.69,
+      1.63,
+      1.82
+     ]
+    },
+    "2s": {
+     "real": [
+      6.06,
+      6.04,
+      5.84,
+      5,
+      5.17
+     ],
+     "rule": [
+      5.85,
+      5.72,
+      5.36,
+      4.89,
+      4.69
+     ]
+    }
+   },
+   "gap": {
+    "1s": {
+     "real": [
+      1.3,
+      2.2,
+      -0.07,
+      -0.15,
+      -0.71
+     ],
+     "rule": [
+      0.29,
+      1.96,
+      -0.29,
+      -0.11,
+      -0.86
+     ]
+    },
+    "2s": {
+     "real": [
+      2.23,
+      4.82,
+      0.26,
+      -0.06,
+      -0.85
+     ],
+     "rule": [
+      1.72,
+      5.65,
+      0.76,
+      0.76,
+      -0.87
+     ]
+    }
+   }
+  }
+ }
+}

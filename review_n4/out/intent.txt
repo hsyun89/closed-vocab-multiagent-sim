@@ -1,0 +1,33 @@
+PASS  R1   Inside Zone을 좌우로 뒤집어도 같은 플레이  →  평균 야드의 차 0.0야드, 넘는 지점 중앙값의 합 0.0야드
+PASS  R2   겨냥점을 3야드 옮기면 구멍이 따라간다  →  넘는 지점 중앙값이 5.6야드 오른쪽으로
+FAIL  R3   Outside Zone에서 라인 다섯 명이 옆걸음한다  →  1.0초 뒤 오른쪽 이동: Outside Zone 1.0 / 1.7 / 1.9 / 1.1 / 1.8 (LT~RT), 평균이 Inside Zone보다 0.4야드 큼
+PASS  R4   Outside Zone은 더 바깥으로 달린다  →  넘는 지점 중앙값이 2.2야드 바깥
+FAIL  R5   Inside Zone에는 컷백이 있고 Power에는 드물다  →  스크리미지 라인을 넘은 런 중 센터 반대쪽으로 넘은 비율: Inside Zone 0%, Power 0%
+PASS  R6   Power에서 반대쪽 가드가 풀한다  →  2.0초까지 이어진 플레이 707개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%
+PASS  R7   Power에서 풀한 가드가 엔드를 킥아웃한다  →  RE에 가장 가까운 블로커가 LG인 시드 93%
+PASS  R8   Power의 구멍은 다운 블록과 킥아웃 사이  →  넘는 지점 중앙값 +4.3야드
+PASS  R9   박스에 수비수를 더 넣으면 덜 나간다  →  평균 야드가 0.8야드 줄어듦
+PASS  R10  Inside Zone 대 Cover 1은 보통의 런  →  평균 5.9야드, 10야드 이상 13%
+FAIL  R11  블록 임무를 지운 가드는 막지 않는다  →  평균 야드가 -0.5야드 줄어듦
+PASS  P1   Smash는 Cover 2에서 코너 루트로 간다  →  코너 루트 비율: Cover 2 79%, Cover 3 0%
+FAIL  P2   Smash 대 Cover 3은 Hitch로 간다  →  Hitch 0%, 체크다운 100%
+PASS  P3   Curl-Flat 대 Cover 3은 Curl이나 Out으로 간다  →  Curl과 Out 87%
+PASS  P4   Four Verticals 대 Cover 3은 Seam으로 간다  →  Seam 77%
+FAIL  P5   Four Verticals 대 Cover 2는 수직 루트로 간다  →  수직 루트 0%
+PASS  P6   Slant-Flat 대 Cover 2는 Slant로 간다  →  Slant 99%
+PASS  P7   Smash를 좌우로 뒤집어도 같은 플레이  →  타깃별 비율의 가장 큰 차 0.0%p, 성공률의 차 0.0%p (Cover 3과 Cover 2 중 큰 쪽)
+PASS  P8   읽기 순서를 Hitch 먼저로 바꾸면 Hitch에 던진다  →  Z(Hitch) 94%
+PASS  P9   Curl을 4야드 깊게 하면 더 늦게 던진다  →  던지는 시각이 0.39초 늦어짐
+PASS  P10  블리츠하면 압박이 늘어난다  →  압박 비율(드롭백 대비)이 9%p 늘어남
+PASS  P11  코너백이 붙으면 Hitch가 덜 열린다  →  Hitch의 도착 때 거리가 (던진 Hitch 없음) 줄고, Hitch 비율이 72%p 줄어듦
+FAIL  Y1   Slant는 Hitch보다 잡은 뒤 더 나간다  →  잡은 뒤의 전진이 없음 (기능 없음)
+FAIL  Y2   Flat은 얕게 잡아도 야드가 난다  →  잡은 뒤의 전진이 없음 (기능 없음)
+FAIL  D1   플레이 액션에 라인배커가 끌려 올라온다  →  1.5초에 훅 수비수의 깊이가 0.0야드 얕아짐
+FAIL  D2   롤아웃하면 QB가 옆으로 나가서 던진다  →  던지는 순간 QB는 공보다 0.0야드 오른쪽
+FAIL  D3   맡을 사람이 없는 블리츠에는 핫 리드로 던진다  →  Z 0%, 던지는 시각 평균 2.02초
+
+17 / 27 통과 (63%)
+
+real	1m20.748s
+user	1m24.485s
+sys	0m3.068s

@@ -1,0 +1,9 @@
+inside_zone   cover3    mean 4.73  loss<=0 18.6%  10+ 10.5%  median 4.7  first contact behind LOS 100%  {"tackle":997,"time":3}
+inside_zone   cover2    mean 4.43  loss<=0 18.8%  10+ 9.6%  median 4.8  first contact behind LOS 94%  {"tackle":998,"time":2}
+inside_zone   man_free  mean 4.32  loss<=0 20.8%  10+ 9.5%  median 4.4  first contact behind LOS 97%  {"tackle":998,"time":2}
+outside_zone  cover3    mean 2.61  loss<=0 27.6%  10+ 4.4%  median 2.0  first contact behind LOS 74%  {"tackle":1000}
+outside_zone  cover2    mean 1.41  loss<=0 46.4%  10+ 4.9%  median 0.4  first contact behind LOS 89%  {"tackle":996,"time":4}
+outside_zone  man_free  mean 1.72  loss<=0 44.3%  10+ 4.0%  median 0.7  first contact behind LOS 92%  {"tackle":998,"time":2}
+power         cover3    mean 2.01  loss<=0 37.8%  10+ 2.5%  median 1.9  first contact behind LOS 100%  {"tackle":998,"out_of_bounds":1,"time":1}
+power         cover2    mean 1.73  loss<=0 33.3%  10+ 0.8%  median 1.6  first contact behind LOS 85%  {"tackle":998,"out_of_bounds":1,"time":1}
+power         man_free  mean 2.77  loss<=0 30.7%  10+ 4.9%  median 2.8  first contact behind LOS 100%  {"tackle":1000}

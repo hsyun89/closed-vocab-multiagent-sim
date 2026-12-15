@@ -18,6 +18,7 @@ import { loadLimits } from "./sim.ts";
 import { buildDefense, CONCEPTS, DEFENSE_BUNDLE, DEFENSE_BUNDLE_V2, FORMATIONS, runPlayOf, type DefenseSpec, type GunBack, type FormationName, type RunConcept } from "./bundle.ts";
 import { resolveAlignments } from "./field.ts";
 import { bandOf, matchupOf } from "./matchup.ts";
+import { DEFAULT_AIM_KIND } from "./run.ts";
 
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url)));
 export interface Cell { concept: string; defense: string; formation: string; loss: number; mean: number; out: number; pass: boolean; k?: number; n?: number; // k, n: 0야드 이하로 끝난 수와 돌린 수 (합칠 때 반올림한 비율이 아니라 이 수를 더한다)
@@ -128,6 +129,6 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
     console.log(`자료가 있는 매치업의 칸 ${inS.length}개 중 실패 ${inS.filter((c) => !c.pass).length}개, 자료 밖의 칸 ${outS.length}개 중 실패 ${outS.filter((c) => !c.pass).length}개. 예전의 5~30%로는 실패 ${cells.filter(flatFail).length}개 (판정이 달라지는 칸 ${cells.filter((c) => flatFail(c) === c.pass).length}개). 수비수 한 명당 로짓의 기울기 ${slope.toFixed(2)}, 자료가 있는 칸만으로 ${slopeIn.toFixed(2)} (실제 ${(await import("./matchup.ts")).loadMatchup().fit.b})`);
   }
   const { SHARED, KIND_CONST } = await import("./run.ts");
-  const meta = { bundle: v2 ? "v2" : "v1", band, handoff_accel: arg("handoff-accel") ? +arg("handoff-accel")! : arg("handoff") === "n21" ? "handoff.ts (N21)" : "handoff.ts", aim: process.argv.includes("--no-aim") ? "none" : arg("w-aim") ? +arg("w-aim")! : 1, gun_back: arg("gun-back") ?? "across", shared: process.argv.includes("--shared"), scheme_blocking: !process.argv.includes("--no-scheme"), rule: arg("rule") ?? "params/run_play.json", scheme: arg("scheme") ?? "params/run_scheme.json", seeds, seed_bases: bases, jitter, held: process.argv.includes("--held"), shared_constants: SHARED, kind_constants: KIND_CONST, argv: process.argv.slice(2) };
+  const meta = { bundle: v2 ? "v2" : "v1", band, handoff_accel: arg("handoff-accel") ? +arg("handoff-accel")! : arg("handoff") === "n21" ? "handoff.ts (N21)" : "handoff.ts", aim_kind: process.argv.includes("--no-aim") ? "none" : arg("aim-kind") ?? DEFAULT_AIM_KIND, aim: process.argv.includes("--no-aim") ? "none" : arg("w-aim") ? +arg("w-aim")! : 1, gun_back: arg("gun-back") ?? "across", shared: process.argv.includes("--shared"), scheme_blocking: !process.argv.includes("--no-scheme"), rule: arg("rule") ?? "params/run_play.json", scheme: arg("scheme") ?? "params/run_scheme.json", seeds, seed_bases: bases, jitter, held: process.argv.includes("--held"), shared_constants: SHARED, kind_constants: KIND_CONST, argv: process.argv.slice(2) };
   if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ meta, summary: s, ...(matchup ? { matchup } : {}), per_seed_set: perSet, cells }, null, 1) + "\n");
 }

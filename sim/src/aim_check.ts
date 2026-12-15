@@ -5,7 +5,7 @@
 //   --cells: 대형까지 칸의 방식으로 바꾼 런(L4b) 가운데 강한 쪽으로 가는 것과, 같은 (런, 수비, 대형)의 칸을 같은 비율로 섞은 값을 견준다
 import { readFileSync, writeFileSync } from "node:fs";
 import { loadRunPlays, wideZoneFlow, type LabPlay } from "./run_lab.ts";
-import { DEFAULT_RUN_RULE, simulateRun, type RunRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, ruleOverrides, simulateRun, type RunRule } from "./run.ts";
 import { mean, quantile } from "./realroutes.ts";
 import { rng } from "./protection.ts";
 import { aimOf, conceptOf, inputOf, isShotgun, realScene, specOf, templateOf, V2_VARIANTS, V3_VARIANTS, VARIANTS, type Variant } from "./gap.ts";
@@ -19,7 +19,7 @@ export function crossingX(path: { x: number; y: number }[]): number {
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/aim_check.ts")) {
   const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const all = loadRunPlays("game"), wide = wideZoneFlow(all.filter((p) => !p.heldOut)), half = all.filter((p) => (process.argv.includes("--fit-half") ? !p.heldOut : p.heldOut)), seeds = Array.from({ length: +(arg("seeds") ?? 4) }, (_, i) => i + 1);
-  const rule: RunRule = { ...DEFAULT_RUN_RULE, ...(arg("w-aim") ? { wAim: +arg("w-aim")! } : {}), ...(arg("aim-kind") ? { aimKind: arg("aim-kind") as RunRule["aimKind"] } : {}) };
+  const rule: RunRule = { ...DEFAULT_RUN_RULE, ...ruleOverrides() };
   const l3 = VARIANTS.find((v) => v.name.startsWith("L3"))!, l4 = VARIANTS[VARIANTS.length - 1], L0 = VARIANTS[0];
   const inL3 = half.filter((pl) => inputOf(pl, l3, wide)), inL4 = inL3.filter((pl) => inputOf(pl, l4, wide));
   const fam = (pl: LabPlay) => (isShotgun(pl) ? "샷건" : "센터 밑"), CONCEPT_NAMES = ["Base", "Inside Zone", "Outside Zone", "Power"];
@@ -29,7 +29,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/aim_check.ts")) {
     return { gain: mean(rs.map((r) => r.gain)), loss: mean(rs.map((r) => (r.gain <= 0 ? 1 : 0))), ten: mean(rs.map((r) => (r.gain >= 10 ? 1 : 0))), cross: rs.map((r) => d * crossingX(r.carrier)), aimX }; });
   const paired = (a: number[], b: number[]) => { const d = a.map((x, i) => x - b[i]), mu = mean(d), sd = Math.sqrt(mean(d.map((x) => (x - mu) ** 2))); return { diff: +mu.toFixed(3), se: +(sd / Math.sqrt(d.length)).toFixed(3) }; };
   const fin = (a: number[]) => a.filter((x) => Number.isFinite(x)), sh = (a: boolean[]) => (a.length ? +(a.filter(Boolean).length / a.length).toFixed(3) : NaN), q2 = (a: number[], f = 0.5) => (a.length ? +quantile(a, f).toFixed(2) : NaN);
-  const out: any = { half: process.argv.includes("--fit-half") ? "fit" : "held", seeds: seeds.length, w_aim: rule.wAim ?? 1, aim_kind: rule.aimKind ?? "기본", sets: [] };
+  const out: any = { half: process.argv.includes("--fit-half") ? "fit" : "held", seeds: seeds.length, w_aim: rule.wAim ?? 1, aim_kind: rule.aimKind ?? "기본", rule_overrides: ruleOverrides(), sets: [] };
   const report = (title: string, plays: LabPlay[], vs: Variant[]) => {
     const real = { n: plays.length, gain: +mean(plays.map((p) => p.s.gain)).toFixed(2), loss: sh(plays.map((p) => p.s.gain <= 0)) };
     console.log(`\n${title}: 런 ${plays.length}개. 실제 평균 ${real.gain}야드, 0야드 이하 ${(100 * real.loss).toFixed(1)}%`);

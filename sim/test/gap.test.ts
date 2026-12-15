@@ -8,7 +8,7 @@ import { loadLimits } from "../src/sim.ts";
 import { clsOf, limOf } from "../src/run_lab.ts";
 import { limits } from "../src/realroutes.ts";
 import { aimOf, conceptRoles, ruleDefense, scriptCarrier, scriptCarrierV2, scriptCarrierV3, templateScene } from "../src/gap.ts";
-import { DEFAULT_HANDOFF, handoffKindOf, handoffScript, handoffScriptN21, handoffStateOf, MIN_HANDOFF_DEPTH, N21_HANDOFF, speedProfile } from "../src/handoff.ts";
+import { DEFAULT_HANDOFF, handoffKindOf, handoffScript, handoffScriptN21, handoffSpot, handoffStateOf, MIN_HANDOFF_DEPTH, N21_HANDOFF, speedProfile } from "../src/handoff.ts";
 import { readFileSync } from "node:fs";
 
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url)));
@@ -67,31 +67,34 @@ test("핸드오프의 스크립트 (N22): 기본값은 params/run_handoff.json�
     [{ x: -2.5, y: -5 }, { x: 2.25, y: 0 }, true], [{ x: 2.5, y: -5 }, { x: -5.5, y: -0.5 }, true], [{ x: -1, y: -5 }, { x: 2.25, y: 0 }, true], [{ x: 0, y: -7 }, { x: 2.25, y: 0 }, true], [{ x: 1.5, y: -5 }, { x: 2.25, y: 0 }, true], [{ x: -2.5, y: -5 }, { x: -5.5, y: 0 }, true]];
   for (const [start, aim, gun] of cases) for (const ballX of [0, 26.67]) {
     const S = { x: start.x + ballX, y: start.y }, A = { x: aim.x + ballX, y: aim.y }, st = handoffStateOf(S, A, ballX, gun), tag = JSON.stringify([start, aim, gun]);
-    const s = handoffScript(S, A, ballX, opt(gun)), h = s.length - 1, H = s[h], sp = s.slice(1).map((p, i) => Math.hypot(p.x - s[i].x, p.y - s[i].y) / 0.1);
-    near(h, Math.round(st.time / 0.1), `시각 ${tag}`); near(s[0].x, S.x, "출발"); near(s[0].y, S.y, "출발");
+    const s = handoffScript(S, A, ballX, opt(gun)), h = s.length - 1, H = handoffSpot(S, A, st), sp = s.slice(1).map((p, i) => Math.hypot(p.x - s[i].x, p.y - s[i].y) / 0.1);
+    near(h, Math.max(2, Math.ceil(st.time / 0.1 - 1e-6)), `넘겨받는 눈금 ${tag}`); near(s[0].x, S.x, "출발"); near(s[0].y, S.y, "출발");
     near(H.y - S.y, st.forward, `앞으로 간 거리 ${tag}`); near(H.x - S.x, st.lateralShare * (A.x - S.x), `옆으로 간 거리 ${tag}`);
     // 길은 곧다: 모든 점이 출발점과 받는 자리를 잇는 선 위에 있고 뒤로 가지 않는다
     for (let i = 1; i <= h; i++) { near((s[i].x - S.x) * (H.y - S.y) - (s[i].y - S.y) * (H.x - S.x), 0, `곧은 길 ${tag} ${i}`, 1e-6); assert.ok(sp[i - 1] >= -1e-9); assert.ok(s[i].y >= s[i - 1].y - 1e-9, "뒤로 가지 않는다"); }
     // 가속은 한계 안: 0.1초 구간의 평균 속도의 차가 그 사이 속도에서의 한계를 넘지 않는다 (격자의 오차로 0.15 yd/s²까지 봐준다)
     for (let i = 1; i < sp.length; i++) assert.ok((sp[i] - sp[i - 1]) / 0.1 <= lim.a0 * (1 - Math.min(sp[i], sp[i - 1]) / lim.v0) + 0.15, `가속의 한계 ${tag} ${i}: ${((sp[i] - sp[i - 1]) / 0.1).toFixed(2)}`);
-    // 물려주는 속도: 길이 짧으면 내리고 길면 올린다. 그 밖에는 실제의 속도 그대로
-    const L = Math.hypot(H.x - S.x, H.y - S.y), prof = speedProfile(L, h * 0.1, st.speed, lim);
-    near(sp[h - 1], prof.speed, `물려주는 속도 ${tag}`, 0.02); assert.ok(prof.f <= 1 + 1e-9, `가속 계수 ${tag}`);
-    if (!prof.capped && !prof.cruise) near(sp[h - 1], st.speed, `실제의 속도 ${tag}`, 0.02);
+    // 받는 자리에는 규칙의 시각에 닿고, 그 뒤 눈금까지는 받을 때의 속도로 곧게 더 간다. 물려주는 속도: 길이 짧으면 내리고 길면 올린다. 그 밖에는 실제의 속도 그대로
+    const L = Math.hypot(H.x - S.x, H.y - S.y), prof = speedProfile(L, st.time, st.speed, lim);
+    near(Math.hypot(s[h].x - S.x, s[h].y - S.y), L + prof.speed * (h * 0.1 - st.time), `넘겨받는 자리 ${tag}`, 1e-6);
+    near(sp[h - 1], prof.speed, `물려주는 속도 ${tag}`, 0.15); assert.ok(prof.f <= 1 + 1e-9, `가속 계수 ${tag}`);
+    if (!prof.capped && !prof.cruise) near(sp[h - 1], st.speed, `실제의 속도 ${tag}`, 0.15);
     assert.ok(prof.capped ? prof.speed < st.speed : prof.speed >= st.speed - 1e-9, tag);
   }
   // 틀과 예제에 쓰는 자리에서는 속도가 실제의 값에서 크게 벗어나지 않는다
   const speedOf = (S: { x: number; y: number }, A: { x: number; y: number }, gun: boolean) => { const s = handoffScript(S, A, 0, opt(gun)), h = s.length - 1; return Math.hypot(s[h].x - s[h - 1].x, s[h].y - s[h - 1].y) / 0.1; };
   near(speedOf({ x: 0, y: -7 }, { x: 2.25, y: 0 }, false), DEFAULT_HANDOFF.underCenter.speed, "센터 밑", 0.02); near(speedOf({ x: -2.5, y: -5 }, { x: 2.25, y: 0 }, true), DEFAULT_HANDOFF.shotgun[0].speed, "건너가는 백", 0.02);
-  // 경계가 절벽이 아니다: 볼캐리어를 0.2야드 옮기면 받는 자리와 속도가 조금만 달라진다 (받는 시각은 0.1초 격자라 한 칸 달라질 수 있다)
-  for (const gun of [true, false]) for (let x = -3.4; x <= 3.4; x += 0.2) for (const y of gun ? [-5] : [-8.4, -7.8, -7, -6.2, -5.6, -5]) {
+  // 경계가 절벽이 아니다: 볼캐리어를 0.2야드 옮기면 같은 시각의 자리와 물려주는 속도가 조금만 달라진다 (넘겨받는 눈금은 한 칸 달라질 수 있고, 그때도 함께 있는 눈금의 자리는 이어진다)
+  for (const gun of [true, false]) for (let x = -3.4; x <= 3.4; x += 0.2) for (const y of gun ? [-5] : [-8.4, -7.8, -7.4, -7, -6.6, -6.2, -5.6, -5]) {
     const a = { x: 2.25, y: 0 }, p = handoffScript({ x, y }, a, 0, opt(gun)), q = gun ? handoffScript({ x: x + 0.2, y }, a, 0, opt(gun)) : handoffScript({ x, y: y + 0.2 }, a, 0, opt(gun)), P1 = p[p.length - 1], Q1 = q[q.length - 1];
-    assert.ok(Math.hypot(P1.x - Q1.x, P1.y - Q1.y) < 0.35, `받는 자리 ${gun} ${x.toFixed(1)} ${y}`); assert.ok(Math.abs(p.length - q.length) <= 1, `받는 시각 ${gun} ${x.toFixed(1)} ${y}`);
+    assert.ok(Math.abs(p.length - q.length) <= 1, `넘겨받는 눈금 ${gun} ${x.toFixed(1)} ${y}`);
+    for (let k = 0; k < Math.min(p.length, q.length); k++) assert.ok(Math.hypot(p[k].x - q[k].x, p[k].y - q[k].y) < 0.35, `같은 시각의 자리 ${gun} ${x.toFixed(1)} ${y} ${k}: ${Math.hypot(p[k].x - q[k].x, p[k].y - q[k].y).toFixed(2)}`);
     const vp = Math.hypot(P1.x - p[p.length - 2].x, P1.y - p[p.length - 2].y) / 0.1, vq = Math.hypot(Q1.x - q[q.length - 2].x, Q1.y - q[q.length - 2].y) / 0.1;
-    assert.ok(Math.abs(vp - vq) < 0.5, `속도 ${gun} ${x.toFixed(1)} ${y}: ${vp.toFixed(2)} ${vq.toFixed(2)}`);
+    // 속도는 대개 0.3 yd/s 안에서 달라진다. 제때 닿으려면 한계까지 가속해야 하는 자리(센터 밑인데 백이 반대쪽으로 2야드 넘게 치우치고 얕음)에서만 가파르다 (0.2야드에 0.8 yd/s까지)
+    assert.ok(Math.abs(vp - vq) < (!gun && x < -1.9 ? 0.9 : 0.3), `속도 ${gun} ${x.toFixed(1)} ${y}: ${vp.toFixed(2)} ${vq.toFixed(2)}`);
   }
   // 출발이 아주 얕으면 공을 받는 자리가 스크리미지 라인을 넘지 않게 줄인다
-  const sneak = handoffScript({ x: 0, y: -1.5 }, { x: 0.5, y: 0 }, 0, opt(false)); near(sneak[sneak.length - 1].y, -MIN_HANDOFF_DEPTH, "얕은 출발");
+  const sneak = handoffScript({ x: 0, y: -1.5 }, { x: 0.5, y: 0 }, 0, opt(false)), sst = handoffStateOf({ x: 0, y: -1.5 }, { x: 0.5, y: 0 }, 0, false); near(handoffSpot({ x: 0, y: -1.5 }, { x: 0.5, y: 0 }, sst).y, -MIN_HANDOFF_DEPTH, "얕은 출발"); assert.ok(sneak[sneak.length - 1].y < 0, "얕은 출발: 넘겨받기 전에 스크리미지 라인을 넘지 않는다");
 });
 
 test("칸의 방식의 입력은 좌우를 뒤집으면 거울상이다", () => {

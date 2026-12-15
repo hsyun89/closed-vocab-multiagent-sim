@@ -6,7 +6,8 @@ import type { AnchoredPoint, Play, Task } from "./types.ts";
 import { loadLimits, type PlayerTrace } from "./sim.ts";
 import type { PassPlayResult } from "./passplay.ts";
 import type { RunPlayResult } from "./runplay.ts";
-import { DEFAULT_ENGINE, type Engine } from "./engine.ts";
+import { DEFAULT_ENGINE, ruleEngine, type Engine } from "./engine.ts";
+import { DEFAULT_RUN_RULE } from "./run.ts";
 import { loadPlay } from "./validate.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -260,7 +261,9 @@ export function runAllTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919, on
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
-  const { intent: res, postHoc } = runAllTests(), passed = res.filter((r) => r.pass).length, passedX = postHoc.filter((r) => r.pass).length;
+  // --handoff=n21 --no-aim: N21의 스크립트와 겨냥점을 모르는 볼캐리어로 돌려 본다. --w-aim=2: 겨냥점 쪽 무게를 바꿔 본다 (N22의 견주는 측정. 기록은 쓰지 않는다)
+  const N21 = process.argv.includes("--handoff=n21"), NO_AIM = process.argv.includes("--no-aim"), W_AIM = process.argv.find((a) => a.startsWith("--w-aim="))?.slice(8), AIM_KIND = process.argv.find((a) => a.startsWith("--aim-kind="))?.slice(11), variant = N21 || NO_AIM || W_AIM !== undefined || AIM_KIND !== undefined;
+  const { intent: res, postHoc } = runAllTests(variant ? ruleEngine({ handoff: N21 ? "n21" : undefined, noAim: NO_AIM, ...(W_AIM !== undefined || AIM_KIND !== undefined ? { runRule: { ...DEFAULT_RUN_RULE, ...(W_AIM !== undefined ? { wAim: +W_AIM } : {}), ...(AIM_KIND ? { aimKind: AIM_KIND as any } : {}) } } : {}) }) : DEFAULT_ENGINE), passed = res.filter((r) => r.pass).length, passedX = postHoc.filter((r) => r.pass).length;
   const table = (rows: TestResult[]) => { console.log("| 번호 | 시험 | 결과 | 잰 값 |\n|---|---|---|---|"); for (const r of rows) console.log(`| ${r.id} | ${r.title} | ${r.pass ? "통과" : "**실패**"} | ${r.measured} |`); };
   const lines = (rows: TestResult[]) => { for (const r of rows) console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.id.padEnd(4)} ${r.title}  →  ${r.measured}`); };
   const md = process.argv.includes("--md");
@@ -268,6 +271,6 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
   console.log(`\n${passed} / ${res.length} 통과 (${(100 * passed / res.length).toFixed(0)}%)`);
   console.log("\n사후 추가 시험 (따로 센다):"); (md ? table : lines)(postHoc);
   console.log(`\n${passedX} / ${postHoc.length} 통과`);
-  if (!OLD_BACK) writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
+  if (!OLD_BACK && !variant) writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
     post_hoc: { passed: passedX, total: postHoc.length, tests: postHoc } }, null, 1) + "\n");
 }

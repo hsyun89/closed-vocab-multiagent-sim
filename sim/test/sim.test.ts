@@ -421,6 +421,11 @@ test("런: 볼캐리어는 정면이 막히면 열린 쪽으로 꺾는다", () =
   assert.ok(Math.abs(chooseHeading(c, [], DEFAULT_RUN_RULE).x) < 1e-9, "수비수가 없으면 직진");
   assert.ok(chooseHeading(c, [wall(0), wall(-1.5), wall(-3)], DEFAULT_RUN_RULE).x > 0.1, "왼쪽과 정면이 막히면 오른쪽");
   assert.ok(chooseHeading(c, [wall(0), wall(1.5), wall(3)], DEFAULT_RUN_RULE).x < -0.1, "오른쪽과 정면이 막히면 왼쪽");
+  // 겨냥점(N22): 겨냥점의 깊이에 닿기 전에는 그쪽으로 틀고, 지나면 겨냥점이 없을 때와 같다. 겨냥점을 주지 않으면 달라지지 않는다
+  const back = { ...c, pos: { x: c.pos.x, y: -4 } };
+  assert.ok(chooseHeading(back, [], DEFAULT_RUN_RULE, -Infinity, Infinity, { x: c.pos.x + 4, y: 0 }).x > 0.1, "겨냥점이 오른쪽이면 오른쪽으로");
+  assert.ok(chooseHeading(back, [], DEFAULT_RUN_RULE, -Infinity, Infinity, { x: c.pos.x - 4, y: 0 }).x < -0.1, "겨냥점이 왼쪽이면 왼쪽으로");
+  assert.deepEqual(chooseHeading({ ...c, pos: { x: c.pos.x, y: 0.5 } }, [wall(0)], DEFAULT_RUN_RULE, -Infinity, Infinity, { x: c.pos.x + 4, y: 0 }), chooseHeading({ ...c, pos: { x: c.pos.x, y: 0.5 } }, [wall(0)], DEFAULT_RUN_RULE), "겨냥점의 깊이를 지나면 같다");
 });
 
 test("런: 블로커와 붙은 수비수는 나아가지 못하고, 블로커가 없으면 볼캐리어에게 다가간다", () => {
@@ -542,21 +547,23 @@ test("스킴 블로킹: 모두 man이면 가까운 짝부터 맺는 이전 배�
 });
 
 test("스킴 블로킹: 좌우를 뒤집은 런 작전은 거울상으로 실행된다 (존, 넓은 존, 풀이 있는 갭)", () => {
-  const opt = { setup, duration: 12, limits };
+  // 자리의 허용 오차는 1e-4야드. 제자리에서 곧게 가속하는 선수는 stepTowardVelocity가 반올림 오차를 1e-5야드까지 키운다 (목표 속도가 지금 속도보다 훨씬 클 때
+  // 옆 가속이 방향의 오차를 (목표 속도 ÷ 지금 속도 − 1)배로 되먹인다). 볼캐리어가 0.3~0.5초 서 있다가 떠나는 N22의 스크립트에서 드러났고, 좌우의 차이가 아니다 (야드는 끝자리까지 같다).
+  const opt = { setup, duration: 12, limits }, EPS = 1e-4;
   for (const name of ["inside_zone", "outside_zone", "power"]) for (const def of ["defense_cover3", "defense_cover2", "defense_man_free"]) for (let seed = 1; seed <= 8; seed++) {
     const a = simulateRunPlay(example(name), example(def), { ...opt, seed }), b = simulateRunPlay(mirrorPlay(example(name)), mirrorPlay(example(def)), { ...opt, seed });
     assert.ok(Math.abs(a.gain - b.gain) < 1e-6 && a.ended === b.ended && a.endTime === b.endTime, `${name} 대 ${def}, 시드 ${seed}: ${a.gain.toFixed(3)} 대 ${b.gain.toFixed(3)}`);
     for (const [pa, pb] of [[a.players, b.players], [a.defenders, b.defenders]]) for (const p of pa) {
       const q = pb.find((x) => x.slot === p.slot)!;
       for (const k of [10, 20, p.frames.length - 1]) { const fa = p.frames[Math.min(k, p.frames.length - 1)].pos, fb = q.frames[Math.min(k, q.frames.length - 1)].pos;
-        assert.ok(Math.abs(fa.x - setup.ballX + (fb.x - setup.ballX)) < 1e-6 && Math.abs(fa.y - fb.y) < 1e-6, `${name} 대 ${def}, 시드 ${seed}, ${p.slot}, 프레임 ${k}`); }
+        assert.ok(Math.abs(fa.x - setup.ballX + (fb.x - setup.ballX)) < EPS && Math.abs(fa.y - fb.y) < EPS, `${name} 대 ${def}, 시드 ${seed}, ${p.slot}, 프레임 ${k}`); }
     }
   }
 });
 
 test("스킴 블로킹: 존은 플레이 쪽으로 흐르고, Power의 백사이드 가드는 센터를 넘어간다", () => {
   const opt = { setup, duration: 12, limits }, c3 = example("defense_cover3");
-  const dx = (name: string, slot: string, t: number) => { const xs = Array.from({ length: 40 }, (_, k) => simulateRunPlay(example(name), c3, { ...opt, seed: 500 + k })).filter((r) => r.endTime >= t).map((r) => { const f = r.players.find((p) => p.slot === slot)!.frames; return f[Math.round(t / 0.1)].pos.x - f[0].pos.x; }); return xs.reduce((s, x) => s + x, 0) / xs.length; };
+  const dx = (name: string, slot: string, t: number) => { const xs = Array.from({ length: 40 }, (_, k) => simulateRunPlay(example(name), c3, { ...opt, seed: 500 + k })).map((r) => r.players.find((p) => p.slot === slot)!.frames).filter((f) => f.length > Math.round(t / 0.1)).map((f) => f[Math.round(t / 0.1)].pos.x - f[0].pos.x); return xs.reduce((s, x) => s + x, 0) / xs.length; };
   for (const s of ["LT", "LG", "C", "RG", "RT"]) assert.ok(dx("outside_zone", s, 1.0) > 0.5, `Outside Zone의 ${s}는 1초에 오른쪽으로 ${dx("outside_zone", s, 1.0).toFixed(2)}야드`);
   assert.ok(dx("power", "LG", 2.0) > 3, `Power의 LG는 2초에 오른쪽으로 ${dx("power", "LG", 2.0).toFixed(2)}야드`);
   assert.ok(dx("power", "RG", 1.0) < 0.5, "Power의 플레이사이드 가드는 옆으로 흐르지 않는다");

@@ -27,7 +27,7 @@ const defs = DEFENSE_BUNDLE.filter((d) => !d.heldOut), rows: { formation: string
 for (const f of forms) for (const c of CONCEPTS.filter((x) => x.step === 2 || x.step === 3)) { // 기준을 적을 때 정한 세 런 (Inside Zone, Outside Zone, Power)
   const play = runPlayOf(c, f);
   for (const d of defs) {
-    const { input } = runInputOf(play, buildDefense(d, play, SETUP), { setup: SETUP, limits: LIMITS, runRule: rule, schemeRule, schemeBlocking: true });
+    const { input } = runInputOf(play, buildDefense(d, play, SETUP), { setup: SETUP, limits: LIMITS, runRule: rule, schemeRule, schemeBlocking: true, ...(arg("handoff") === "n21" ? { handoff: "n21" as const } : {}), noAim: process.argv.includes("--no-aim") });
     const start = assignSchemeBlocks(input.blockers.map((b) => ({ pos: b.pos, role: b.role ?? { scheme: "man", dir: 1 } })), input.defenders.map((q) => ({ pos: q.pos, cls: q.cls })), schemeRule).map((s) => s.target);
     const fixed = (a: number[]): RunInput => ({ ...input, fixedTargets: a }), score = (a: number[]) => Math.abs(lossOf(fixed(a), rule, SEARCH_SEEDS, SEARCH_BASE) - TARGET);
     let best = [...start], bs = score(best), evals = 1;

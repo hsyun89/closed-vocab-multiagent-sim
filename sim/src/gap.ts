@@ -17,13 +17,13 @@ import { DEFAULT_RUN_RULE, simulateRun, type BlockRole, type RunInput, type RunR
 import { limits, mean, quantile } from "./realroutes.ts";
 import { rng } from "./protection.ts";
 import { HANDOFF_ACCEL, legacyHandoffScript } from "./runplay.ts";
-import { handoffScript } from "./handoff.ts";
+import { handoffScript, handoffScriptN21 } from "./handoff.ts";
 import { buildDefense, CONCEPTS, DEFENSE_BUNDLE_V2, formationPlayers, type DefenseSpec, type FormationName, type RunConcept } from "./bundle.ts";
 import { resolveAlignments } from "./field.ts";
 import { matchupOf } from "./matchup.ts";
 
 export interface Spot { pos: string; p: Vec } // 공 기준 좌표 (x 오른쪽 +, y 공격 방향 +)
-export interface Scene { off: Spot[]; carrier: Vec; ballX: number } // 볼캐리어와 쿼터백을 뺀 공격수, 볼캐리어의 출발점, 왼쪽 사이드라인에서 공까지
+export interface Scene { off: Spot[]; carrier: Vec; ballX: number; shotgun: boolean } // 볼캐리어와 쿼터백을 뺀 공격수, 볼캐리어의 출발점, 왼쪽 사이드라인에서 공까지, 쿼터백이 샷건(피스톨도)에 섰는가
 const POS = (p: string) => (p === "OT" ? "T" : p === "OG" ? "G" : p), isOl = (s: Spot) => GROUP[s.pos] === "OL";
 const conceptBy = (name: string) => CONCEPTS.find((c) => c.name === name)!;
 
@@ -34,7 +34,9 @@ export function conceptOf(pl: LabPlay, wide: number): { concept: RunConcept; dir
   const dir = g === "other" ? Math.sign(pl.car[h].x - pl.car[0].x) || 1 : Math.sign(pl.lab.direction!) || 1;
   return { concept: conceptBy(g === "zone_narrow" ? "Inside Zone" : g === "zone_wide" ? "Outside Zone" : g === "gap" ? "Power" : "Base"), dir };
 }
-export const realScene = (pl: LabPlay): Scene => ({ off: pl.off.map((o) => ({ pos: o.pos, p: o.p[0] })), carrier: pl.car[0], ballX: -pl.s.left });
+/** 실제 런의 쿼터백의 자리는 자료의 대형 표시에서 읽는다 (자료에 쿼터백의 궤적이 없다). */
+export const isShotgun = (pl: LabPlay) => pl.s.formation === "SHOTGUN" || pl.s.formation === "PISTOL";
+export const realScene = (pl: LabPlay): Scene => ({ off: pl.off.map((o) => ({ pos: o.pos, p: o.p[0] })), carrier: pl.car[0], ballX: -pl.s.left, shotgun: isShotgun(pl) });
 
 /** 칸의 대형 셋 중 이 런의 대형에 맞는 것. 강한 쪽은 타이트엔드가 붙은 쪽(샷건은 러닝백이 선 쪽의 반대: 칸의 틀이 러닝백을 플레이의 반대쪽에 세운다. N20의 L4는 2026-12-15까지의 틀, 곧 러닝백이 선 쪽으로 쟀다). 맞는 것이 없으면 null. */
 export function templateOf(pl: LabPlay): { name: FormationName; strong: number } | null {
@@ -47,7 +49,7 @@ export function templateOf(pl: LabPlay): { name: FormationName; strong: number }
 }
 export function templateScene(t: { name: FormationName; strong: number }, ballX: number): Scene {
   const ps = formationPlayers(t.name, t.strong), setup = { ballX, losY: 30 }, al = resolveAlignments({ formation: { players: ps } } as Play, setup), rel = (slot: string): Vec => ({ x: al.get(slot)!.x - ballX, y: al.get(slot)!.y - 30 });
-  return { off: ps.filter((p) => p.slot !== "QB" && p.slot !== "F").map((p) => ({ pos: p.position, p: rel(p.slot) })), carrier: rel("F"), ballX };
+  return { off: ps.filter((p) => p.slot !== "QB" && p.slot !== "F").map((p) => ({ pos: p.position, p: rel(p.slot) })), carrier: rel("F"), ballX, shotgun: t.name === "gun_2x2" };
 }
 
 /** 런의 겨냥점 (플레이 쪽 가드나 태클에서 잰다. runInputOf가 작전의 aimPoint에서 얻는 점과 같다). */
@@ -57,8 +59,10 @@ export function aimOf(sc: Scene, c: RunConcept, dir: number): Vec {
 }
 /** 2026-12-15까지의 칸의 방식의 볼캐리어: 제자리에서 출발해 겨냥점으로 HANDOFF_TIME 동안 달린다 (runplay.ts의 legacyHandoffScript. N20의 숫자는 이것으로 쟀다). */
 export const scriptCarrier = (sc: Scene, c: RunConcept, dir: number, rule: RunRule = DEFAULT_RUN_RULE, accel = HANDOFF_ACCEL): Vec[] => legacyHandoffScript(sc.carrier, aimOf(sc, c, dir), limits.S, rule, accel);
-/** 지금의 칸의 방식의 볼캐리어 (handoff.ts. N21). */
-export const scriptCarrierV2 = (sc: Scene, c: RunConcept, dir: number): Vec[] => handoffScript(sc.carrier, aimOf(sc, c, dir), 0);
+/** N21의 칸의 방식의 볼캐리어 (handoff.ts의 handoffScriptN21). */
+export const scriptCarrierV2 = (sc: Scene, c: RunConcept, dir: number): Vec[] => handoffScriptN21(sc.carrier, aimOf(sc, c, dir), 0);
+/** 지금의 칸의 방식의 볼캐리어 (handoff.ts. N22). */
+export const scriptCarrierV3 = (sc: Scene, c: RunConcept, dir: number): Vec[] => handoffScript(sc.carrier, aimOf(sc, c, dir), 0, { shotgun: sc.shotgun, lim: limits.S });
 /** 실제 핸드오프 때의 속도(중앙값 4.54 yd/s)를 내는 가속 계수. 실제 런의 속도에서만 골랐다 (그때 간 거리는 3.2야드, 실제 3.1). */
 export const REAL_SPEED_ACCEL = 0.61;
 const arcOf = (path: Vec[]) => path.reduce<number[]>((s, p, i) => (i ? [...s, s[i - 1] + Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y)] : [0]), []);
@@ -106,7 +110,8 @@ export function ruleDefense(spec: DefenseSpec, sc: Scene): { pos: Vec; position:
   return def.formation.players.map((p) => ({ pos: { x: p.align.dx, y: p.align.dy + y0 }, position: p.position }));
 }
 
-export interface Variant { name: string; carrier: "real" | "script" | "script_fast" | "script_v2" | "path_real_speed_script" | "path_script_speed_real"; roles: "label" | "concept"; defense: "real" | "rule"; offense: "real" | "template" }
+/** aim: 엔진의 볼캐리어에게 틀의 겨냥점을 주는가 (N22). */
+export interface Variant { name: string; carrier: "real" | "script" | "script_fast" | "script_v2" | "script_v3" | "path_real_speed_script" | "path_script_speed_real"; roles: "label" | "concept"; defense: "real" | "rule"; offense: "real" | "template"; aim?: boolean }
 export const VARIANTS: Variant[] = [
   { name: "L0 실제 그대로", carrier: "real", roles: "label", defense: "real", offense: "real" },
   { name: "A 볼캐리어만 칸의 방식", carrier: "script", roles: "label", defense: "real", offense: "real" },
@@ -131,6 +136,14 @@ export const V2_VARIANTS: Variant[] = [
   { name: "L3n 볼캐리어(고친 스크립트), 역할, 수비", carrier: "script_v2", roles: "concept", defense: "rule", offense: "real" },
   { name: "L4n 넷 모두 (고친 스크립트)", carrier: "script_v2", roles: "concept", defense: "rule", offense: "template" },
 ];
+/** 고친 스크립트(N22)와 겨냥점을 아는 볼캐리어로 바꿔 끼운 것. */
+export const V3_VARIANTS: Variant[] = [
+  { name: "L0a 실제 그대로 + 겨냥점", carrier: "real", roles: "label", defense: "real", offense: "real", aim: true },
+  { name: "Bn 볼캐리어만 고친 스크립트 + 겨냥점", carrier: "script_v3", roles: "label", defense: "real", offense: "real", aim: true },
+  { name: "Bn0 볼캐리어만 고친 스크립트 (겨냥점 없음)", carrier: "script_v3", roles: "label", defense: "real", offense: "real" },
+  { name: "L3b 볼캐리어(고친 스크립트 + 겨냥점), 역할, 수비", carrier: "script_v3", roles: "concept", defense: "rule", offense: "real", aim: true },
+  { name: "L4b 넷 모두 (고친 스크립트 + 겨냥점)", carrier: "script_v3", roles: "concept", defense: "rule", offense: "template", aim: true },
+];
 /** 이 런을 이 방식으로 바꿔 끼운 입력. 만들 수 없으면(표시가 없음, 맞는 수비나 대형이 없음) null. */
 export function inputOf(pl: LabPlay, v: Variant, wide: number): RunInput | null {
   const k = conceptOf(pl, wide); if (!k) return null;
@@ -138,11 +151,11 @@ export function inputOf(pl: LabPlay, v: Variant, wide: number): RunInput | null 
   const sc = tpl ? templateScene(tpl, -pl.s.left) : realScene(pl);
   const spec = v.defense === "rule" ? specOf(pl) : null; if (v.defense === "rule" && !spec) return null;
   const roles = v.roles === "concept" ? conceptRoles(sc, k.concept, k.dir) : rolesOf(pl, { scheme: true, wide });
-  const carrierScript = v.carrier === "real" ? pl.car.slice(0, pl.s.handoff + 1) : v.carrier === "script" ? scriptCarrier(sc, k.concept, k.dir) : v.carrier === "script_fast" ? scriptCarrier(sc, k.concept, k.dir, DEFAULT_RUN_RULE, REAL_SPEED_ACCEL) : v.carrier === "script_v2" ? scriptCarrierV2(sc, k.concept, k.dir) : hybridCarrier(pl, sc, k.concept, k.dir, v.carrier);
+  const carrierScript = v.carrier === "real" ? pl.car.slice(0, pl.s.handoff + 1) : v.carrier === "script" ? scriptCarrier(sc, k.concept, k.dir) : v.carrier === "script_fast" ? scriptCarrier(sc, k.concept, k.dir, DEFAULT_RUN_RULE, REAL_SPEED_ACCEL) : v.carrier === "script_v2" ? scriptCarrierV2(sc, k.concept, k.dir) : v.carrier === "script_v3" ? scriptCarrierV3(sc, k.concept, k.dir) : hybridCarrier(pl, sc, k.concept, k.dir, v.carrier);
   return { carrierScript, carrierLim: limits.S,
     blockers: sc.off.map((s, i) => ({ pos: s.p, lim: limOf(s.pos), role: roles[i] })),
     defenders: spec ? ruleDefense(spec, sc).map((d) => ({ pos: d.pos, lim: limOf(d.position), cls: clsOf(d.position) })) : pl.def.map((d) => ({ pos: d.p[0], lim: d.lim, cls: d.cls })),
-    goalY: pl.s.to_goal, xMin: pl.s.left, xMax: pl.s.right };
+    goalY: pl.s.to_goal, xMin: pl.s.left, xMax: pl.s.right, ...(v.aim ? { aim: aimOf(sc, k.concept, k.dir) } : {}) };
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/gap.ts")) {

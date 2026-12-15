@@ -32,13 +32,15 @@ export interface RuleEngineOptions extends Pick<PassPlayOptions, "manRule" | "zo
   carrierPolicy?: CarrierPolicy;
   /** 손으로 그린 런에서 핸드오프까지 볼캐리어의 가속 계수 (없으면 runplay.ts의 HANDOFF_ACCEL). 진단용 (N20) */
   handoffAccel?: number;
+  /** "n21"이면 N21의 핸드오프 스크립트, noAim이면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21의 숫자를 다시 내는 데 쓴다) */
+  handoff?: "n21"; noAim?: boolean;
 }
 /** 지금의 후보: 코치가 읽을 수 있는 규칙에 데이터로 값을 맞춘 엔진. 값을 주지 않으면 코드의 기본값(= params/)을 쓴다. */
 export function ruleEngine(opt: RuleEngineOptions = {}): Engine {
   const runRule = opt.runRule ?? DEFAULT_RUN_RULE, schemeRule = opt.schemeRule ?? DEFAULT_SCHEME_RULE, scheme = opt.schemeBlocking ?? true;
   return {
     name: opt.name ?? "rules",
-    runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy, handoffAccel: opt.handoffAccel }),
+    runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy, handoffAccel: opt.handoffAccel, handoff: opt.handoff, noAim: opt.noAim }),
     passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, manRule: opt.manRule, zoneRule: opt.zoneRule, ballRule: opt.ballRule, qbRule: opt.qbRule, rushRule: opt.rushRule, seed }),
     runFromSnap: (inp, seed) => simulateRun({ ...inp, schemeRule, carrierPolicy: opt.carrierPolicy, blockers: scheme ? inp.blockers : inp.blockers.map((b) => ({ ...b, role: undefined })) }, runRule, 12, seed === undefined ? undefined : rng(seed)),
   };

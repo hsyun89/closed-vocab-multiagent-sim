@@ -21,6 +21,8 @@ export interface RunRule {
   chaseSpeed: number;    // 볼캐리어가 스크리미지 라인을 넘은 뒤의 추격 속도 (최고 속도에 곱하는 값)
   contact: number;       // 블로커가 이 거리 안에서 앞을 막고 있으면 붙은 것으로 본다(야드)
   engagedSpeed: number;  // 붙어 있는 수비수의 속도 상한(yd/s)
+  wAim?: number;         // 겨냥점의 항의 무게 (N22). 기본 1
+  aimKind?: AimKind;     // 겨냥점의 항의 꼴 (N22). lane: 줄로 당기기, miss: 빗나갈 거리의 벌점, line: 미리 적었다가 버린 식 (전진 대신 겨냥점으로 가는 방향)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
   shedRate: number;      // 붙어 있는 1초마다 블로커를 벗겨 낼 확률 비율(1/초)
   blockCarry: number;    // 붙어 있는 수비수가 블로커의 움직임에 끌려가는 정도 (0이면 제자리, 1이면 블로커와 같은 속도)
@@ -33,6 +35,8 @@ export interface RunRule {
   tackleRate: number;    // 접촉 중인 수비수 한 명이 1초마다 볼캐리어를 쓰러뜨릴 확률 비율(1/초)
 }
 
+export type AimKind = "lane" | "miss" | "line";
+export const DEFAULT_AIM_KIND: AimKind = "miss"; // 맞추는 절반에서 고름 (N22): 실제 런의 야드와 0야드 이하를 바꾸지 않고 의도 시험의 R2, R4를 통과하는 것
 export const DEFAULT_RUN_RULE: RunRule = {
   look: 2, sigma: 2.5, wThreat: 2, wInertia: 4.5, wBlocked: 0.4, carrierAccel: 0.2, carrierSpeed: 0.6,
   readDelay: {"front":0.4,"lb":0.5,"back":1.1}, leadGain: {"front":1.6,"lb":1.6,"back":1.6}, pursuitSpeed: {"front":0.5,"lb":0.6,"back":0.4}, chaseSpeed: 0.7,
@@ -45,14 +49,28 @@ export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; e
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const TURNS = Array.from({ length: 13 }, (_, i) => ((i - 6) * 10 * Math.PI) / 180); // 지금 달리는 방향 기준 -60도 ~ +60도
 
-/** 볼캐리어가 고를 방향. 지금 달리는 방향에서 좌우 60도 안의 후보마다 "전진 + 방향 유지 - 수비수의 위협"을 매긴다. x는 좌우, y는 공격 방향. */
-export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule, xMin = -Infinity, xMax = Infinity): Vec {
+/**
+ * 볼캐리어가 고를 방향. 지금 달리는 방향에서 좌우 60도 안의 후보마다 "전진 + 방향 유지 - 수비수의 위협"을 매긴다. x는 좌우, y는 공격 방향.
+ * aim(작전의 겨냥점)을 주면, 볼캐리어가 겨냥점의 깊이에 닿기 전까지는 "전진" 대신 "겨냥점 쪽으로 가는 정도"를 매긴다 (N22. 무게는 전진과 같은 1).
+ * 겨냥점이 look보다 가까우면 look만큼 앞에 있는 것으로 본다 (바로 옆의 점을 향해 옆으로 꺾지 않게). 겨냥점의 깊이를 지나면 aim이 없을 때와 같다.
+ */
+export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule, xMin = -Infinity, xMax = Infinity, aim?: Vec): Vec {
   const speed = Math.hypot(c.vel.x, c.vel.y), tau = rule.look / Math.max(speed, 3);
   const h0 = speed > 0.5 ? Math.atan2(c.vel.x, c.vel.y) : 0;
   let best = { x: Math.sin(h0), y: Math.cos(h0) }, bestScore = -Infinity;
+  // 겨냥점의 항 (N22). 겨냥점의 깊이에 닿기 전에만 쓴다. 전진의 항은 그대로 두고, 겨냥점의 줄 위에서는 0이 되는 항을 더한다
+  const w = rule.wAim ?? 1, kind = aim && c.pos.y < aim.y ? rule.aimKind ?? DEFAULT_AIM_KIND : undefined;
+  const forward = (dir: Vec): number => {
+    if (!kind) return dir.y;
+    const a = aim!;
+    if (kind === "lane") return dir.y + w * dir.x * Math.max(-1, Math.min(1, (a.x - c.pos.x) / rule.look));
+    if (kind === "miss") return dir.y - w * Math.min(2, Math.abs(c.pos.x + (dir.x / Math.max(dir.y, 0.2)) * (a.y - c.pos.y) - a.x) / rule.look);
+    const ax = a.x - c.pos.x, ay = Math.max(a.y - c.pos.y, rule.look), n = Math.hypot(ax, ay); // "line": 미리 적었다가 버린 식. 전진 대신 겨냥점으로 가는 곧은 방향
+    return (w * (dir.x * ax + dir.y * ay)) / n;
+  };
   for (const a of TURNS) {
     const dir = { x: Math.sin(h0 + a), y: Math.cos(h0 + a) }, p = { x: c.pos.x + dir.x * rule.look, y: c.pos.y + dir.y * rule.look };
-    let score = dir.y + rule.wInertia * Math.cos(a);
+    let score = forward(dir) + rule.wInertia * Math.cos(a);
     for (const d of defenders) {
       const q = { x: d.pos.x + d.vel.x * tau, y: d.pos.y + d.vel.y * tau };
       score -= rule.wThreat * (d.engaged ? rule.wBlocked : 1) * Math.exp(-dist(p, q) / rule.sigma);
@@ -73,8 +91,9 @@ export function turned(c: Mover, turn: number): Vec {
   return { x: Math.sin(h + turn), y: Math.cos(h + turn) };
 }
 
-/** dir를 주면 방향을 고르지 않고 그쪽으로 달린다. */
-export function stepCarrier(c: Mover, defenders: RunDefender[], rule: RunRule, dt: number, xMin?: number, xMax?: number, drag = 1, dir: Vec = chooseHeading(c, defenders, rule, xMin, xMax)): void {
+/** dir를 주면 방향을 고르지 않고 그쪽으로 달린다. aim은 chooseHeading에 넘기는 작전의 겨냥점. */
+export function stepCarrier(c: Mover, defenders: RunDefender[], rule: RunRule, dt: number, xMin?: number, xMax?: number, drag = 1, dir0?: Vec, aim?: Vec): void {
+  const dir = dir0 ?? chooseHeading(c, defenders, rule, xMin, xMax, aim);
   const sp = c.lim.vMax * rule.carrierSpeed * drag;
   const next = stepTowardVelocity(c.pos, c.vel, { x: dir.x * sp, y: dir.y * sp }, c.lim, rule.carrierAccel, dt);
   c.pos = next.pos; c.vel = next.vel;
@@ -328,6 +347,7 @@ export interface RunInput {
   defenders: { pos: Vec; lim: MotionLimits; cls: DefClass }[];
   xMin?: number; xMax?: number; goalY?: number;
   schemeRule?: SchemeRule;
+  aim?: Vec;              // 작전의 겨냥점 (스크리미지 라인 기준 좌표). 주면 볼캐리어가 공을 받은 뒤 겨냥점의 깊이에 닿기 전까지 그쪽을 향한다 (N22). 실제 스냅을 돌리는 길은 주지 않는다
   carrierPolicy?: CarrierPolicy; // 볼캐리어의 방향 고르기를 바꿔 끼운다 (없으면 chooseHeading)
   fixedTargets?: number[]; // 진단용: 블로커마다 맡을 수비수를 정해 준다 (-1은 아무도 맡지 않고 제자리). 주면 스킴의 움직임 없이 모두 그 수비수만 따라가 막는다
 }
@@ -357,7 +377,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
         c.vel = { x: (b.x - a.x) / 0.1, y: (b.y - a.y) / 0.1 }; c.pos = p;
       } else {
         if (inp.carrierPolicy && j === 0) policyDir = turned(c, inp.carrierPolicy(c, ds, bs.map((b) => b.pos), inp.xMin ?? -Infinity, inp.xMax ?? Infinity));
-        stepCarrier(c, ds, rule, dt, inp.xMin, inp.xMax, touching > 0 ? rule.contactDrag : 1, policyDir);
+        stepCarrier(c, ds, rule, dt, inp.xMin, inp.xMax, touching > 0 ? rule.contactDrag : 1, policyDir, inp.aim);
       }
       const bpos = bs.map((b) => b.pos);
       const bvel = bs.map((b) => b.vel);

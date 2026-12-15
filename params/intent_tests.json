@@ -4,7 +4,7 @@
   "run": 1000,
   "pass": 400
  },
- "passed": 13,
+ "passed": 16,
  "total": 27,
  "tests": [
   {
@@ -16,8 +16,8 @@
   {
    "id": "R2",
    "title": "겨냥점을 3야드 옮기면 구멍이 따라간다",
-   "pass": false,
-   "measured": "넘는 지점 중앙값이 -0.6야드 오른쪽으로"
+   "pass": true,
+   "measured": "넘는 지점 중앙값이 3.2야드 오른쪽으로"
   },
   {
    "id": "R3",
@@ -28,8 +28,8 @@
   {
    "id": "R4",
    "title": "Outside Zone은 더 바깥으로 달린다",
-   "pass": false,
-   "measured": "넘는 지점 중앙값이 -1.2야드 바깥"
+   "pass": true,
+   "measured": "넘는 지점 중앙값이 3.6야드 바깥"
   },
   {
    "id": "R5",
@@ -41,37 +41,37 @@
    "id": "R6",
    "title": "Power에서 반대쪽 가드가 풀한다",
    "pass": true,
-   "measured": "2.0초까지 이어진 플레이 937개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
+   "measured": "2.0초까지 이어진 플레이 823개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
   },
   {
    "id": "R7",
    "title": "Power에서 풀한 가드가 엔드를 킥아웃한다",
    "pass": true,
-   "measured": "RE에 가장 가까운 블로커가 LG인 시드 97%"
+   "measured": "RE에 가장 가까운 블로커가 LG인 시드 92%"
   },
   {
    "id": "R8",
    "title": "Power의 구멍은 다운 블록과 킥아웃 사이",
    "pass": true,
-   "measured": "넘는 지점 중앙값 +5.0야드"
+   "measured": "넘는 지점 중앙값 +3.8야드"
   },
   {
    "id": "R9",
    "title": "박스에 수비수를 더 넣으면 덜 나간다",
    "pass": false,
-   "measured": "평균 야드가 0.3야드 줄어듦"
+   "measured": "평균 야드가 0.2야드 줄어듦"
   },
   {
    "id": "R10",
    "title": "Inside Zone 대 Cover 1은 보통의 런",
-   "pass": false,
-   "measured": "평균 6.1야드, 10야드 이상 25%"
+   "pass": true,
+   "measured": "평균 5.0야드, 10야드 이상 14%"
   },
   {
    "id": "R11",
    "title": "블록 임무를 지운 가드는 막지 않는다",
    "pass": false,
-   "measured": "평균 야드가 0.0야드 줄어듦"
+   "measured": "평균 야드가 -0.3야드 줄어듦"
   },
   {
    "id": "P1",
@@ -171,26 +171,26 @@
   }
  ],
  "post_hoc": {
-  "passed": 0,
+  "passed": 2,
   "total": 3,
   "tests": [
    {
     "id": "X1",
     "title": "Inside Zone: 백필드에서 지나치게 자주 잡히지 않는다",
-    "pass": false,
-    "measured": "0야드 이하: Cover 3 47%, Cover 2 25%, Cover 1 20%"
+    "pass": true,
+    "measured": "0야드 이하: Cover 3 16%, Cover 2 10%, Cover 1 11%"
    },
    {
     "id": "X2",
     "title": "Outside Zone: 백필드에서 지나치게 자주 잡히지 않는다",
-    "pass": false,
-    "measured": "0야드 이하: Cover 3 18%, Cover 2 32%, Cover 1 29%"
+    "pass": true,
+    "measured": "0야드 이하: Cover 3 13%, Cover 2 18%, Cover 1 15%"
    },
    {
     "id": "X3",
     "title": "Power: 백필드에서 지나치게 자주 잡히지 않는다",
     "pass": false,
-    "measured": "0야드 이하: Cover 3 33%, Cover 2 12%, Cover 1 14%"
+    "measured": "0야드 이하: Cover 3 44%, Cover 2 11%, Cover 1 11%"
    }
   ]
  }

@@ -12,10 +12,13 @@ type P = Play["formation"]["players"][number];
 const OL: P[] = [
   { slot: "C", position: "C", align: { anchor: "ball", dx: 0, dy: 0 } }, { slot: "LG", position: "G", align: { anchor: "ball", dx: -1.5, dy: 0 } }, { slot: "RG", position: "G", align: { anchor: "ball", dx: 1.5, dy: 0 } },
   { slot: "LT", position: "T", align: { anchor: "ball", dx: -3, dy: -0.5 } }, { slot: "RT", position: "T", align: { anchor: "ball", dx: 3, dy: -0.5 } }];
-/** 대형의 선수들. strong(+1 오른쪽, -1 왼쪽)은 타이트엔드가 붙는 쪽이다. 볼캐리어의 slot은 늘 "F". */
-export function formationPlayers(name: FormationName, strong = 1): P[] {
+/** 샷건에서 러닝백이 쿼터백 옆 어디에 서는가. "across"(기본): 강한 쪽의 반대 2.5야드. 실제 샷건 런의 80%가 플레이의 반대쪽에서 출발하고 그 자리의 중앙값이 2.5야드다 (N21, params/run_handoff.json).
+ *  "play_side": 2026-12-15까지의 틀 (강한 쪽 1.5야드. 실제 샷건 런의 9%). 견주는 측정에만 쓴다. */
+export type GunBack = "across" | "play_side";
+/** 대형의 선수들. strong(+1 오른쪽, -1 왼쪽)은 타이트엔드가 붙는 쪽이다 (샷건은 타이트엔드가 없고 런의 틀에서는 플레이의 방향이다). 볼캐리어의 slot은 늘 "F". */
+export function formationPlayers(name: FormationName, strong = 1, gunBack: GunBack = "across"): P[] {
   const s = strong, T = s > 0 ? "RT" : "LT";
-  if (name === "gun_2x2") return [...OL, { slot: "QB", position: "QB", align: { anchor: "ball", dx: 0, dy: -5 } }, { slot: "F", position: "RB", align: { anchor: "slot", anchorSlot: "QB", dx: 1.5 * s, dy: 0 } },
+  if (name === "gun_2x2") return [...OL, { slot: "QB", position: "QB", align: { anchor: "ball", dx: 0, dy: -5 } }, { slot: "F", position: "RB", align: { anchor: "slot", anchorSlot: "QB", dx: (gunBack === "across" ? -2.5 : 1.5) * s, dy: 0 } },
     { slot: "X", position: "WR", align: { anchor: "numbers_left", dx: 0, dy: 0 } }, { slot: "H", position: "WR", align: { anchor: "slot", anchorSlot: "LT", dx: -6, dy: -1 } },
     { slot: "Y", position: "WR", align: { anchor: "slot", anchorSlot: "RT", dx: 6, dy: -1 } }, { slot: "Z", position: "WR", align: { anchor: "numbers_right", dx: 0, dy: 0 } }];
   const te: P = { slot: "Y", position: "TE", align: { anchor: "slot", anchorSlot: T, dx: 1.5 * s, dy: 0 } };
@@ -37,8 +40,8 @@ export const CONCEPTS: RunConcept[] = [
 ];
 const FLIP: Record<string, string> = { RG: "LG", RT: "LT", LG: "RG", LT: "RT", C: "C" };
 /** 런 작전 하나: 대형, 런의 종류, 방향(+1 오른쪽). 라인맨과 붙은 타이트엔드는 스킴대로, 나머지는 가까운 수비수를 막는다. gun_2x2의 오른쪽 플레이는 examples/의 작전과 같다. */
-export function runPlayOf(c: RunConcept, formation: FormationName, dir = 1): Play {
-  const players = formationPlayers(formation, dir), d = dir > 0 ? "right" : "left";
+export function runPlayOf(c: RunConcept, formation: FormationName, dir = 1, gunBack: GunBack = "across"): Play {
+  const players = formationPlayers(formation, dir, gunBack), d = dir > 0 ? "right" : "left";
   const assignments: { slot: string; task: Task }[] = players.filter((p) => p.slot !== "QB").map((p) => p.slot === "F"
     ? { slot: "F", task: { kind: "carry", aimPoint: { anchor: "slot", anchorSlot: dir > 0 ? c.aim.anchorSlot : FLIP[c.aim.anchorSlot], dx: c.aim.dx * dir, dy: 0 }, allowCutback: c.cutback } as Task }
     : { slot: p.slot, task: { kind: "block", scheme: c.kinds?.[p.slot] ?? (p.position === "WR" || p.position === "FB" ? "man" : c.scheme), direction: p.position === "WR" || (p.position === "FB" && !c.kinds?.[p.slot]) ? "none" : d } as Task });

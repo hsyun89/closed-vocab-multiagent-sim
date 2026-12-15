@@ -4,7 +4,8 @@
 // 2026-12-15부터: --bundle=v2는 다시 짠 수비 묶음(DEFENSE_BUNDLE_V2)을 쓰고, 통과 범위를 매치업(박스의 수비수 − 블로커, matchup.ts)에 따라 달리한다. --band=flat이면 예전의 5~30%.
 //   기본(--bundle 없음)은 예전 묶음과 5~30%이고, 그래프에 적힌 예전 명령이 같은 값을 낸다.
 // 사용법: node src/cells.ts [--bundle=v2] [--band=flat|matchup] [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--shared-constants=10,3,2] [--engage-assigned] [--seeds=300] [--seed-bases=7919,100000] [--jitter=0.1] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--handoff-accel=0.61] [--out=파일]
-//   --handoff-accel: 핸드오프까지 볼캐리어의 가속 계수를 바꿔 본다 (기본은 runplay.ts의 0.35. N20의 진단용이고 기록된 엔진은 바꾸지 않는다)
+//   --handoff-accel: 2026-12-15까지의 핸드오프 스크립트를 그 가속 계수로 쓴다 (N19와 N20의 숫자는 --handoff-accel=0.35 --gun-back=play_side로 다시 나온다). 주지 않으면 handoff.ts의 스크립트 (N21)
+//   --gun-back=play_side: 샷건의 러닝백을 2026-12-15까지의 틀처럼 플레이 쪽 1.5야드에 세운다 (기본은 반대쪽 2.5야드. bundle.ts)
 //   --jitter: 시드마다 수비수의 자리를 좌우와 앞뒤로 그만큼(야드, 고른 분포)까지 흔든다. 손으로 적은 자리가 규칙의 창 끝이나 같은 거리에 정확히 얹혀 칸의 값이 부등호 하나에 갈리는 것을 막는다 (N14 측정 코드의 검수).
 //   --seed-bases: 시드 묶음을 여럿 돌려 합친다. 칸의 통과는 합친 비율로 정하고, 묶음마다의 실패 수도 낸다.
 import { fileURLToPath } from "node:url";
@@ -13,7 +14,7 @@ import { ruleEngine, type Engine } from "./engine.ts";
 import { rng } from "./protection.ts";
 import type { Play } from "./types.ts";
 import { loadLimits } from "./sim.ts";
-import { buildDefense, CONCEPTS, DEFENSE_BUNDLE, DEFENSE_BUNDLE_V2, FORMATIONS, runPlayOf, type DefenseSpec, type FormationName, type RunConcept } from "./bundle.ts";
+import { buildDefense, CONCEPTS, DEFENSE_BUNDLE, DEFENSE_BUNDLE_V2, FORMATIONS, runPlayOf, type DefenseSpec, type GunBack, type FormationName, type RunConcept } from "./bundle.ts";
 import { resolveAlignments } from "./field.ts";
 import { bandOf, matchupOf } from "./matchup.ts";
 
@@ -32,11 +33,11 @@ export function jittered(def: Play, by: number, seed: number): Play {
   const r = rng((seed * 2654435761 + 12345) >>> 0);
   return { ...def, formation: { ...def.formation, players: def.formation.players.map((p) => ({ ...p, align: { ...p.align, dx: (p.align.dx ?? 0) + by * (2 * r() - 1), dy: (p.align.dy ?? 0) + by * (2 * r() - 1) } })) } } as Play;
 }
-export function cellTable(engine: Engine, concepts: RunConcept[], defenses: DefenseSpec[], formations: FormationName[], seeds = 300, seedBase = 7919, jitter = 0, band: Band = "flat"): Cell[] {
+export function cellTable(engine: Engine, concepts: RunConcept[], defenses: DefenseSpec[], formations: FormationName[], seeds = 300, seedBase = 7919, jitter = 0, band: Band = "flat", gunBack: GunBack = "across"): Cell[] {
   const cells: Cell[] = [];
   for (const f of formations) for (const c of concepts) {
     if (c.formations && !c.formations.includes(f)) continue; // 이 대형에서는 돌릴 수 없는 런 (리드할 풀백이 없음)
-    const play = runPlayOf(c, f);
+    const play = runPlayOf(c, f, 1, gunBack);
     for (const d of defenses) {
       const def = buildDefense(d, play, SETUP); let loss = 0, sum = 0, oob = 0;
       for (let k = 0; k < seeds; k++) { const r = engine.runPlay(play, jitter > 0 ? jittered(def, jitter, seedBase + k) : def, { setup: SETUP, limits: LIMITS }, seedBase + k); if (r.gain <= 0) loss++; sum += r.gain; if (r.ended === "out_of_bounds") oob++; }
@@ -104,7 +105,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
   const defs = (v2 ? DEFENSE_BUNDLE_V2 : DEFENSE_BUNDLE).filter((d) => !!d.heldOut === process.argv.includes("--held")), forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
   const step = +(arg("step") ?? 3), names = arg("concepts")?.split(","); // 기본은 3번째 종류까지(지금의 엔진이 가진 것). --step=5면 새 종류까지
   const seeds = +(arg("seeds") ?? 300), bases = (arg("seed-bases") ?? "7919").split(",").map(Number), jitter = +(arg("jitter") ?? 0);
-  const sets = bases.map((b) => cellTable(engine, CONCEPTS.filter((c) => (names ? names.includes(c.name) : c.step <= step)), defs, forms, seeds, b, jitter, band));
+  const sets = bases.map((b) => cellTable(engine, CONCEPTS.filter((c) => (names ? names.includes(c.name) : c.step <= step)), defs, forms, seeds, b, jitter, band, (arg("gun-back") ?? "across") as GunBack));
   // 시드 묶음을 합친다: 0야드 이하로 끝난 수를 더해 비율을 내고, 통과는 그 비율로 정한다.
   // (처음에는 묶음마다 소수 셋째 자리로 반올림한 비율의 평균으로 정했고, 정확히 30.0%인 칸 하나가 30.03%로 읽혀 실패로 찍혔다. 결과의 검수에서 나옴)
   const cells = sets[0].map((c, i) => { const m = (f: (x: Cell) => number) => sets.reduce((s, t) => s + f(t[i]), 0) / sets.length, k = sets.reduce((s, t) => s + t[i].k!, 0), n = sets.reduce((s, t) => s + t[i].n!, 0);
@@ -126,6 +127,6 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
     console.log(`자료가 있는 매치업의 칸 ${inS.length}개 중 실패 ${inS.filter((c) => !c.pass).length}개, 자료 밖의 칸 ${outS.length}개 중 실패 ${outS.filter((c) => !c.pass).length}개. 예전의 5~30%로는 실패 ${cells.filter(flatFail).length}개 (판정이 달라지는 칸 ${cells.filter((c) => flatFail(c) === c.pass).length}개). 수비수 한 명당 로짓의 기울기 ${slope.toFixed(2)}, 자료가 있는 칸만으로 ${slopeIn.toFixed(2)} (실제 ${(await import("./matchup.ts")).loadMatchup().fit.b})`);
   }
   const { SHARED, KIND_CONST } = await import("./run.ts");
-  const meta = { bundle: v2 ? "v2" : "v1", band, handoff_accel: arg("handoff-accel") ? +arg("handoff-accel")! : "default", shared: process.argv.includes("--shared"), scheme_blocking: !process.argv.includes("--no-scheme"), rule: arg("rule") ?? "params/run_play.json", scheme: arg("scheme") ?? "params/run_scheme.json", seeds, seed_bases: bases, jitter, held: process.argv.includes("--held"), shared_constants: SHARED, kind_constants: KIND_CONST, argv: process.argv.slice(2) };
+  const meta = { bundle: v2 ? "v2" : "v1", band, handoff_accel: arg("handoff-accel") ? +arg("handoff-accel")! : "handoff.ts", gun_back: arg("gun-back") ?? "across", shared: process.argv.includes("--shared"), scheme_blocking: !process.argv.includes("--no-scheme"), rule: arg("rule") ?? "params/run_play.json", scheme: arg("scheme") ?? "params/run_scheme.json", seeds, seed_bases: bases, jitter, held: process.argv.includes("--held"), shared_constants: SHARED, kind_constants: KIND_CONST, argv: process.argv.slice(2) };
   if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ meta, summary: s, ...(matchup ? { matchup } : {}), per_seed_set: perSet, cells }, null, 1) + "\n");
 }

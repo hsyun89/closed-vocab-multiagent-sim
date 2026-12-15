@@ -1,0 +1,176 @@
+{
+ "source": "data/derived/run_samples.json (2017 시즌 러닝백의 핸드오프 런), 경기 단위로 나눈 맞추는 쪽 절반, 스킴의 표시가 있는 런",
+ "note": "핸드오프 때의 볼캐리어의 상태. 값은 중앙값이고 엔진을 돌려 고르지 않았다. 좌우는 공에서 플레이의 방향으로 잰다. lateralShare는 옆으로 간 거리의 중앙값 ÷ (겨냥점과 출발점의 좌우 거리)의 중앙값, lateralShift는 옆으로 간 거리의 중앙값 그대로(플레이 쪽 백만). speed는 핸드오프 앞 0.1초의 속도. 런의 종류별 값은 기록일 뿐 쓰지 않는다 (handoff.ts)",
+ "depth_split": -6,
+ "side_split": 1,
+ "under_center": {
+  "n": 1112,
+  "time": 1.3,
+  "forward": 2.5,
+  "lateralShare": 0.6,
+  "lateralShift": 0,
+  "speed": 4.69,
+  "spread": {
+   "time_p25_p75": [
+    1.2,
+    1.4
+   ],
+   "speed_p25_p75": [
+    4.18,
+    5.24
+   ],
+   "depth_at_handoff_p25_p50_p75": [
+    -5.12,
+    -4.54,
+    -4.08
+   ],
+   "start_side_median": 0.02,
+   "start_depth_median": -7.05,
+   "lateral_median": 2.07,
+   "aim_offset_median": 3.49
+  }
+ },
+ "shotgun_across": {
+  "n": 418,
+  "time": 1.1,
+  "forward": 1.11,
+  "lateralShare": 0.36,
+  "lateralShift": 0,
+  "speed": 4.24,
+  "spread": {
+   "time_p25_p75": [
+    1,
+    1.2
+   ],
+   "speed_p25_p75": [
+    3.68,
+    4.76
+   ],
+   "depth_at_handoff_p25_p50_p75": [
+    -4.15,
+    -3.76,
+    -3.3
+   ],
+   "start_side_median": -2.49,
+   "start_depth_median": -4.86,
+   "lateral_median": 1.88,
+   "aim_offset_median": 5.21
+  }
+ },
+ "shotgun_center": {
+  "n": 58,
+  "time": 1,
+  "forward": 2.17,
+  "lateralShare": 0.39,
+  "lateralShift": 0,
+  "speed": 4.68,
+  "spread": {
+   "time_p25_p75": [
+    0.9,
+    1.2
+   ],
+   "speed_p25_p75": [
+    3.9,
+    5.04
+   ],
+   "depth_at_handoff_p25_p50_p75": [
+    -3.85,
+    -3.17,
+    -2.68
+   ],
+   "start_side_median": -0.07,
+   "start_depth_median": -5.46,
+   "lateral_median": 1.02,
+   "aim_offset_median": 2.59
+  }
+ },
+ "shotgun_play_side": {
+  "n": 46,
+  "time": 1.2,
+  "forward": 0.48,
+  "lateralShare": 0,
+  "lateralShift": -0.78,
+  "speed": 2.94,
+  "spread": {
+   "time_p25_p75": [
+    1.1,
+    1.3
+   ],
+   "speed_p25_p75": [
+    2.09,
+    4.58
+   ],
+   "depth_at_handoff_p25_p50_p75": [
+    -4.95,
+    -4.13,
+    -3.52
+   ],
+   "start_side_median": 2.45,
+   "start_depth_median": -4.83,
+   "lateral_median": -0.78,
+   "aim_offset_median": 1.16
+  }
+ },
+ "by_concept": {
+  "under_center": {
+   "Base": {
+    "n": 264,
+    "time": 1.3,
+    "forward": 2.58,
+    "lateralShare": 0.49,
+    "speed": 4.32
+   },
+   "Inside Zone": {
+    "n": 293,
+    "time": 1.3,
+    "forward": 2.59,
+    "lateralShare": 0.77,
+    "speed": 4.46
+   },
+   "Outside Zone": {
+    "n": 413,
+    "time": 1.3,
+    "forward": 2.45,
+    "lateralShare": 0.63,
+    "speed": 5.24
+   },
+   "Power": {
+    "n": 142,
+    "time": 1.3,
+    "forward": 2.36,
+    "lateralShare": 0.26,
+    "speed": 4.43
+   }
+  },
+  "shotgun_across": {
+   "Base": {
+    "n": 133,
+    "time": 1.1,
+    "forward": 0.9,
+    "lateralShare": 0.32,
+    "speed": 3.83
+   },
+   "Inside Zone": {
+    "n": 150,
+    "time": 1.1,
+    "forward": 1.38,
+    "lateralShare": 0.4,
+    "speed": 4.17
+   },
+   "Outside Zone": {
+    "n": 43,
+    "time": 1,
+    "forward": 0.9,
+    "lateralShare": 0.34,
+    "speed": 4.49
+   },
+   "Power": {
+    "n": 92,
+    "time": 1.1,
+    "forward": 0.89,
+    "lateralShare": 0.32,
+    "speed": 4.76
+   }
+  }
+ }
+}

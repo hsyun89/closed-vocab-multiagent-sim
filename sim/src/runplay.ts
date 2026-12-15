@@ -1,4 +1,4 @@
-// 런 플레이를 수비와 함께 실행한다: 핸드오프까지는 볼캐리어가 겨냥점으로 달리고, 그 뒤는 run.ts의 규칙으로 움직인다.
+// 런 플레이를 수비와 함께 실행한다: 핸드오프까지는 볼캐리어가 정해진 길(handoff.ts)로 공을 받으러 가고, 그 뒤는 run.ts의 규칙으로 움직인다.
 import type { AnchoredPoint, CarryTask, FieldSetup, Play, Vec } from "./types.ts";
 import { NFL_FIELD, resolveAlignments } from "./field.ts";
 import { opponentCodes } from "./defense.ts";
@@ -6,16 +6,26 @@ import { POSITION_GROUP, type Frame, type PlayerTrace, type SimOptions, type Sim
 import { stepTowardVelocity } from "./coverage.ts";
 import { DEFAULT_RUN_RULE, simulateRun, type BlockRole, type CarrierPolicy, type DefClass, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
+import { handoffScript } from "./handoff.ts";
 
 export const defClass = (position: string): DefClass => { const g = POSITION_GROUP[position]; return g === "DL" || g === "EDGE" ? "front" : g === "LB" ? "lb" : "back"; };
-/** 스냅에서 핸드오프까지의 시간. 실제 핸드오프 런 3,859개의 중앙값이다 (params/run_play_stats.json). */
+/** 2026-12-15까지의 스크립트(아래 legacyHandoffScript)가 쓰던 핸드오프의 시각. 지금의 스크립트는 handoff.ts가 백필드의 종류에 따라 정한다. */
 export const HANDOFF_TIME = 1.3;
-/** 핸드오프까지 볼캐리어의 가속 계수 (운동 한계의 a0에 곱한다). 이 값으로 스크립트의 볼캐리어는 핸드오프 때 2.9 yd/s로 2.0야드를 가 있다.
- *  실제 런의 중앙값은 4.5 yd/s, 3.1야드이고, 그 속도를 내는 계수는 0.61이다 (연구 그래프의 N20). 기록된 값은 그대로 0.35로 둔다. */
+/** 2026-12-15까지의 스크립트가 쓰던 가속 계수 (운동 한계의 a0에 곱한다). 이 값으로 볼캐리어는 핸드오프 때 2.9 yd/s로 2.0야드를 가 있었다.
+ *  실제 런의 중앙값은 4.5 yd/s, 3.1야드다 (연구 그래프의 N20). 예전 숫자를 다시 내려면 handoffAccel에 이 값을 준다. */
 export const HANDOFF_ACCEL = 0.35;
+/** 2026-12-15까지의 스크립트: 제자리에서 출발해 겨냥점으로 HANDOFF_TIME 동안 달린다. N19와 N20의 숫자는 이 스크립트(accel 0.35)에서 나왔다. */
+export function legacyHandoffScript(start: Vec, aim: Vec, cl: SimOptions["limits"][string], rule: RunRule, accel: number): Vec[] {
+  let pos = { ...start }, vel = { x: 0, y: 0 }; const script = [{ ...pos }];
+  for (let k = 0; k < Math.round(HANDOFF_TIME / 0.1); k++) {
+    for (let j = 0; j < 5; j++) { const dx = aim.x - pos.x, dy = aim.y - pos.y, d = Math.hypot(dx, dy) || 1e-9, sp = cl.vMax * rule.carrierSpeed; ({ pos, vel } = stepTowardVelocity(pos, vel, { x: (dx / d) * sp, y: (dy / d) * sp }, cl, accel, 0.02)); }
+    script.push({ ...pos });
+  }
+  return script;
+}
 
 /** schemeBlocking이 false면 블록의 스킴을 읽지 않는다: 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진과 비교할 때 쓴다). */
-export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy; /** 핸드오프까지의 가속 계수 (없으면 HANDOFF_ACCEL). 진단용 */ handoffAccel?: number }
+export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy; /** 주면 2026-12-15까지의 스크립트를 그 가속 계수로 쓴다 (0.35가 예전의 기록된 값). 없으면 handoff.ts의 스크립트 */ handoffAccel?: number }
 
 const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "counter"]);
 /**
@@ -71,17 +81,9 @@ export function runInputOf(play: Play, defense: Play, opt: RunPlayOptions) {
   const lim = (position: string) => { const g = POSITION_GROUP[position]; if (!g || !opt.limits[g]) throw new Error(`운동 파라미터가 없는 포지션: ${position}`); return opt.limits[g]; };
   const rel = (p: Vec): Vec => ({ x: p.x, y: p.y - L });
   const cp = play.formation.players.find((p) => p.slot === carry.slot)!, cl = lim(cp.position);
-  // 핸드오프까지: 겨냥점을 향해 달린다
-  const aim = rel(resolvePoint((carry.task as CarryTask).aimPoint, align, setup));
-  let pos = rel(align.get(cp.slot)!), vel = { x: 0, y: 0 };
-  const script = [{ ...pos }];
-  for (let k = 0; k < Math.round(HANDOFF_TIME / 0.1); k++) {
-    for (let j = 0; j < 5; j++) {
-      const dx = aim.x - pos.x, dy = aim.y - pos.y, d = Math.hypot(dx, dy) || 1e-9, sp = cl.vMax * rule.carrierSpeed;
-      ({ pos, vel } = stepTowardVelocity(pos, vel, { x: (dx / d) * sp, y: (dy / d) * sp }, cl, opt.handoffAccel ?? HANDOFF_ACCEL, 0.02));
-    }
-    script.push({ ...pos });
-  }
+  // 핸드오프까지: 공을 받으러 가는 길 (handoff.ts. handoffAccel을 주면 예전의 스크립트)
+  const aim = rel(resolvePoint((carry.task as CarryTask).aimPoint, align, setup)), start = rel(align.get(cp.slot)!);
+  const script = opt.handoffAccel !== undefined ? legacyHandoffScript(start, aim, cl, rule, opt.handoffAccel) : handoffScript(start, aim, setup.ballX);
   // block 임무를 받은 선수만 막는다. 다른 임무를 받았거나 임무가 없는 선수는 제자리에 서 있는다
   const roles = blockRoles(play, align, setup, opt.schemeBlocking ?? true), blockers = play.formation.players.filter((p) => roles.has(p.slot)), idle = play.formation.players.filter((p) => p.slot !== cp.slot && !roles.has(p.slot));
   const input: RunInput = { carrierScript: script, carrierLim: cl,
@@ -102,5 +104,5 @@ export function simulateRunPlay(play: Play, defense: Play, opt: RunPlayOptions):
     ...blockers.map((p, i) => ({ slot: p.slot, position: p.position, frames: frames(out.blockers[i]) })),
     ...idle.map((p, i) => ({ slot: p.slot, position: p.position, frames: frames(Array.from({ length: n }, () => idlePos[i])) }))];
   return { setup, dt: 0.1, players, defenders: defense.formation.players.map((p, i) => ({ slot: p.slot, position: p.position, frames: frames(out.defenders[i]) })),
-    carrier: cp.slot, handoffTime: HANDOFF_TIME, gain: out.gain, endTime: out.endTime, ended: out.ended, contactTime: out.contactTime, contactGain: out.contactY };
+    carrier: cp.slot, handoffTime: (input.carrierScript.length - 1) * 0.1, gain: out.gain, endTime: out.endTime, ended: out.ended, contactTime: out.contactTime, contactGain: out.contactY };
 }

@@ -11,8 +11,9 @@ import { conceptRoles, ruleDefense, scriptCarrier, templateScene } from "../src/
 
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url)));
 const near = (a: number, b: number, what: string, tol = 1e-9) => assert.ok(Math.abs(a - b) < tol, `${what}: ${a} != ${b}`);
-// 볼캐리어의 길만은 0.02야드까지 봐준다: 칸의 표는 좌우를 경기장 좌표로, 진단 도구는 공 기준으로 계산하는데,
-// stepTowardVelocity가 속도 0.5 yd/s에서 식을 바꾸고 볼캐리어가 그 속도를 한 걸음의 끝에서 거의 정확히 지나, 반올림에 따라 한 걸음 일찍 또는 늦게 바뀐다 (핸드오프 때 0.014야드 차).
+// 볼캐리어의 길만은 0.02야드까지 봐준다: 칸의 표는 좌우를 경기장 좌표로, 진단 도구는 공 기준으로 계산해 반올림이 다른데,
+// stepTowardVelocity가 옆 방향의 속도를 한 걸음에 고치려 해서, 바라는 속도(6.1 yd/s)가 지금 속도의 두 배를 넘는 동안은 고친 것이 지나쳐 좌우로 번갈아 커진다
+// (걸음마다 부호가 바뀌며 다섯 배쯤. 옆 가속의 한도에 닿으면 멈춘다). 반올림의 차 1e-14야드가 핸드오프 때 0.014야드가 된다 (N20의 검수가 찾음).
 const PATH_TOL = 0.02;
 
 test("칸의 방식으로 만든 입력은 칸의 표의 입력과 같다 (개발용 수비 × 대형 × 런 넷, 오른쪽)", () => {

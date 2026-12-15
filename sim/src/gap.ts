@@ -173,8 +173,8 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/gap.ts")) {
     // L0와의 짝지은 차 (같은 런, 같은 시드)와 그 표준오차 (런 사이의 흩어짐에서)
     const paired = (a: number[], b: number[]) => { const d = a.map((x, i) => x - b[i]), mu = mean(d), sd = Math.sqrt(mean(d.map((x) => (x - mu) ** 2))); return { diff: +mu.toFixed(4), se: +(sd / Math.sqrt(d.length)).toFixed(4) }; };
     for (const r of rows) if (r.play_gain) { r.vs_L0 = { gain: paired(r.play_gain, rows[0].play_gain), loss: paired(r.play_loss, rows[0].play_loss) }; }
-    const chain = rows.filter((r) => r.play_gain && /^L\d/.test(r.name)); // 사다리의 앞 단과의 차
-    chain.forEach((r, i) => { if (i > 0) r.vs_prev = { gain: paired(r.play_gain, chain[i - 1].play_gain), loss: paired(r.play_loss, chain[i - 1].play_loss) }; });
+    for (const re of [/^L\d /, /^L\df /]) { const chain = rows.filter((r) => r.play_gain && re.test(r.name)); // 사다리의 앞 단과의 차 (L0~L4끼리, L3f와 L4f끼리)
+      chain.forEach((r, i) => { if (i > 0) r.vs_prev = { gain: paired(r.play_gain, chain[i - 1].play_gain), loss: paired(r.play_loss, chain[i - 1].play_loss) }; }); }
     for (const r of rows) { delete r.play_gain; delete r.play_loss; }
     const fmt = (d?: { gain: { diff: number; se: number }; loss: { diff: number; se: number } }) => (d ? `${d.gain.diff.toFixed(2)} ± ${d.gain.se.toFixed(2)}야드, ${(100 * d.loss.diff).toFixed(1)} ± ${(100 * d.loss.se).toFixed(1)}%p` : "");
     for (const r of rows) console.log(`| ${r.name} | ${r.gain_mean} | ${(100 * r.loss_or_zero).toFixed(1)}% | ${(100 * r.ten_plus).toFixed(1)}% | ${r.cross_time_median ?? ""} | ${r.never_crossed !== undefined ? (100 * r.never_crossed).toFixed(1) + "%" : ""} | ${r.contact_depth_median ?? ""} | ${r.handoff_depth_median !== undefined ? `${r.handoff_depth_median}, ${r.handoff_speed_median} yd/s, ${r.handoff_dist_median}야드` : ""} | ${r.matchup_mean ?? ""} | ${fmt(r.vs_L0)} | ${fmt(r.vs_prev)} |`);

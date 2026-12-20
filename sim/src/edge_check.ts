@@ -14,7 +14,7 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Vec } from "./types.ts";
-import { DEFAULT_RUN_RULE, ruleOverrides, type RunRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, lineEdges, ruleOverrides, type RunRule } from "./run.ts";
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const q = (a: number[], f = 0.5) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? +s[Math.min(s.length - 1, Math.floor(f * s.length))].toFixed(2) : NaN; };
@@ -42,15 +42,16 @@ if (process.argv.includes("--real")) {
     let cross = { t: NaN, u: NaN, edgeU: NaN }; for (let i = 1; i < pl.car.length; i++) if (pl.car[i - 1].y < 0 && pl.car[i].y >= 0) { cross = { t: i / 10, u: dir * pl.car[i].x, edgeU: dir * at(pl.def[e].p, i).x }; break; }
     let meet = NaN; for (let k = 0; k <= Math.min(end, 40); k++) if (d2(at(pl.off[puller].p, k), at(pl.def[e].p, k)) < EDGE.contact) { meet = k / 10; break; }
     const sim = simDefenders(pl, rule, Math.min(end, 23))[e];
-    rows.push({ shotgun: isShotgun(pl), free, gain: pl.s.gain, cross, meet, snap: u(pl.def[e].p[0]), tackleU,
+    const le = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])), sameEdge = (dir > 0 ? le.right : le.left) === e; // N25 E0
+    rows.push({ sameEdge, shotgun: isShotgun(pl), free, gain: pl.s.gain, cross, meet, snap: u(pl.def[e].p[0]), tackleU,
       ts: Object.fromEntries(TS.map((k) => [k, k <= end ? { e: u(at(pl.def[e].p, k)), p: u(at(pl.off[puller].p, k)), c: u(at(pl.car, k)), dCar: d2(at(pl.def[e].p, k), at(pl.car, k)), touching: pl.off.some((o) => d2(at(o.p, k), at(pl.def[e].p, k)) < EDGE.contact),
         se: u(sim[k]), sdCar: d2(sim[k], at(pl.car, k)) } : null])) });
   }
   out.pull_runs = {};
   for (const [name, f] of [["샷건", (r: any) => r.shotgun], ["센터 밑", (r: any) => !r.shotgun], ["막히지 않은 끝 (모두)", (r: any) => r.free], ["막히지 않은 끝, 샷건", (r: any) => r.free && r.shotgun], ["다른 블로커가 막은 끝", (r: any) => !r.free]] as [string, (r: any) => boolean][]) {
     const g = rows.filter(f), row: any = { n: g.length, real_gain: mean(g.map((r) => r.gain)), real_loss: share(g.map((r) => r.gain <= 0)), snap: pt(g.map((r) => r.snap)), tackle_u: q(g.map((r) => r.tackleU)), cross_time: q(g.map((r) => r.cross.t)), cross_u: [0.25, 0.5, 0.75].map((x) => q(g.map((r) => r.cross.u), x)),
-      crossed_inside_edge: share(g.filter((r) => Number.isFinite(r.cross.u)).map((r) => r.cross.u < r.cross.edgeU)), puller_meets: share(g.map((r) => Number.isFinite(r.meet))), puller_meet_time: q(g.map((r) => r.meet)), at: {} };
-    console.log(`\n== ${name}: ${g.length}런. 실제 ${row.real_gain}야드, 0야드 이하 ${pct(row.real_loss)}. 끝의 수비수의 스냅 자리 ${P(row.snap)}, 플레이 쪽 태클 ${row.tackle_u}. 넘는 시각 ${row.cross_time}초, 넘는 자리 ${row.cross_u.join(" / ")}, 끝의 수비수보다 안쪽에서 넘은 런 ${pct(row.crossed_inside_edge)}. 풀러가 0.9야드 안에 드는 런 ${pct(row.puller_meets)} (시각 ${row.puller_meet_time}초)`);
+      same_edge_n25: share(g.map((r) => r.sameEdge)), crossed_inside_edge: share(g.filter((r) => Number.isFinite(r.cross.u)).map((r) => r.cross.u < r.cross.edgeU)), puller_meets: share(g.map((r) => Number.isFinite(r.meet))), puller_meet_time: q(g.map((r) => r.meet)), at: {} };
+    console.log(`\n== ${name}: ${g.length}런. 실제 ${row.real_gain}야드, 0야드 이하 ${pct(row.real_loss)}. 끝의 수비수의 스냅 자리 ${P(row.snap)}, 플레이 쪽 태클 ${row.tackle_u}. 넘는 시각 ${row.cross_time}초, 넘는 자리 ${row.cross_u.join(" / ")}, 끝의 수비수보다 안쪽에서 넘은 런 ${pct(row.crossed_inside_edge)}. 풀러가 0.9야드 안에 드는 런 ${pct(row.puller_meets)} (시각 ${row.puller_meet_time}초). N25의 끝(lineEdges)이 이 끝과 같은 런 ${pct(row.same_edge_n25)}`);
     console.log("| 시각 | 런 | 실제의 끝의 수비수 | 깊이 10 / 25 / 75% | 좌우 10 / 25 / 75% | 풀러 | 볼캐리어 | 볼캐리어까지 | 블로커의 0.9야드 안 | 수비수만 엔진의 규칙으로: 끝의 수비수 | 깊이 10 / 25 / 75% | 좌우 10 / 25 / 75% | 볼캐리어까지 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     for (const k of TS) { const a = g.map((r) => r.ts[k]).filter(Boolean), qs = (v: number[]) => [0.1, 0.25, 0.75].map((x) => q(v, x)).join(" / ");
       row.at[k / 10] = { n: a.length, alive: g.length ? +(a.length / g.length).toFixed(3) : NaN, edge: pt(a.map((x) => x.e)), edge_depth_q: [0.1, 0.25, 0.75].map((x) => q(a.map((r) => r.e.y), x)), edge_u_q: [0.1, 0.25, 0.75].map((x) => q(a.map((r) => r.e.x), x)), puller: pt(a.map((x) => x.p)), carrier: pt(a.map((x) => x.c)), edge_to_carrier: q(a.map((x) => x.dCar)), touching: share(a.map((x) => x.touching)),
@@ -98,17 +99,18 @@ if (process.argv.includes("--cells")) {
         const tackleU = Math.max(...r.players.filter((p) => ["C", "G", "T"].includes(p.position)).map((p) => tr(r.players, p.slot)[0].x)), e = edgeOf(defs.map((d) => d.f[0]), tackleU), lg = tr(r.players, "LG");
         let cross = NaN; for (let i = 1; i < car.length; i++) if (car[i - 1].y < 0 && car[i].y >= 0) { cross = car[i - 1].x + ((car[i].x - car[i - 1].x) * -car[i - 1].y) / (car[i].y - car[i - 1].y); break; }
         const near = defs.map((d) => ({ slot: d.slot, s: d2(d.f[n], car[n]) })).sort((a, b) => a.s - b.s)[0].slot, alive = car.length > 18 && e >= 0;
-        rs.push({ gain: r.gain, cross, near, edge: e >= 0 ? defs[e].slot : "", aimX: 0, snap: e >= 0 ? defs[e].f[0] : null, e18: alive ? at(defs[e].f, 18) : null, c18: alive ? at(car, 18) : null, p18: alive ? at(lg, 18) : null, touching: alive ? offs.some((o) => d2(at(o, 18), at(defs[e].f, 18)) < EDGE.contact) : null }); }
+        const le = lineEdges(offs.map((o) => o[0]), defs.map((d) => d.f[0])); // N25 E0: 오른쪽(플레이 쪽)의 끝
+        rs.push({ edgeN25: le.right >= 0 ? defs[le.right].slot : "", gain: r.gain, cross, near, edge: e >= 0 ? defs[e].slot : "", aimX: 0, snap: e >= 0 ? defs[e].f[0] : null, e18: alive ? at(defs[e].f, 18) : null, c18: alive ? at(car, 18) : null, p18: alive ? at(lg, 18) : null, touching: alive ? offs.some((o) => d2(at(o, 18), at(defs[e].f, 18)) < EDGE.contact) : null }); }
       const loss = rs.filter((r) => r.gain <= 0), a = rs.filter((r) => r.e18), nearBy: Record<string, number> = {}; for (const r of loss) nearBy[r.near] = (nearBy[r.near] ?? 0) + 1;
       const edgeSlot = rs[0].edge, row = { // N24 D0a: edge_slot은 첫 시드의 끝(N23 그대로). 시드마다의 끝으로 다시 센 것을 함께 낸다
-        edge_differs_from_first: share(rs.map((r) => r.edge !== edgeSlot)), last_nearest_is_own_edge: loss.length ? share(loss.map((r) => r.near === r.edge)) : NaN, alive_1_8: share(rs.map((r) => r.e18 !== null)), concept: name, defense: spec.id, loss: share(rs.map((r) => r.gain <= 0)), mean: +mean(rs.map((r) => r.gain)).toFixed(2), cross_q: [0.25, 0.5, 0.75].map((x) => q(rs.map((r) => r.cross), x)), never_crossed: share(rs.map((r) => !Number.isFinite(r.cross))),
+        same_edge_n25: share(rs.map((r) => r.edgeN25 === r.edge)), edge_n25: rs[0].edgeN25, edge_differs_from_first: share(rs.map((r) => r.edge !== edgeSlot)), last_nearest_is_own_edge: loss.length ? share(loss.map((r) => r.near === r.edge)) : NaN, alive_1_8: share(rs.map((r) => r.e18 !== null)), concept: name, defense: spec.id, loss: share(rs.map((r) => r.gain <= 0)), mean: +mean(rs.map((r) => r.gain)).toFixed(2), cross_q: [0.25, 0.5, 0.75].map((x) => q(rs.map((r) => r.cross), x)), never_crossed: share(rs.map((r) => !Number.isFinite(r.cross))),
         edge_slot: edgeSlot, edge_snap: rs[0].snap ? pt(rs.filter((r) => r.snap).map((r) => r.snap)) : null, edge_at_1_8: a.length ? pt(a.map((r) => r.e18)) : null, edge_touching_blocker: share(a.map((r) => r.touching)), edge_to_carrier: q(a.map((r) => d2(r.e18, r.c18))), puller_at_1_8: a.length ? pt(a.map((r) => r.p18)) : null, carrier_at_1_8: a.length ? pt(a.map((r) => r.c18)) : null,
         last_nearest_when_lost: Object.fromEntries(Object.entries(nearBy).sort((x, y) => y[1] - x[1]).map(([s, n]) => [s, +(n / loss.length).toFixed(2)])), last_nearest_is_edge: loss.length ? +((nearBy[edgeSlot] ?? 0) / loss.length).toFixed(2) : NaN };
       out.cells.push(row);
       console.log(`| ${name} | ${spec.id} | ${pct(row.loss)} | ${row.mean} | ${row.cross_q.join(" / ")} | ${edgeSlot} ${row.edge_snap ? P(row.edge_snap) : ""} | ${row.edge_at_1_8 ? P(row.edge_at_1_8) : ""} | ${pct(row.edge_touching_blocker)} | ${row.edge_to_carrier} | ${row.puller_at_1_8 ? P(row.puller_at_1_8) : ""}, ${row.carrier_at_1_8 ? P(row.carrier_at_1_8) : ""} | ${Object.entries(row.last_nearest_when_lost).slice(0, 3).map(([s, v]) => `${s} ${pct(v as number)}`).join(", ")} |`); } }
   const m = (f: (c: any) => number) => mean(out.cells.map(f)); out.summary = { mean_loss: m((c) => c.loss), mean_gain: m((c) => c.mean) };
   console.log(`\n${out.cells.length}칸의 0야드 이하의 평균 ${pct(out.summary.mean_loss)}, 평균 야드 ${out.summary.mean_gain.toFixed(2)}`);
-  console.log("\nN24 D0a (시드마다의 끝): | 런 | 수비 | 첫 시드의 끝 | 첫 시드와 다른 끝인 시드 | 마지막에 가장 가까운 것이 첫 시드의 끝 | 시드마다의 끝 | 1.8초까지 이어진 런 |\n|---|---|---|---|---|---|---|");
-  for (const c of out.cells) console.log(`| ${c.concept} | ${c.defense} | ${c.edge_slot} | ${pct(c.edge_differs_from_first)} | ${pct(c.last_nearest_is_edge)} | ${pct(c.last_nearest_is_own_edge)} | ${pct(c.alive_1_8)} |`);
+  console.log("\nN24 D0a (시드마다의 끝), N25 E0: | 런 | 수비 | 첫 시드의 끝 | 첫 시드와 다른 끝인 시드 | 마지막에 가장 가까운 것이 첫 시드의 끝 | 시드마다의 끝 | 1.8초까지 이어진 런 | N25의 끝 (첫 시드) | N25의 끝이 같은 시드 |\n|---|---|---|---|---|---|---|---|---|");
+  for (const c of out.cells) console.log(`| ${c.concept} | ${c.defense} | ${c.edge_slot} | ${pct(c.edge_differs_from_first)} | ${pct(c.last_nearest_is_edge)} | ${pct(c.last_nearest_is_own_edge)} | ${pct(c.alive_1_8)} | ${c.edge_n25} | ${pct(c.same_edge_n25)} |`);
 }
 if (arg("out")) writeFileSync(arg("out")!, JSON.stringify(out, null, 1) + "\n");

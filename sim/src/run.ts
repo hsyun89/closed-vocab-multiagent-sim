@@ -27,6 +27,7 @@ export interface RunRule {
   aimHole?: number;      // miss에서 구멍의 반폭(야드, N23). 빗나갈 거리가 이 안이면 벌점이 없다. 기본 0
   edgeContain?: number;  // 라인의 끝의 바깥을 지키는 거리(야드, N24 후보 C). 주면 거는 조건(EDGE_SNAP_DEPTH 참고)이 맞는 수비수는 볼캐리어의 바깥 이만큼보다 안쪽을 겨냥하지 않는다. 없으면 끔
   edgeStandoff?: number; // 라인의 끝이 볼캐리어와 두는 거리(야드, N24 후보 D). 주면 거는 조건이 맞는 수비수는 볼캐리어에서 자기 쪽으로 이만큼 떨어진 점을 겨냥하고, 이미 더 가까우면 선다. 없으면 끔
+  edgeClasses?: DefClass[]; // 진단용 (N24, 결과를 본 뒤): 주면 N24의 거는 조건에 "수비수의 종류가 이 안"을 더한다. 없으면 종류를 보지 않는다 (미리 적은 정의)
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
   shedRate: number;      // 붙어 있는 1초마다 블로커를 벗겨 낼 확률 비율(1/초)
@@ -47,7 +48,7 @@ export const DEFAULT_AIM_KIND: AimKind = "miss"; // 맞추는 절반에서 고�
 /** 명령줄에서 런 규칙의 진단용 값을 읽는다 (cells.ts, aim_check.ts, intent.ts, edge_check.ts가 함께 쓴다): --w-aim, --aim-kind, --aim-cap, --aim-hole, --front-hold, --edge-contain, --edge-standoff. */
 export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), num = (name: string) => (arg(name) !== undefined ? +arg(name)! : undefined);
-  const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff") };
+  const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined };
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<RunRule>;
 }
 export const DEFAULT_RUN_RULE: RunRule = {
@@ -134,7 +135,7 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   if (rule.edgeContain !== undefined || rule.edgeStandoff !== undefined) {
     // 라인의 끝 (N24): (가) 스냅 때 깊이 EDGE_SNAP_DEPTH 안 (나) 붙어 있지 않음 (다) 볼캐리어가 라인 뒤 (라) 볼캐리어가 좌우로 이 수비수 쪽으로 움직임 (마) readDelay 뒤 (위에서 이미 걸렀다)
     const snapY = d.snapY!, sg = Math.sign(d.pos.x - carrier.pos.x);
-    if (snapY <= EDGE_SNAP_DEPTH && !d.engaged && carrier.pos.y < 0 && sg * carrier.vel.x > 0) {
+    if (snapY <= EDGE_SNAP_DEPTH && (!rule.edgeClasses || rule.edgeClasses.includes(d.cls)) && !d.engaged && carrier.pos.y < 0 && sg * carrier.vel.x > 0) {
       if (rule.edgeContain !== undefined) aim.x = sg > 0 ? Math.max(aim.x, carrier.pos.x + rule.edgeContain) : Math.min(aim.x, carrier.pos.x - rule.edgeContain); // 후보 C: 바깥을 지킨다
       if (rule.edgeStandoff !== undefined) { // 후보 D: 볼캐리어에서 자기 쪽으로 r야드 떨어진 점을 겨냥한다
         const ux = d.pos.x - carrier.pos.x, uy = d.pos.y - carrier.pos.y, g = Math.hypot(ux, uy) || 1e-9;

@@ -7,14 +7,17 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_ENGINE } from "./engine.ts";
-import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE } from "./run.ts";
+import { DEFAULT_ENGINE, ruleEngine } from "./engine.ts";
+import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, ruleOverrides } from "./run.ts";
 import { localPath, root } from "./realroutes.ts";
 import { hasRunData, loadRunPlays, lossBlk, lossCar, lossDef, olError, rolesOf, SEEDS12, simBlockers, stillError, straightCarrierError, wideZoneFlow, type Split } from "./run_lab.ts";
 import { realismChecks, runRealism, testChecks } from "./checks.ts";
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const ONLY = (arg("only") ?? "tests,parts,realism,pass").split(","), UPDATE = process.argv.includes("--update");
+// run.ts의 ruleOverrides의 인자(--edge-contain 등)를 주면 그 규칙의 엔진으로 잰다 (N24, 후보를 견주는 데만). 기록은 쓰지 않는다
+const OVER = ruleOverrides(), ENGINE = Object.keys(OVER).length ? ruleEngine({ runRule: { ...DEFAULT_RUN_RULE, ...OVER } }) : DEFAULT_ENGINE, RULE = { ...DEFAULT_RUN_RULE, ...OVER };
+if (UPDATE && Object.keys(OVER).length) throw new Error("규칙의 진단용 값을 준 채로는 기록을 쓰지 않는다");
 const FILE = new URL("params/regress.json", root);
 const old: Record<string, any> = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : {};
 const SPLIT = (arg("split") ?? old.split ?? "alternate") as Split;
@@ -23,7 +26,7 @@ const skipped: string[] = [];
 const r3 = (x: number) => +x.toFixed(3);
 
 if (ONLY.includes("tests")) {
-  const c = testChecks(DEFAULT_ENGINE);
+  const c = testChecks(ENGINE);
   now.tests = Object.fromEntries(c.map((t) => [t.id, { pass: t.pass, measured: t.text }]));
   now.tests_passed = { intent: `${c.filter((t) => t.group === "intent" && t.pass).length} / ${c.filter((t) => t.group === "intent").length}`, post_hoc: `${c.filter((t) => t.group === "post_hoc" && t.pass).length} / ${c.filter((t) => t.group === "post_hoc").length}` };
 }
@@ -33,7 +36,7 @@ if (ONLY.includes("parts") || ONLY.includes("realism")) {
     const plays = loadRunPlays(SPLIT), fit = plays.filter((p) => !p.heldOut), test = plays.filter((p) => p.heldOut);
     const saved = JSON.parse(readFileSync(new URL("params/run_scheme.json", root), "utf8")), wide = SPLIT === "alternate" ? saved.wide_zone_flow_at_1s : wideZoneFlow(fit);
     if (ONLY.includes("parts")) {
-      const R = DEFAULT_RUN_RULE, five = test.filter((p) => p.lab.scheme);
+      const R = RULE, five = test.filter((p) => p.lab.scheme);
       now.parts = { n_held_out: test.length,
         defenders: { rule: r3(lossDef(R, test)), standing_still: r3(stillError(test, (pl) => pl.def)), front: r3(lossDef(R, test, "front")), lb: r3(lossDef(R, test, "lb")), back: r3(lossDef(R, test, "back")) },
         blockers_nearest_defender: { rule: r3(lossBlk(R, test)), standing_still: r3(stillError(test, (pl) => pl.off)) },
@@ -41,7 +44,7 @@ if (ONLY.includes("parts") || ONLY.includes("realism")) {
         carrier: { rule: r3(lossCar(R, test)), keeps_handoff_velocity: r3(straightCarrierError(test)) } };
     }
     if (ONLY.includes("realism")) {
-      const m = runRealism(DEFAULT_ENGINE, test, { wide, seeds: SEEDS12 });
+      const m = runRealism(ENGINE, test, { wide, seeds: SEEDS12 });
       now.realism = { n_held_out: test.length, checks: Object.fromEntries(realismChecks(m).map((c) => [c.id, { pass: c.pass, measured: c.text }])), full_play: m.full, trajectories: m.trajectories };
     }
   }

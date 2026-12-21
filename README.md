@@ -13,7 +13,9 @@
 
 일반형으로 적으면 "닫힌 어휘로 임무를 받는 여러 행위자의 시뮬레이터를, 부품 사이의 얽힘을 가장 낮게 가두어 구성하라"는 문제이고, 풋볼은 그 한 사례입니다.
 
-연구의 틀, 순서, 운영 방식은 [prompts/research_orchestrator.md](prompts/research_orchestrator.md)에, 지금 어디까지 했는지는 [docs/research_graph.md](docs/research_graph.md)의 "재개 지점"에, 관련 연구는 [docs/references.md](docs/references.md)에 있습니다.
+연구의 틀, 순서, 운영 방식은 [prompts/research_orchestrator.md](prompts/research_orchestrator.md)에, 지금 어디까지 했는지는 [docs/research_graph.md](docs/research_graph.md)의 "지금 상태"에, 관련 연구는 [docs/references.md](docs/references.md)에 있습니다.
+
+**두 물음에 대한 지금의 답**은 [docs/engine_spec.md](docs/engine_spec.md) (명세 1판)와 [docs/design_recommendation.md](docs/design_recommendation.md) (설계 권고)에 있습니다. 한 줄로 줄이면: 다섯 단계를 모두 쟀고, 겨뤄 본 후보 가운데 지금의 엔진보다 낫다고 나온 것은 없으며, 지금의 엔진도 명세를 만족하지 못합니다. 권고는 무엇을 바꾸지 말고 무엇을 어떻게 재야 하는지에 대한 것입니다.
 
 아래의 구현은 이 물음에 대한 답이 아니라 **후보 하나**입니다 (코치가 읽을 수 있는 규칙에 데이터로 값을 맞춘 시뮬레이션).
 
@@ -42,6 +44,9 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 
 - [docs/research_graph.md](docs/research_graph.md): 작업 그래프. 질문 단위의 노드, 통과 기준, 상태, 다음에 할 일
 - [docs/intent_tests.md](docs/intent_tests.md): 의도 시험. 작전을 바꾸면 결과가 코치의 예상대로 바뀌는지 보는 시험 모음과 통과율
+- [docs/engine_spec.md](docs/engine_spec.md): 엔진 명세 1.1판. 좋은 엔진의 성질과 검사
+- [docs/entanglement.md](docs/entanglement.md): 얽힘을 재는 법
+- [docs/design_recommendation.md](docs/design_recommendation.md): 설계 권고. 결정마다 고른 선택지와 근거, 권하는 구조, 새 종류를 넣는 절차, 후보의 비교표
 
 ## 순서
 
@@ -54,14 +59,14 @@ L0  운동 모델 + 경합 판정 (가속, 방향 전환, 확률 판정)   ← �
 | 4. 증가 곡선 | 어휘를 하나씩 늘려 가며 얽힘이 어떻게 늘어나는지 잼 |
 | 5. 다른 후보 | 규칙으로 명세에 닿지 못한 부품에 한해 학습하는 방식과 겨룸 |
 
-지금은 0단계 앞에 멈춰 있습니다. 진행 중이던 두 노드와 재개 지점은 검수 전이라 `wip/n3-n4-scheme` 브랜치에 있습니다.
+다섯 단계를 모두 한 번씩 쟀습니다 (2026-12-14). 단계마다의 결과와 한계는 [docs/research_graph.md](docs/research_graph.md)의 노드 N3~N22에, 결정마다의 권고는 [docs/design_recommendation.md](docs/design_recommendation.md)에 있습니다. 구조의 후보는 런 쪽에서만 겨뤘습니다. 패스 쪽은 기록의 재현과 값을 흔드는 지도까지만 쟀고, 22명을 돌린 패스의 사실성 검사는 아직 없습니다. 2026-12-15에 제품의 결정 셋(어휘, 수비 묶음, 칸의 통과 범위)에 답을 받아 수비 묶음을 다시 짜고 손으로 그린 칸의 표를 다시 쟀습니다 (N19). 같은 날, 손으로 그린 칸에서 야드가 실제의 3분의 1인 까닭을 쟀습니다 (N20): 손으로 그린 런의 볼캐리어가 핸드오프까지 실제보다 느렸고, 그 값을 실제 속도에 맞추면 칸의 실패가 139칸 중 116칸에서 49칸으로 줄어듭니다. 이어서 볼캐리어의 출발을 실제의 핸드오프 상태에 맞춰 고치고 기준을 다시 쟀습니다 (N21. 엔진과 규칙의 값은 그대로): 칸의 실패는 28칸으로 줄었고, 의도 시험은 17 / 27에서 13 / 27로 내려갔습니다 (샷건의 예제에서 볼캐리어가 겨냥점으로 가지 않습니다).
 
 ## 연구 결과
 
 - [docs/l0_calibration.md](docs/l0_calibration.md): 포지션별 운동 파라미터 보정
 - [docs/route_templates.md](docs/route_templates.md): 루트 템플릿과 선 인식 방식 검증
 - [params/](params/): 시뮬레이터가 읽을 수치 (운동 파라미터, 루트 기본 모양)
-- [examples/](examples/): 스키마로 쓴 작전 예시. 패스 4개(Smash, Slant-Flat, Curl-Flat, Four Verticals), 런 3개(Inside Zone, Outside Zone, Power), 수비 3개(Cover 2, Cover 3, 대인)
+- [examples/](examples/): 스키마로 쓴 작전 예시. 패스 4개(Smash, Slant-Flat, Curl-Flat, Four Verticals), 런 5개(Inside Zone, Outside Zone, Power, Counter, Iso), 수비 3개(Cover 2, Cover 3, 대인)
 
 `data/` 폴더는 저장소에 올리지 않습니다. 데이터 출처는 nflverse 공개 릴리스와 NFL Big Data Bowl(Kaggle)입니다.
 

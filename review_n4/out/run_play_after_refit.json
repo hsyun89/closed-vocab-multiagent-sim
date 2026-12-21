@@ -1,0 +1,152 @@
+{
+ "note": "런 플레이 규칙. sim/src/run_fit.ts가 2017 시즌 핸드오프 런의 절반에 맞추고 나머지 절반으로 잰 값이다. 단위는 초, 야드, yd/s.",
+ "rule": {
+  "look": 2,
+  "sigma": 2.5,
+  "wThreat": 2,
+  "wInertia": 4.5,
+  "wBlocked": 0.4,
+  "carrierAccel": 0.2,
+  "carrierSpeed": 0.9,
+  "readDelay": {
+   "front": 0.1,
+   "lb": 0.3,
+   "back": 1.1
+  },
+  "leadGain": {
+   "front": 0.4,
+   "lb": 1.6,
+   "back": 1.6
+  },
+  "pursuitSpeed": {
+   "front": 0.5,
+   "lb": 0.7,
+   "back": 0.4
+  },
+  "chaseSpeed": 0.9,
+  "contact": 1.5,
+  "engagedSpeed": 1,
+  "shedRate": 0.2,
+  "blockCarry": 1,
+  "standoff": 1,
+  "blockGain": 2,
+  "tackleRadius": 1.2,
+  "contactDrag": 0.4,
+  "tackleRate": 0.7
+ },
+ "n_fit": 1789,
+ "n_held_out": 1789,
+ "held_out": {
+  "defenders_position_error": 1.651,
+  "blockers_position_error": 2.032,
+  "carrier_position_error": 1.629,
+  "carrier_keeps_handoff_velocity": 1.657,
+  "full_play": {
+   "gain_quantiles": {
+    "real": [
+     -0.93,
+     1.06,
+     3.24,
+     5.88,
+     9.72
+    ],
+    "sim": [
+     -1.71,
+     0.34,
+     3,
+     6.09,
+     10.45
+    ]
+   },
+   "gain_mean": {
+    "real": 4.22,
+    "sim": 4.13
+   },
+   "loss_or_zero": {
+    "real": 0.16,
+    "sim": 0.221
+   },
+   "ten_plus": {
+    "real": 0.094,
+    "sim": 0.109
+   },
+   "twenty_plus": {
+    "real": 0.021,
+    "sim": 0.021
+   },
+   "first_contact_time": {
+    "real": [
+     2.1,
+     2.3,
+     2.7,
+     3.3,
+     4.1
+    ],
+    "sim": [
+     1.62,
+     1.92,
+     2.42,
+     3.12,
+     3.9
+    ]
+   },
+   "first_contact_depth": {
+    "real": [
+     -2.06,
+     -0.78,
+     0.75,
+     2.46,
+     5.14
+    ],
+    "sim": [
+     -3.43,
+     -2.46,
+     -0.82,
+     1.76,
+     5.62
+    ]
+   },
+   "play_duration": {
+    "real": [
+     3.1,
+     3.6,
+     4.2,
+     4.9,
+     5.8
+    ],
+    "sim": [
+     2.28,
+     2.94,
+     3.78,
+     4.7,
+     5.82
+    ]
+   },
+   "crossing_point": {
+    "real_abs_quantiles": [
+     0.65,
+     1.69,
+     4,
+     8.63,
+     14.58
+    ],
+    "error": {
+     "sim": 3.18,
+     "straight_from_handoff": 3.33,
+     "always_at_ball": 6
+    },
+    "corr": {
+     "sim": 0.834,
+     "straight_from_handoff": 0.805
+    },
+    "same_side": {
+     "sim": 0.93,
+     "straight_from_handoff": 0.927
+    }
+   },
+   "per_play_gain_corr": 0.074,
+   "per_play_gain_corr_capped_at_15": 0.121,
+   "per_play_gain_rank_corr": 0.125
+  }
+ }
+}

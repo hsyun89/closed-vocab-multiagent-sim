@@ -27,6 +27,7 @@
   "contact": 0.9,
   "engagedSpeed": 0,
   "shedRate": 0.15,
+  "blockCarry": 1,
   "standoff": 1,
   "blockGain": 2,
   "tackleRadius": 1.2,
@@ -36,7 +37,7 @@
  "n_fit": 1789,
  "n_held_out": 1789,
  "held_out": {
-  "defenders_position_error": 2.045,
+  "defenders_position_error": 1.829,
   "blockers_position_error": 2.032,
   "carrier_position_error": 1.647,
   "carrier_keeps_handoff_velocity": 1.657,
@@ -50,28 +51,28 @@
      9.72
     ],
     "sim": [
-     -1.09,
-     0.52,
-     2.91,
-     6.21,
-     10.66
+     -1.04,
+     0.56,
+     2.84,
+     6.1,
+     10.27
     ]
    },
    "gain_mean": {
     "real": 4.22,
-    "sim": 4.15
+    "sim": 3.98
    },
    "loss_or_zero": {
     "real": 0.16,
-    "sim": 0.195
+    "sim": 0.19
    },
    "ten_plus": {
     "real": 0.094,
-    "sim": 0.118
+    "sim": 0.106
    },
    "twenty_plus": {
     "real": 0.021,
-    "sim": 0.019
+    "sim": 0.014
    },
    "first_contact_time": {
     "real": [
@@ -82,11 +83,11 @@
      4.1
     ],
     "sim": [
-     1.9,
-     2.18,
-     2.56,
-     3.22,
-     4.26
+     2,
+     2.26,
+     2.74,
+     3.44,
+     4.68
     ]
    },
    "first_contact_depth": {
@@ -98,11 +99,11 @@
      5.14
     ],
     "sim": [
-     -2.71,
-     -1.56,
-     0,
-     2.68,
-     6.76
+     -2.4,
+     -1.21,
+     0.42,
+     3.01,
+     7.09
     ]
    },
    "play_duration": {
@@ -114,11 +115,11 @@
      5.8
     ],
     "sim": [
-     2.52,
-     3.12,
-     3.9,
-     5.04,
-     6.38
+     2.62,
+     3.18,
+     4.02,
+     5.14,
+     6.42
     ]
    },
    "crossing_point": {
@@ -130,22 +131,23 @@
      14.58
     ],
     "error": {
-     "sim": 3.35,
+     "sim": 3.53,
      "straight_from_handoff": 3.33,
      "always_at_ball": 6
     },
     "corr": {
-     "sim": 0.817,
+     "sim": 0.794,
      "straight_from_handoff": 0.805
     },
     "same_side": {
-     "sim": 0.926,
+     "sim": 0.925,
      "straight_from_handoff": 0.927
     }
    },
-   "per_play_gain_corr": 0.013,
-   "per_play_gain_corr_capped_at_15": 0.036,
-   "per_play_gain_rank_corr": 0.055
+   "per_play_gain_corr": 0.045,
+   "per_play_gain_corr_capped_at_15": 0.085,
+   "per_play_gain_rank_corr": 0.107
   }
- }
+ },
+  "aim": {"note": "엔진의 볼캐리어가 공을 받은 뒤 작전의 겨냥점을 쓰는 항 (연구 그래프의 N22). 맞춘 값이 아니라 맞추는 절반의 실제 런과 의도 시험을 보고 고른 값이다. 고르는 규칙을 정확한 값에 적용하면 무게 0.5가 나온다 (검수가 찾음).", "kind": "miss", "weight": 1}
 }

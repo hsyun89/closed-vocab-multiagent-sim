@@ -1,0 +1,37 @@
+defenders (yd): 1.720  {"contact":1.1,"engagedSpeed":1}
+defenders, front: 1.200 yd  readDelay 0.1 leadGain 0.6 pursuitSpeed 0.5
+defenders, lb: 1.522 yd  readDelay 0.4 leadGain 1.6 pursuitSpeed 0.6
+defenders, back: 2.073 yd  readDelay 1.1 leadGain 1.6 pursuitSpeed 0.4
+defenders (yd): 1.593  {"contact":1.5,"engagedSpeed":1}
+defenders, front: 1.184 yd  readDelay 0.1 leadGain 0.4 pursuitSpeed 0.5
+defenders, lb: 1.491 yd  readDelay 0.3 leadGain 1.6 pursuitSpeed 0.7
+defenders, back: 1.966 yd  readDelay 1.1 leadGain 1.6 pursuitSpeed 0.4
+blockers (yd): 2.009  {"standoff":1,"blockGain":2}
+carrier (yd): 1.610  {"look":2,"sigma":2.5,"wThreat":2,"wInertia":4.5,"wBlocked":0.4,"carrierAccel":0.2,"carrierSpeed":1}
+full play (gain, contact depth, contact time, duration): 3.710  {"chaseSpeed":0.9,"shedRate":0.2,"tackleRate":0.7,"contactDrag":0.4,"carrierSpeed":0.9,"tackleRadius":1.2,"engagedSpeed":1}
+
+held-out: 1789 runs. blockers in the full play: scheme rules
+defenders, position error          1.65 yd (standing still 2.83)
+   front                           1.24 yd (standing still 2.62)
+   lb                              1.54 yd (standing still 3.03)
+   back                            2.04 yd (standing still 2.85)
+blockers, position error           2.03 yd (standing still 3.20)
+carrier after the handoff          1.63 yd (keeps the handoff velocity 1.66)
+full play from the real snap positions (p10/25/50/75/90):
+   gain_quantiles         real [-0.93,1.06,3.24,5.88,9.72]   sim [-1.71,0.34,3,6.09,10.45]
+   gain_mean              real 4.22   sim 4.13
+   loss_or_zero           real 0.16   sim 0.221
+   ten_plus               real 0.094   sim 0.109
+   twenty_plus            real 0.021   sim 0.021
+   first_contact_time     real [2.1,2.3,2.7,3.3,4.1]   sim [1.62,1.92,2.42,3.12,3.9]
+   first_contact_depth    real [-2.06,-0.78,0.75,2.46,5.14]   sim [-3.43,-2.46,-0.82,1.76,5.62]
+   play_duration          real [3.1,3.6,4.2,4.9,5.8]   sim [2.28,2.94,3.78,4.7,5.82]
+   crossing_point         {"real_abs_quantiles":[0.65,1.69,4,8.63,14.58],"error":{"sim":3.18,"straight_from_handoff":3.33,"always_at_ball":6},"corr":{"sim":0.834,"straight_from_handoff":0.805},"same_side":{"sim":0.93,"straight_from_handoff":0.927}}
+   per_play_gain_corr     0.074
+   per_play_gain_corr_capped_at_15 0.121
+   per_play_gain_rank_corr 0.125
+wrote params/run_play.json
+
+real	10m47.231s
+user	10m47.262s
+sys	0m7.505s

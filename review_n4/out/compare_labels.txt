@@ -1,0 +1,3 @@
+re-run equals saved run_schemes.json: True  n = 3578
+re-run equals saved run_scheme_stats.json: True
+mirrored samples: plays 3365  mismatches (scheme same, direction and flow negated, puller index 4-i and side negated): {'scheme': 0, 'direction': 0, 'flow': 0, 'pulls': 0}

@@ -1,0 +1,1 @@
+full play on mirrored real data: identical gain/end time/ending in 3578 of 3578 runs; largest gain difference 0 ; largest |x_final + x_final_mirrored| 0

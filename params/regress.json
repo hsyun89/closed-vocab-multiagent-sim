@@ -1,0 +1,373 @@
+{
+ "note": "회귀 검사의 기록 (sim/src/regress.ts). 엔진은 결정적이므로 같은 코드와 같은 값이면 모든 숫자가 그대로 나와야 한다.",
+ "split": "alternate",
+ "tests": {
+  "R1": {
+   "pass": true,
+   "measured": "평균 야드의 차 0.0야드, 넘는 지점 중앙값의 합 0.0야드"
+  },
+  "R2": {
+   "pass": true,
+   "measured": "넘는 지점 중앙값이 5.6야드 오른쪽으로"
+  },
+  "R3": {
+   "pass": false,
+   "measured": "1.0초 뒤 오른쪽 이동: Outside Zone 1.0 / 1.7 / 1.9 / 1.1 / 1.8 (LT~RT), 평균이 Inside Zone보다 0.4야드 큼"
+  },
+  "R4": {
+   "pass": true,
+   "measured": "넘는 지점 중앙값이 2.2야드 바깥"
+  },
+  "R5": {
+   "pass": false,
+   "measured": "스크리미지 라인을 넘은 런 중 센터 반대쪽으로 넘은 비율: Inside Zone 0%, Power 0%"
+  },
+  "R6": {
+   "pass": true,
+   "measured": "2.0초까지 이어진 플레이 707개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
+  },
+  "R7": {
+   "pass": true,
+   "measured": "RE에 가장 가까운 블로커가 LG인 시드 93%"
+  },
+  "R8": {
+   "pass": true,
+   "measured": "넘는 지점 중앙값 +4.3야드"
+  },
+  "R9": {
+   "pass": true,
+   "measured": "평균 야드가 0.8야드 줄어듦"
+  },
+  "R10": {
+   "pass": true,
+   "measured": "평균 5.9야드, 10야드 이상 13%"
+  },
+  "R11": {
+   "pass": false,
+   "measured": "평균 야드가 -0.5야드 줄어듦"
+  },
+  "P1": {
+   "pass": true,
+   "measured": "코너 루트 비율: Cover 2 79%, Cover 3 0%"
+  },
+  "P2": {
+   "pass": false,
+   "measured": "Hitch 0%, 체크다운 100%"
+  },
+  "P3": {
+   "pass": true,
+   "measured": "Curl과 Out 87%"
+  },
+  "P4": {
+   "pass": true,
+   "measured": "Seam 77%"
+  },
+  "P5": {
+   "pass": false,
+   "measured": "수직 루트 0%"
+  },
+  "P6": {
+   "pass": true,
+   "measured": "Slant 99%"
+  },
+  "P7": {
+   "pass": true,
+   "measured": "타깃별 비율의 가장 큰 차 0.0%p, 성공률의 차 0.0%p (Cover 3과 Cover 2 중 큰 쪽)"
+  },
+  "P8": {
+   "pass": true,
+   "measured": "Z(Hitch) 94%"
+  },
+  "P9": {
+   "pass": true,
+   "measured": "던지는 시각이 0.39초 늦어짐"
+  },
+  "P10": {
+   "pass": true,
+   "measured": "압박 비율(드롭백 대비)이 9%p 늘어남"
+  },
+  "P11": {
+   "pass": true,
+   "measured": "Hitch의 도착 때 거리가 (던진 Hitch 없음) 줄고, Hitch 비율이 72%p 줄어듦"
+  },
+  "Y1": {
+   "pass": false,
+   "measured": "잡은 뒤의 전진이 없음 (기능 없음)"
+  },
+  "Y2": {
+   "pass": false,
+   "measured": "잡은 뒤의 전진이 없음 (기능 없음)"
+  },
+  "D1": {
+   "pass": false,
+   "measured": "1.5초에 훅 수비수의 깊이가 0.0야드 얕아짐"
+  },
+  "D2": {
+   "pass": false,
+   "measured": "던지는 순간 QB는 공보다 0.0야드 오른쪽"
+  },
+  "D3": {
+   "pass": false,
+   "measured": "Z 0%, 던지는 시각 평균 2.02초"
+  },
+  "X1": {
+   "pass": false,
+   "measured": "0야드 이하: Cover 3 18%, Cover 2 35%, Cover 1 18%"
+  },
+  "X2": {
+   "pass": false,
+   "measured": "0야드 이하: Cover 3 24%, Cover 2 46%, Cover 1 62%"
+  },
+  "X3": {
+   "pass": false,
+   "measured": "0야드 이하: Cover 3 42%, Cover 2 17%, Cover 1 38%"
+  }
+ },
+ "tests_passed": {
+  "intent": "17 / 27",
+  "post_hoc": "0 / 3"
+ },
+ "parts": {
+  "n_held_out": 1789,
+  "defenders": {
+   "rule": 1.829,
+   "standing_still": 2.827,
+   "front": 1.506,
+   "lb": 1.682,
+   "back": 2.178
+  },
+  "blockers_nearest_defender": {
+   "rule": 2.032,
+   "standing_still": 3.204
+  },
+  "line_by_scheme": {
+   "n": 1687,
+   "rule": 1.348,
+   "nearest_defender": 1.86
+  },
+  "carrier": {
+   "rule": 1.647,
+   "keeps_handoff_velocity": 1.657
+  }
+ },
+ "realism": {
+  "n_held_out": 1789,
+  "checks": {
+   "S1": {
+    "pass": true,
+    "measured": "평균 야드 3.98 (실제 4.22)"
+   },
+   "S2": {
+    "pass": true,
+    "measured": "야드 분위수 -1.04 / 0.56 / 2.84 / 6.1 / 10.27 (실제 -0.93 / 1.06 / 3.24 / 5.88 / 9.72)"
+   },
+   "S3": {
+    "pass": true,
+    "measured": "0야드 이하 0.19 (실제 0.16)"
+   },
+   "S4": {
+    "pass": true,
+    "measured": "10야드 이상 0.106 (실제 0.094)"
+   },
+   "S5": {
+    "pass": false,
+    "measured": "첫 접촉 시각 2 / 2.26 / 2.74 / 3.44 / 4.68 (실제 2.1 / 2.3 / 2.7 / 3.3 / 4.1), 깊이 -2.4 / -1.21 / 0.42 / 3.01 / 7.09 (실제 -2.06 / -0.78 / 0.75 / 2.46 / 5.14)"
+   },
+   "S6": {
+    "pass": false,
+    "measured": "플레이 길이 2.62 / 3.18 / 4.02 / 5.14 / 6.42 (실제 3.1 / 3.6 / 4.2 / 4.9 / 5.8)"
+   },
+   "S7": {
+    "pass": false,
+    "measured": "넘는 지점의 오차 3.53 (핸드오프 때 방향으로 직진 3.33)"
+   },
+   "S8": {
+    "pass": false,
+    "measured": "플레이별 야드의 상관: 15야드에서 자르면 0.085, 순위 0.107"
+   },
+   "S9": {
+    "pass": false,
+    "measured": "22명을 모두 돌린 위치 오차(기준선): line 1.757 (2.825), other_blockers 3.017 (3.69), front 1.886 (2.618), lb 2.025 (3.035), back 2.496 (2.847), carrier 1.869 (1.657)"
+   }
+  },
+  "full_play": {
+   "gain_quantiles": {
+    "real": [
+     -0.93,
+     1.06,
+     3.24,
+     5.88,
+     9.72
+    ],
+    "sim": [
+     -1.04,
+     0.56,
+     2.84,
+     6.1,
+     10.27
+    ]
+   },
+   "gain_mean": {
+    "real": 4.22,
+    "sim": 3.98
+   },
+   "loss_or_zero": {
+    "real": 0.16,
+    "sim": 0.19
+   },
+   "ten_plus": {
+    "real": 0.094,
+    "sim": 0.106
+   },
+   "twenty_plus": {
+    "real": 0.021,
+    "sim": 0.014
+   },
+   "first_contact_time": {
+    "real": [
+     2.1,
+     2.3,
+     2.7,
+     3.3,
+     4.1
+    ],
+    "sim": [
+     2,
+     2.26,
+     2.74,
+     3.44,
+     4.68
+    ]
+   },
+   "first_contact_depth": {
+    "real": [
+     -2.06,
+     -0.78,
+     0.75,
+     2.46,
+     5.14
+    ],
+    "sim": [
+     -2.4,
+     -1.21,
+     0.42,
+     3.01,
+     7.09
+    ]
+   },
+   "play_duration": {
+    "real": [
+     3.1,
+     3.6,
+     4.2,
+     4.9,
+     5.8
+    ],
+    "sim": [
+     2.62,
+     3.18,
+     4.02,
+     5.14,
+     6.42
+    ]
+   },
+   "crossing_point": {
+    "real_abs_quantiles": [
+     0.65,
+     1.69,
+     4,
+     8.63,
+     14.58
+    ],
+    "error": {
+     "sim": 3.53,
+     "straight_from_handoff": 3.33,
+     "always_at_ball": 6
+    },
+    "corr": {
+     "sim": 0.794,
+     "straight_from_handoff": 0.805
+    },
+    "same_side": {
+     "sim": 0.925,
+     "straight_from_handoff": 0.927
+    }
+   },
+   "per_play_gain_corr": 0.045,
+   "per_play_gain_corr_capped_at_15": 0.085,
+   "per_play_gain_rank_corr": 0.107
+  },
+  "trajectories": {
+   "line": {
+    "sim": 1.757,
+    "baseline": 2.825
+   },
+   "other_blockers": {
+    "sim": 3.017,
+    "baseline": 3.69
+   },
+   "front": {
+    "sim": 1.886,
+    "baseline": 2.618
+   },
+   "lb": {
+    "sim": 2.025,
+    "baseline": 3.035
+   },
+   "back": {
+    "sim": 2.496,
+    "baseline": 2.847
+   },
+   "carrier": {
+    "sim": 1.869,
+    "baseline": 1.657
+   }
+  }
+ },
+ "pass_side": {
+  "coverage_fit": [
+   "held-out: 2719 pairs. pos = defender same-time position error mean / p50 / p90 (yd); sep = receiver-defender distance at the pass (mean, p25 / p50 / p75)",
+   "real                                              sep at pass 2.50 (1.00 / 1.52 / 2.75)",
+   "man rule               pos 0.92 / 0.59 / 1.65   sep at pass 2.13 (0.94 / 1.67 / 2.72)   |err| 1.48  r=0.37",
+   "fixed offset (glue)    pos 1.90 / 1.54 / 3.24   sep at pass 4.04 (2.24 / 2.98 / 5.67)   |err| 2.65  r=0.22",
+   "standing still         pos 2.74 / 2.25 / 5.28   sep at pass 8.18 (4.25 / 7.21 / 10.84)   |err| 6.20  r=0.18",
+   "  cushion press (<2) n= 432  pos 0.69  sep p50 sim 0.99 vs real 1.24",
+   "  cushion 2-5        n=1504  pos 0.87  sep p50 sim 1.30 vs real 1.30",
+   "  cushion off (>=5)  n= 783  pos 1.14  sep p50 sim 3.54 vs real 2.61"
+  ],
+  "zone_fit": [
+   "held-out: 1081 plays (362 Cover 2, 719 Cover 3). defender same-time position error (yd)",
+   "zone rule            mean 1.99  p90 3.69  at the throw 4.61   Cover 2 1.87  Cover 3 2.05   deep 1.93  underneath 2.03",
+   "drop to spot only    mean 2.08  p90 3.83  at the throw 5.00   Cover 2 1.95  Cover 3 2.14   deep 2.09  underneath 2.07",
+   "standing still       mean 3.00  p90 5.47  at the throw 7.52   Cover 2 3.10  Cover 3 2.95   deep 3.55  underneath 2.66",
+   "receiver separation from the nearest zone defender at the throw (p25 / p50 / p75): real 1.88 / 3.26 / 4.91   sim 2.79 / 4.10 / 5.72   r=0.27  n=4180"
+  ],
+  "rush_fit": [
+   "held-out: 1068 plays. median distance shown as sim/real. real plays with pressure before the throw: 29% (from blocked rushers only 26%)",
+   "no pressure yet (share of plays) at 2.0/2.5/3.0/3.5/4.0s:",
+   "   real                       98%   87%   68%   48%   33%",
+   "   rule_with_shedding         96%   84%   68%   51%   32%",
+   "   rule_without_shedding     100%   99%   93%   79%   59%",
+   "pressure rate per blocked rusher, held-out: edge sim 12.2% vs real 11.1%, interior sim 8.2% vs real 6.9%",
+   "rule + shedding  rusher-to-QB distance error 0.69 yd   plays with pressure before the throw 47% (from blocked rushers only 29%)",
+   "   edge     median distance  0.0s 7.4/7.4  0.5s 6.8/7.0  1.0s 5.8/6.2  1.5s 5.3/5.5  2.0s 4.9/5.0  2.5s 4.6/4.4  3.0s 4.1/4.2",
+   "   interior median distance  0.0s 5.8/5.8  0.5s 5.3/5.4  1.0s 4.9/5.0  1.5s 5.1/5.1  2.0s 5.2/5.2  2.5s 4.8/5.0  3.0s 4.5/4.9",
+   "rush rule        rusher-to-QB distance error 0.66 yd   plays with pressure before the throw 33% (from blocked rushers only 11%)",
+   "   edge     median distance  0.0s 7.4/7.4  0.5s 6.8/7.0  1.0s 5.8/6.2  1.5s 5.4/5.5  2.0s 5.0/5.0  2.5s 4.7/4.4  3.0s 4.2/4.2",
+   "   interior median distance  0.0s 5.8/5.8  0.5s 5.3/5.4  1.0s 4.9/5.0  1.5s 5.1/5.1  2.0s 5.2/5.2  2.5s 4.9/5.0  3.0s 4.6/4.9",
+   "no blocking      rusher-to-QB distance error 1.94 yd   plays with pressure before the throw 98% (from blocked rushers only 98%)",
+   "   edge     median distance  0.0s 7.4/7.4  0.5s 6.8/7.0  1.0s 5.4/6.2  1.5s 3.6/5.5  2.0s 1.0/5.0  2.5s 0.3/4.4  3.0s 0.3/4.2",
+   "   interior median distance  0.0s 5.8/5.8  0.5s 5.3/5.4  1.0s 4.4/5.0  1.5s 3.1/5.1  2.0s 1.1/5.2  2.5s 0.3/5.0  3.0s 0.3/4.9",
+   "standing still   rusher-to-QB distance error 2.54 yd   plays with pressure before the throw 0% (from blocked rushers only 0%)",
+   "   edge     median distance  0.0s 7.4/7.4  0.5s 7.5/7.0  1.0s 8.0/6.2  1.5s 8.9/5.5  2.0s 9.8/5.0  2.5s 10.2/4.4  3.0s 10.3/4.2",
+   "   interior median distance  0.0s 5.8/5.8  0.5s 5.9/5.4  1.0s 6.5/5.0  1.5s 7.5/5.1  2.0s 8.5/5.2  2.5s 9.1/5.0  3.0s 9.3/4.9"
+  ],
+  "ballreact_fit": [
+   "held-out: 6811 passes, 31967 defenders",
+   "ball reaction rule         defender position error at arrival 1.14 yd   separation at arrival 1.92 / 3.36 / 5.48  abs error 0.59  r=0.96",
+   "keeps going as before      defender position error at arrival 1.50 yd   separation at arrival 3.29 / 5.06 / 7.29  abs error 1.77  r=0.84",
+   "runs to the ball at once   defender position error at arrival 1.64 yd   separation at arrival 1.4 / 2.6 / 4.64  abs error 0.68  r=0.95",
+   "real                                                                     separation at arrival 1.49 / 3.08 / 5.42"
+  ]
+ }
+}

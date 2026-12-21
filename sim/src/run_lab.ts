@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
 import type { MotionLimits } from "./kinematics.ts";
-import { assignRunBlocks, assignSchemeBlocks, claimedBy, lineEdges, simulateRun, stepCarrier, stepRunBlocker, stepRunDefender, stepSchemeBlocker, turned,
+import { assignRunBlocks, assignSchemeBlocks, claimedBy, lineEdges, quantileDraw, simulateRun, stepCarrier, stepRunBlocker, stepRunDefender, stepSchemeBlocker, turned,
   type BlockRole, type CarrierPolicy, type DefClass, type Mover, type RunDefender, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
 import { limits, localPath, mean, quantile } from "./realroutes.ts";
@@ -67,9 +67,11 @@ export function rolesOf(pl: LabPlay, opt: { scheme: boolean; wide: number; noFro
 
 // ---- 부품 하나만 시뮬레이션 (나머지는 실제 궤적) ----
 /** 수비수만. 실제 볼캐리어와 실제 블로커를 둔다. */
+/** N26 후보 S: 실제 스냅에서 끝마다 뽑는 결정적인 u (경기, 플레이, 수비수의 번호로 정함). */
+const edgeU = (g: number, p: number, j: number) => { let h = (Math.imul(g, 2654435761) ^ Math.imul(p + 1, 40503) ^ Math.imul(j + 7, 2246822519)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
 export function simDefenders(pl: LabPlay, rule: RunRule, to = pl.stop): Vec[][] {
   const ds: RunDefender[] = pl.def.map((d) => ({ pos: { ...d.p[0] }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls }));
-  if (rule.edgeOne) { const e = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])); for (const j of [e.left, e.right]) if (j >= 0) ds[j].edge = true; } // N25
+  if (rule.edgeOne) { const e = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, edgeU(pl.s.g, pl.s.p, j)); } } // N25, N26 S
   const out = ds.map((d) => [{ ...d.pos }]);
   for (let k = 0; k < to; k++) {
     for (let j = 0; j < SUB; j++) {

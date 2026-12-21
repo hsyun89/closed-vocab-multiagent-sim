@@ -26,6 +26,7 @@ export const EDGE = { snapDepth: 2.2, inside: 1, outside: 4.5, freeUntil: 13, fr
 export const edgeOf = (defs: Vec[], tackleU: number): number => defs.map((p, j) => ({ j, p })).filter(({ p }) => p.y <= EDGE.snapDepth && p.x >= tackleU - EDGE.inside && p.x <= tackleU + EDGE.outside).sort((a, b) => b.p.x - a.p.x)[0]?.j ?? -1;
 const rule: RunRule = { ...DEFAULT_RUN_RULE, ...ruleOverrides() }, out: any = { rule_overrides: ruleOverrides(), edge_definition: EDGE };
 const TS = [10, 13, 15, 18, 20, 23];
+const N26_R = 3.83; // N26 F1: N24에서 잰 r
 
 if (process.argv.includes("--real")) {
   const { loadRunPlays, lineOf, simDefenders, lossDef, clsOf } = await import("./run_lab.ts"), { isShotgun } = await import("./gap.ts"); void clsOf;
@@ -43,7 +44,8 @@ if (process.argv.includes("--real")) {
     let meet = NaN; for (let k = 0; k <= Math.min(end, 40); k++) if (d2(at(pl.off[puller].p, k), at(pl.def[e].p, k)) < EDGE.contact) { meet = k / 10; break; }
     const sim = simDefenders(pl, rule, Math.min(end, 23))[e];
     const le = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])), sameEdge = (dir > 0 ? le.right : le.left) === e; // N25 E0
-    rows.push({ sameEdge, shotgun: isShotgun(pl), free, gain: pl.s.gain, cross, meet, snap: u(pl.def[e].p[0]), tackleU,
+    let tGo = NaN; for (let k = 0; k <= Math.min(end, 40); k++) { if (at(pl.car, k).y >= 0) break; if (d2(at(pl.def[e].p, k), at(pl.car, k)) < N26_R) { tGo = k / 10; break; } } // N26 F1
+    rows.push({ tGo, sameEdge, shotgun: isShotgun(pl), free, gain: pl.s.gain, cross, meet, snap: u(pl.def[e].p[0]), tackleU,
       ts: Object.fromEntries(TS.map((k) => [k, k <= end ? { e: u(at(pl.def[e].p, k)), p: u(at(pl.off[puller].p, k)), c: u(at(pl.car, k)), dCar: d2(at(pl.def[e].p, k), at(pl.car, k)), touching: pl.off.some((o) => d2(at(o.p, k), at(pl.def[e].p, k)) < EDGE.contact),
         se: u(sim[k]), sdCar: d2(sim[k], at(pl.car, k)) } : null])) });
   }
@@ -67,6 +69,28 @@ if (process.argv.includes("--real")) {
     const boot = (a: number[]) => { const b: number[] = []; for (let i = 0; i < 1000; i++) b.push(med(a.map(() => a[Math.floor(rnd() * a.length)]))); const m = b.reduce((x, y) => x + y, 0) / b.length; return +Math.sqrt(b.reduce((x, y) => x + (y - m) ** 2, 0) / (b.length - 1)).toFixed(3); };
     out.d1 = { n: g.length, n_free: rows.filter((r) => r.free).length, m: +med(ms).toFixed(3), m_se: boot(ms), m_q: [0.1, 0.25, 0.75, 0.9].map((x) => q(ms, x)), r: +med(rs).toFixed(3), r_se: boot(rs), r_q: [0.1, 0.25, 0.75, 0.9].map((x) => q(rs, x)), outside_share: share(ms.map((x) => x > 0)) };
     console.log(`\nN24 D1 (막히지 않은 끝, 1.8초까지 이어진 ${g.length}런 / ${out.d1.n_free}런): m(끝의 좌우 − 볼캐리어의 좌우) 중앙값 ${out.d1.m} ± ${out.d1.m_se} (10 / 25 / 75 / 90%: ${out.d1.m_q.join(" / ")}, 바깥에 있는 런 ${pct(out.d1.outside_share)}), r(볼캐리어까지) 중앙값 ${out.d1.r} ± ${out.d1.r_se} (${out.d1.r_q.join(" / ")})`); }
+  // N26 F1: 막히지 않은 끝에서 T_go(라인 뒤에서 처음 r 아래로 든 시각)와 1.8초의 r의 분위 열한 개
+  { const g = rows.filter((r) => r.free), went = g.filter((r) => Number.isFinite(r.tGo)), rs = g.filter((r) => r.ts[18]).map((r) => r.ts[18].dCar).sort((a, b) => a - b);
+    const qx = (a: number[], f: number) => { const i = f * (a.length - 1), lo = Math.floor(i), hi = Math.ceil(i); return +(a[lo] + (a[hi] - a[lo]) * (i - lo)).toFixed(2); };
+    out.f1 = { n_free: g.length, went_below_r: went.length, went_share: share(g.map((r) => Number.isFinite(r.tGo))), t_go: q(went.map((r) => r.tGo)), t_go_q: [0.25, 0.75].map((x) => q(went.map((r) => r.tGo), x)), r_deciles: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((f) => qx(rs, f)), r_n: rs.length };
+    console.log(`\nN26 F1 (막히지 않은 끝 ${g.length}런): 볼캐리어가 라인 뒤에 있는 동안 ${N26_R}야드 안에 든 런 ${went.length} (${pct(out.f1.went_share)}), 그 시각 T_go 중앙값 ${out.f1.t_go}초 (25 / 75%: ${out.f1.t_go_q.join(" / ")}). 1.8초의 r 분위 (0~100%, ${rs.length}런): ${out.f1.r_deciles.join(",")}`); }
+  // N26 F0: 모든 런의 lineEdges 양 끝이 스냅부터 2.3초 안, 볼캐리어가 라인 뒤에 있는 동안 0.9야드 안에 든 비율 (실제와 이 규칙)
+  // N26 F2: lineEdges에 라인맨과 타이트엔드만 넣으면 끝이 바뀌는 런
+  { const F: any[] = []; let changed = 0, nPl = 0;
+    for (const pl of fit) { const le = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])), le2 = lineEdges(pl.off.filter((o) => o.ol || o.pos === "TE").map((o) => o.p[0]), pl.def.map((d) => d.p[0]));
+      nPl++; if (le.left !== le2.left || le.right !== le2.right) changed++;
+      const K = Math.min(pl.s.end, 23), sim = simDefenders(pl, rule, K);
+      for (const j of [le.left, le.right]) { if (j < 0) continue;
+        let free = true; for (let k = 0; k <= EDGE.freeUntil; k++) if (pl.off.some((o) => d2(at(o.p, k), at(pl.def[j].p, k)) < EDGE.freeDist)) free = false;
+        const close = (pos: (k: number) => Vec) => { for (let k = 0; k <= K; k++) { const c = at(pl.car, k); if (c.y >= 0) return null; if (d2(pos(k), c) < EDGE.contact) { const v = k ? (c.x - at(pl.car, k - 1).x) / 0.1 : 0; return { t: k / 10, toward: Math.sign(pos(k).x - c.x) * v > 0 }; } } return null; };
+        F.push({ free, real: close((k) => at(pl.def[j].p, k)), eng: close((k) => sim[j][k]), loss: pl.s.gain <= 0 }); } }
+    out.f2 = { plays: nPl, changed, share: +(changed / nPl).toFixed(3) };
+    out.f0 = {};
+    for (const [name, f] of [["모든 끝", () => true], ["막히지 않은 끝", (r: any) => r.free]] as [string, (r: any) => boolean][]) { const g = F.filter(f), rc = g.filter((r) => r.real), ec = g.filter((r) => r.eng);
+      out.f0[name] = { n: g.length, real_close: share(g.map((r) => !!r.real)), engine_close: share(g.map((r) => !!r.eng)), real_time: q(rc.map((r) => r.real.t)), engine_time: q(ec.map((r) => r.eng.t)), real_toward: share(rc.map((r) => r.real.toward)), engine_toward: share(ec.map((r) => r.eng.toward)),
+        real_close_loss: share(rc.map((r) => r.loss)) };
+      const o = out.f0[name]; console.log(`N26 F0 ${name} (${o.n}개): 라인 뒤에서 0.9야드 안에 든 비율 실제 ${pct(o.real_close)} (시각 ${o.real_time}초, 볼캐리어가 끝 쪽으로 움직임 ${pct(o.real_toward)}, 그 런의 0야드 이하 ${pct(o.real_close_loss)}), 이 규칙 ${pct(o.engine_close)} (시각 ${o.engine_time}초, 끝 쪽 ${pct(o.engine_toward)})`); }
+    console.log(`N26 F2: 라인맨과 타이트엔드만 넣으면 끝이 바뀌는 런 ${changed} / ${nPl} (${pct(out.f2.share)})`); }
   // 3) 붙어 있지 않은 front 수비수의 깊이 (핸드오프 0.5초 뒤, 볼캐리어가 아직 라인 뒤)
   const real: number[] = [], eng: number[] = [], realAll: number[] = [], engAll: number[] = [];
   for (const pl of fit) { const k = pl.s.handoff + 5; if (k > pl.s.end || at(pl.car, k).y >= 0) continue;

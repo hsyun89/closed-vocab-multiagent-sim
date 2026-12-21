@@ -87,7 +87,7 @@ const ELIGIBLE = new Set(["WR", "TE", "RB", "FB", "HB"]);
  * 수비를 공격 대형에 맞춰 세운다. 규칙이 보는 것: 라인의 양 끝(붙은 타이트엔드 포함), 양쪽의 리시버(바깥부터), 강한 쪽(타이트엔드가 붙은 쪽, 없으면 리시버가 많은 쪽, 같으면 오른쪽).
  * 돌려주는 작전의 자리는 모두 공 기준의 좌표다. 임무는 런에서 쓰이지 않으므로 러시만 적는다.
  */
-export function buildDefense(spec: DefenseSpec, offense: Play, setup: FieldSetup): Play {
+export function buildDefense(spec: DefenseSpec, offense: Play, setup: FieldSetup, opts: { edgeWide?: number } = {}): Play {
   const al = resolveAlignments(offense, setup), rel = (slot: string): Vec => ({ x: al.get(slot)!.x - setup.ballX, y: al.get(slot)!.y - setup.losY });
   const ps = offense.formation.players.map((p) => ({ ...p, r: rel(p.slot) }));
   const line = ps.filter((p) => ["C", "G", "T"].includes(p.position)), tes = ps.filter((p) => p.position === "TE" && p.r.y >= -1.5 && Math.min(...line.map((l) => Math.abs(l.r.x - p.r.x))) <= 2);
@@ -105,7 +105,7 @@ export function buildDefense(spec: DefenseSpec, offense: Play, setup: FieldSetup
   //   1) 끝의 수비수는 타이트엔드가 붙으면 그 1.3야드 바깥, 없으면 태클의 2.1야드 바깥에 선다 (이전 묶음은 두 경우가 같은 자리였다)
   //   2) 프런트는 강한 쪽으로 옮긴다: 4인 라인의 오버는 강한 쪽 가드의 바깥 어깨(3테크닉)와 약한 쪽 센터의 어깨(1테크닉), 언더는 그 반대
   //   3) 내려온 세이프티는 강한 쪽 라인 끝의 2야드 바깥, 깊이 3.7야드에 선다 (박스 안)
-  const edge2 = (q: typeof S) => (q.te ? q.emol + 1.3 : q.tackle + 2.1), tech5 = (q: typeof S) => q.tackle + 0.6;
+  const edge2 = (q: typeof S) => (q.te ? q.emol + 1.3 : q.tackle + 2.1 + (opts.edgeWide ?? 0)), tech5 = (q: typeof S) => q.tackle + 0.6; // edgeWide: 진단용 (N24 D0b). 기본 0
   if (spec.v2 && spec.front !== "3-4") {
     const f = spec.front;
     if (f === "3-3-5") { put("NT", "NT", 0, 1); put("SDE", "DE", s * tech5(S), 1); put("WDE", "DE", -s * tech5(W), 1); put("S", "OLB", s * tech5(S), 4.5); put("M", "MLB", 0, 4.5); put("W", "OLB", -s * tech5(W), 4.5); } // 라인배커 셋이 라인맨 셋의 뒤에 겹쳐 선다

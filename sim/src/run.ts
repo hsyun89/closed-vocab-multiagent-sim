@@ -25,6 +25,9 @@ export interface RunRule {
   aimKind?: AimKind;     // 겨냥점의 항의 꼴 (N22). lane: 줄로 당기기, miss: 빗나갈 거리의 벌점, line: 미리 적었다가 버린 식 (전진 대신 겨냥점으로 가는 방향)
   aimCap?: number;       // miss의 벌점의 상한 (N23). 기본 2. 수비수 한 명의 위협(wThreat)보다 작으면 구멍에 선 수비수가 겨냥점을 이긴다
   aimHole?: number;      // miss에서 구멍의 반폭(야드, N23). 빗나갈 거리가 이 안이면 벌점이 없다. 기본 0
+  edgeContain?: number;  // 라인의 끝의 바깥을 지키는 거리(야드, N24 후보 C). 주면 거는 조건(EDGE_SNAP_DEPTH 참고)이 맞는 수비수는 볼캐리어의 바깥 이만큼보다 안쪽을 겨냥하지 않는다. 없으면 끔
+  edgeStandoff?: number; // 라인의 끝이 볼캐리어와 두는 거리(야드, N24 후보 D). 주면 거는 조건이 맞는 수비수는 볼캐리어에서 자기 쪽으로 이만큼 떨어진 점을 겨냥하고, 이미 더 가까우면 선다. 없으면 끔
+  edgeClasses?: DefClass[]; // 진단용 (N24, 결과를 본 뒤): 주면 N24의 거는 조건에 "수비수의 종류가 이 안"을 더한다. 없으면 종류를 보지 않는다 (미리 적은 정의)
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
   shedRate: number;      // 붙어 있는 1초마다 블로커를 벗겨 낼 확률 비율(1/초)
@@ -42,10 +45,10 @@ export type AimKind = "lane" | "miss" | "line";
 export const DEFAULT_AIM_WEIGHT = 1; // params/run_play.json의 aim과 같아야 한다 (테스트가 묶어 둠)
 export const DEFAULT_AIM_CAP = 2, DEFAULT_AIM_HOLE = 0; // miss의 벌점의 상한과 구멍의 반폭 (N23에서 값으로 꺼냄. N22의 식은 상한 2, 반폭 0)
 export const DEFAULT_AIM_KIND: AimKind = "miss"; // 맞추는 절반에서 고름 (N22): 실제 런의 야드와 0야드 이하를 바꾸지 않고 의도 시험의 R2, R4를 통과하는 것
-/** 명령줄에서 런 규칙의 진단용 값을 읽는다 (cells.ts, aim_check.ts, intent.ts, edge_check.ts가 함께 쓴다): --w-aim, --aim-kind, --aim-cap, --aim-hole, --front-hold. */
+/** 명령줄에서 런 규칙의 진단용 값을 읽는다 (cells.ts, aim_check.ts, intent.ts, edge_check.ts가 함께 쓴다): --w-aim, --aim-kind, --aim-cap, --aim-hole, --front-hold, --edge-contain, --edge-standoff. */
 export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), num = (name: string) => (arg(name) !== undefined ? +arg(name)! : undefined);
-  const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold") };
+  const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined };
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<RunRule>;
 }
 export const DEFAULT_RUN_RULE: RunRule = {
@@ -56,7 +59,9 @@ export const DEFAULT_RUN_RULE: RunRule = {
 };
 
 export interface Mover { pos: Vec; vel: Vec; lim: MotionLimits }
-export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean }
+export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number }
+/** N24의 거는 조건 (가): 스냅 때 깊이가 이 안이었던 수비수가 "라인의 끝"이 될 수 있다 (N23의 끝의 정의와 같은 깊이. edge_check.ts의 EDGE.snapDepth). */
+export const EDGE_SNAP_DEPTH = 2.2;
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const TURNS = Array.from({ length: 13 }, (_, i) => ((i - 6) * 10 * Math.PI) / 180); // 지금 달리는 방향 기준 -60도 ~ +60도
 
@@ -114,6 +119,7 @@ export function stepCarrier(c: Mover, defenders: RunDefender[], rule: RunRule, d
 
 /** 수비수 한 명을 dt만큼 움직인다. blockers는 공격의 블로커 위치들. 한 번 블로커와 붙으면 벗겨 내거나 블로커가 멀어질 때까지 붙어 있다. */
 export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, blockers: Vec[], rule: RunRule, dt: number, blockerVel?: Vec[]): void {
+  if (d.snapY === undefined) d.snapY = d.pos.y; // 처음 부를 때의 자리가 스냅의 자리다 (N24의 거는 조건 (가)에만 쓴다)
   let near = Infinity, nb = -1;
   blockers.forEach((b, i) => { const s = dist(b, d.pos); if (s < near) { near = s; nb = i; } });
   d.engaged = !d.free && near < (d.engaged ? 1.5 * rule.contact : rule.contact);
@@ -125,8 +131,20 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   const gap = dist(d.pos, carrier.pos), T = Math.min(1.5, gap / d.lim.vMax) * rule.leadGain[d.cls];
   const aim = { x: carrier.pos.x + carrier.vel.x * T, y: carrier.pos.y + carrier.vel.y * T };
   if (rule.frontHold !== undefined && d.cls === "front" && carrier.pos.y < 0) aim.y = Math.max(aim.y, -rule.frontHold); // 라인을 지킨다 (N23): 공이 라인 뒤에 있는 동안 백필드 깊이 쫓아 들어가지 않는다
+  let hold = false; // N24 후보 D: 이미 거리 안이면 선다
+  if (rule.edgeContain !== undefined || rule.edgeStandoff !== undefined) {
+    // 라인의 끝 (N24): (가) 스냅 때 깊이 EDGE_SNAP_DEPTH 안 (나) 붙어 있지 않음 (다) 볼캐리어가 라인 뒤 (라) 볼캐리어가 좌우로 이 수비수 쪽으로 움직임 (마) readDelay 뒤 (위에서 이미 걸렀다)
+    const snapY = d.snapY!, sg = Math.sign(d.pos.x - carrier.pos.x);
+    if (snapY <= EDGE_SNAP_DEPTH && (!rule.edgeClasses || rule.edgeClasses.includes(d.cls)) && !d.engaged && carrier.pos.y < 0 && sg * carrier.vel.x > 0) {
+      if (rule.edgeContain !== undefined) aim.x = sg > 0 ? Math.max(aim.x, carrier.pos.x + rule.edgeContain) : Math.min(aim.x, carrier.pos.x - rule.edgeContain); // 후보 C: 바깥을 지킨다
+      if (rule.edgeStandoff !== undefined) { // 후보 D: 볼캐리어에서 자기 쪽으로 r야드 떨어진 점을 겨냥한다
+        const ux = d.pos.x - carrier.pos.x, uy = d.pos.y - carrier.pos.y, g = Math.hypot(ux, uy) || 1e-9;
+        if (g <= rule.edgeStandoff) hold = true; else { aim.x = carrier.pos.x + (rule.edgeStandoff * ux) / g; aim.y = carrier.pos.y + (rule.edgeStandoff * uy) / g; }
+      }
+    }
+  }
   const dx = aim.x - d.pos.x, dy = aim.y - d.pos.y, dd = Math.hypot(dx, dy) || 1e-9;
-  const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, rule.pursuitSpeed[d.cls]) : rule.pursuitSpeed[d.cls]), sp = Math.min(cap, 4 * dd);
+  const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, rule.pursuitSpeed[d.cls]) : rule.pursuitSpeed[d.cls]), sp = hold ? 0 : Math.min(cap, 4 * dd);
   const n = stepTowardVelocity(d.pos, d.vel, { x: (dx / dd) * sp, y: (dy / dd) * sp }, d.lim, 1, dt);
   d.pos = n.pos; d.vel = n.vel;
   const s = Math.hypot(d.vel.x, d.vel.y);

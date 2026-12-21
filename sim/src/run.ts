@@ -23,6 +23,9 @@ export interface RunRule {
   engagedSpeed: number;  // 붙어 있는 수비수의 속도 상한(yd/s)
   wAim?: number;         // 겨냥점의 항의 무게 (N22). 기본 1
   aimKind?: AimKind;     // 겨냥점의 항의 꼴 (N22). lane: 줄로 당기기, miss: 빗나갈 거리의 벌점, line: 미리 적었다가 버린 식 (전진 대신 겨냥점으로 가는 방향)
+  aimCap?: number;       // miss의 벌점의 상한 (N23). 기본 2. 수비수 한 명의 위협(wThreat)보다 작으면 구멍에 선 수비수가 겨냥점을 이긴다
+  aimHole?: number;      // miss에서 구멍의 반폭(야드, N23). 빗나갈 거리가 이 안이면 벌점이 없다. 기본 0
+  frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
   shedRate: number;      // 붙어 있는 1초마다 블로커를 벗겨 낼 확률 비율(1/초)
   blockCarry: number;    // 붙어 있는 수비수가 블로커의 움직임에 끌려가는 정도 (0이면 제자리, 1이면 블로커와 같은 속도)
@@ -37,7 +40,14 @@ export interface RunRule {
 
 export type AimKind = "lane" | "miss" | "line";
 export const DEFAULT_AIM_WEIGHT = 1; // params/run_play.json의 aim과 같아야 한다 (테스트가 묶어 둠)
+export const DEFAULT_AIM_CAP = 2, DEFAULT_AIM_HOLE = 0; // miss의 벌점의 상한과 구멍의 반폭 (N23에서 값으로 꺼냄. N22의 식은 상한 2, 반폭 0)
 export const DEFAULT_AIM_KIND: AimKind = "miss"; // 맞추는 절반에서 고름 (N22): 실제 런의 야드와 0야드 이하를 바꾸지 않고 의도 시험의 R2, R4를 통과하는 것
+/** 명령줄에서 런 규칙의 진단용 값을 읽는다 (cells.ts, aim_check.ts, intent.ts, edge_check.ts가 함께 쓴다): --w-aim, --aim-kind, --aim-cap, --aim-hole, --front-hold. */
+export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
+  const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), num = (name: string) => (arg(name) !== undefined ? +arg(name)! : undefined);
+  const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold") };
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<RunRule>;
+}
 export const DEFAULT_RUN_RULE: RunRule = {
   look: 2, sigma: 2.5, wThreat: 2, wInertia: 4.5, wBlocked: 0.4, carrierAccel: 0.2, carrierSpeed: 0.6,
   readDelay: {"front":0.4,"lb":0.5,"back":1.1}, leadGain: {"front":1.6,"lb":1.6,"back":1.6}, pursuitSpeed: {"front":0.5,"lb":0.6,"back":0.4}, chaseSpeed: 0.7,
@@ -65,7 +75,7 @@ export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule,
     if (!kind) return dir.y;
     const a = aim!;
     if (kind === "lane") return dir.y + w * dir.x * Math.max(-1, Math.min(1, (a.x - c.pos.x) / rule.look));
-    if (kind === "miss") return dir.y - w * Math.min(2, Math.abs(c.pos.x + (dir.x / Math.max(dir.y, 0.2)) * (a.y - c.pos.y) - a.x) / rule.look);
+    if (kind === "miss") return dir.y - w * Math.min(rule.aimCap ?? DEFAULT_AIM_CAP, Math.max(0, Math.abs(c.pos.x + (dir.x / Math.max(dir.y, 0.2)) * (a.y - c.pos.y) - a.x) - (rule.aimHole ?? DEFAULT_AIM_HOLE)) / rule.look);
     const ax = a.x - c.pos.x, ay = Math.max(a.y - c.pos.y, rule.look), n = Math.hypot(ax, ay); // "line": 미리 적었다가 버린 식. 전진 대신 겨냥점으로 가는 곧은 방향
     return (w * (dir.x * ax + dir.y * ay)) / n;
   };
@@ -114,6 +124,7 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   if (t < rule.readDelay[d.cls]) { const n = stepTowardVelocity(d.pos, d.vel, { x: 0, y: 0 }, d.lim, 1, dt); d.pos = n.pos; d.vel = n.vel; return; }
   const gap = dist(d.pos, carrier.pos), T = Math.min(1.5, gap / d.lim.vMax) * rule.leadGain[d.cls];
   const aim = { x: carrier.pos.x + carrier.vel.x * T, y: carrier.pos.y + carrier.vel.y * T };
+  if (rule.frontHold !== undefined && d.cls === "front" && carrier.pos.y < 0) aim.y = Math.max(aim.y, -rule.frontHold); // 라인을 지킨다 (N23): 공이 라인 뒤에 있는 동안 백필드 깊이 쫓아 들어가지 않는다
   const dx = aim.x - d.pos.x, dy = aim.y - d.pos.y, dd = Math.hypot(dx, dy) || 1e-9;
   const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, rule.pursuitSpeed[d.cls]) : rule.pursuitSpeed[d.cls]), sp = Math.min(cap, 4 * dd);
   const n = stepTowardVelocity(d.pos, d.vel, { x: (dx / dd) * sp, y: (dy / dd) * sp }, d.lim, 1, dt);

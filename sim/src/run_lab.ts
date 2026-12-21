@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
 import type { MotionLimits } from "./kinematics.ts";
-import { assignRunBlocks, assignSchemeBlocks, claimedBy, simulateRun, stepCarrier, stepRunBlocker, stepRunDefender, stepSchemeBlocker, turned,
+import { assignRunBlocks, assignSchemeBlocks, claimedBy, lineEdges, simulateRun, stepCarrier, stepRunBlocker, stepRunDefender, stepSchemeBlocker, turned,
   type BlockRole, type CarrierPolicy, type DefClass, type Mover, type RunDefender, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
 import { limits, localPath, mean, quantile } from "./realroutes.ts";
@@ -69,6 +69,7 @@ export function rolesOf(pl: LabPlay, opt: { scheme: boolean; wide: number; noFro
 /** 수비수만. 실제 볼캐리어와 실제 블로커를 둔다. */
 export function simDefenders(pl: LabPlay, rule: RunRule, to = pl.stop): Vec[][] {
   const ds: RunDefender[] = pl.def.map((d) => ({ pos: { ...d.p[0] }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls }));
+  if (rule.edgeOne) { const e = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])); for (const j of [e.left, e.right]) if (j >= 0) ds[j].edge = true; } // N25
   const out = ds.map((d) => [{ ...d.pos }]);
   for (let k = 0; k < to; k++) {
     for (let j = 0; j < SUB; j++) {

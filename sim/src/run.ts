@@ -27,6 +27,7 @@ export interface RunRule {
   aimHole?: number;      // miss에서 구멍의 반폭(야드, N23). 빗나갈 거리가 이 안이면 벌점이 없다. 기본 0
   edgeContain?: number;  // 라인의 끝의 바깥을 지키는 거리(야드, N24 후보 C). 주면 거는 조건(EDGE_SNAP_DEPTH 참고)이 맞는 수비수는 볼캐리어의 바깥 이만큼보다 안쪽을 겨냥하지 않는다. 없으면 끔
   edgeStandoff?: number; // 라인의 끝이 볼캐리어와 두는 거리(야드, N24 후보 D). 주면 거는 조건이 맞는 수비수는 볼캐리어에서 자기 쪽으로 이만큼 떨어진 점을 겨냥하고, 이미 더 가까우면 선다. 없으면 끔
+  edgeOne?: boolean;     // N25: 켜면 N24의 거는 조건 (가)를 "스냅 때 라인 끝의 바깥에 선 수비수 한 명(양쪽에 하나씩, lineEdges)"으로 바꾼다. 없으면 N24 그대로
   edgeClasses?: DefClass[]; // 진단용 (N24, 결과를 본 뒤): 주면 N24의 거는 조건에 "수비수의 종류가 이 안"을 더한다. 없으면 종류를 보지 않는다 (미리 적은 정의)
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
@@ -48,7 +49,7 @@ export const DEFAULT_AIM_KIND: AimKind = "miss"; // 맞추는 절반에서 고�
 /** 명령줄에서 런 규칙의 진단용 값을 읽는다 (cells.ts, aim_check.ts, intent.ts, edge_check.ts가 함께 쓴다): --w-aim, --aim-kind, --aim-cap, --aim-hole, --front-hold, --edge-contain, --edge-standoff. */
 export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), num = (name: string) => (arg(name) !== undefined ? +arg(name)! : undefined);
-  const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined };
+  const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined, edgeOne: argv.includes("--edge-one") || undefined };
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<RunRule>;
 }
 export const DEFAULT_RUN_RULE: RunRule = {
@@ -59,9 +60,25 @@ export const DEFAULT_RUN_RULE: RunRule = {
 };
 
 export interface Mover { pos: Vec; vel: Vec; lim: MotionLimits }
-export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number }
+export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean }
 /** N24의 거는 조건 (가): 스냅 때 깊이가 이 안이었던 수비수가 "라인의 끝"이 될 수 있다 (N23의 끝의 정의와 같은 깊이. edge_check.ts의 EDGE.snapDepth). */
 export const EDGE_SNAP_DEPTH = 2.2;
+/** N25: 라인의 무리를 끊는 틈(야드)과 끝의 띠(라인 끝의 안쪽, 바깥. N23의 edgeOf와 같은 띠). */
+export const EDGE_LINE = { onLine: -2.5, gap: 2.5, inside: 1, outside: 4.5 };
+/**
+ * 스냅의 자리로 라인의 양 끝의 바깥에 선 수비수를 고른다 (N25). 블로커 가운데 깊이 EDGE_LINE.onLine 안에 선 선수를 좌우로 줄 세워 틈 EDGE_LINE.gap에서 끊고,
+ * 가장 많이 든 무리를 라인으로 본다 (같으면 가운데에 가까운 무리). 양 끝마다 깊이 EDGE_SNAP_DEPTH 안, 끝의 안쪽 inside에서 바깥 outside 사이의 수비수 가운데 가장 바깥의 번호. 없으면 -1.
+ * 좌표의 원점은 묻지 않는다 (칸은 경기장의 좌표, 실제 스냅은 공 기준).
+ */
+export function lineEdges(blockers: Vec[], defenders: Vec[]): { left: number; right: number } {
+  const xs = blockers.filter((b) => b.y >= EDGE_LINE.onLine).map((b) => b.x).sort((a, b) => a - b);
+  if (!xs.length) return { left: -1, right: -1 };
+  const runs: number[][] = [[xs[0]]];
+  for (let i = 1; i < xs.length; i++) { if (xs[i] - xs[i - 1] > EDGE_LINE.gap) runs.push([]); runs[runs.length - 1].push(xs[i]); }
+  const mid = (xs[0] + xs[xs.length - 1]) / 2, line = runs.reduce((a, b) => (b.length > a.length || (b.length === a.length && Math.abs((b[0] + b[b.length - 1]) / 2 - mid) < Math.abs((a[0] + a[a.length - 1]) / 2 - mid)) ? b : a));
+  const pick = (end: number, sg: number) => { let best = -1, bx = -Infinity; defenders.forEach((d, j) => { const u = sg * (d.x - end); if (d.y <= EDGE_SNAP_DEPTH && u >= -EDGE_LINE.inside && u <= EDGE_LINE.outside && u > bx) { bx = u; best = j; } }); return best; };
+  return { left: pick(line[0], -1), right: pick(line[line.length - 1], 1) };
+}
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const TURNS = Array.from({ length: 13 }, (_, i) => ((i - 6) * 10 * Math.PI) / 180); // 지금 달리는 방향 기준 -60도 ~ +60도
 
@@ -135,7 +152,7 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   if (rule.edgeContain !== undefined || rule.edgeStandoff !== undefined) {
     // 라인의 끝 (N24): (가) 스냅 때 깊이 EDGE_SNAP_DEPTH 안 (나) 붙어 있지 않음 (다) 볼캐리어가 라인 뒤 (라) 볼캐리어가 좌우로 이 수비수 쪽으로 움직임 (마) readDelay 뒤 (위에서 이미 걸렀다)
     const snapY = d.snapY!, sg = Math.sign(d.pos.x - carrier.pos.x);
-    if (snapY <= EDGE_SNAP_DEPTH && (!rule.edgeClasses || rule.edgeClasses.includes(d.cls)) && !d.engaged && carrier.pos.y < 0 && sg * carrier.vel.x > 0) {
+    if ((rule.edgeOne ? d.edge === true : snapY <= EDGE_SNAP_DEPTH) && (!rule.edgeClasses || rule.edgeClasses.includes(d.cls)) && !d.engaged && carrier.pos.y < 0 && sg * carrier.vel.x > 0) {
       if (rule.edgeContain !== undefined) aim.x = sg > 0 ? Math.max(aim.x, carrier.pos.x + rule.edgeContain) : Math.min(aim.x, carrier.pos.x - rule.edgeContain); // 후보 C: 바깥을 지킨다
       if (rule.edgeStandoff !== undefined) { // 후보 D: 볼캐리어에서 자기 쪽으로 r야드 떨어진 점을 겨냥한다
         const ux = d.pos.x - carrier.pos.x, uy = d.pos.y - carrier.pos.y, g = Math.hypot(ux, uy) || 1e-9;
@@ -394,6 +411,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   const bs: Mover[] = inp.blockers.map((b) => ({ pos: { ...b.pos }, vel: { x: 0, y: 0 }, lim: b.lim }));
   const ds: RunDefender[] = inp.defenders.map((d) => ({ pos: { ...d.pos }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls,
     shedAfter: random && rule.shedRate > 0 ? -Math.log(1 - random()) / rule.shedRate : undefined }));
+  if (rule.edgeOne) { const e = lineEdges(inp.blockers.map((b) => b.pos), inp.defenders.map((d) => d.pos)); for (const j of [e.left, e.right]) if (j >= 0) ds[j].edge = true; } // N25
   const sr = inp.schemeRule ?? DEFAULT_SCHEME_RULE;
   const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d) => ({ pos: d.pos, cls: d.cls })), sr);
   const out: RunOutcome = { carrier: [{ ...c.pos }], blockers: bs.map((b) => [{ ...b.pos }]), defenders: ds.map((d) => [{ ...d.pos }]), endTime: duration, gain: 0, ended: "time" };

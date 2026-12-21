@@ -1,0 +1,80 @@
+### power:cover3 base
+power         cover3    mean 1.41  loss<=0 41.5%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→M X→RC H→N Y→SS Z→LC
+     first contact: median t 1.50s, depth -2.7 yd, x 2.7 from ball;  by: RE 100%
+     in the 415 loss runs: tackled by RE 75%, DT2 11%, DT1 3%, M 3%;  first-contact defender unassigned at snap 100%, never engaged 86%, had shed a block 0%
+### power:cover3 --hold=RE
+power         cover3    mean 2.34  loss<=0 25.0%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→M X→RC H→N Y→SS Z→LC
+     first contact: median t 2.06s, depth -1.5 yd, x 4.2 from ball;  by: RE 96%, DT2 4%, M 0%
+     in the 250 loss runs: tackled by RE 41%, DT2 21%, DT2+RE 12%, W 4%;  first-contact defender unassigned at snap 90%, never engaged 52%, had shed a block 19%
+### power:cover3 --gapTackleReach=2.5 (RT takes RE at snap)
+power         cover3    mean 2.69  loss<=0 21.7%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→RE X→RC H→N Y→SS Z→LC
+     first contact: median t 2.28s, depth -0.4 yd, x 4.3 from ball;  by: W 50%, RE 18%, DT2 12%, M 8%
+     in the 217 loss runs: tackled by W 29%, RE 21%, DT2 13%, DT2+RE 7%;  first-contact defender unassigned at snap 40%, never engaged 30%, had shed a block 69%
+### power:cover3 --pullSpeed=1
+power         cover3    mean 1.43  loss<=0 41.7%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→M X→RC H→N Y→SS Z→LC
+     first contact: median t 1.50s, depth -2.7 yd, x 2.7 from ball;  by: RE 100%
+     in the 417 loss runs: tackled by RE 75%, DT2 11%, M 3%, DT1 3%;  first-contact defender unassigned at snap 100%, never engaged 86%, had shed a block 1%
+### power:man_free --hold=RE
+power         man_free  mean 4.48  loss<=0 15.5%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→W X→RC H→SS Y→N Z→LC
+     first contact: median t 2.88s, depth 1.7 yd, x 5.0 from ball;  by: FS 28%, RE 24%, N 16%, DT2 14%
+     in the 155 loss runs: tackled by RE 32%, DT2 26%, DT2+RE 15%, N+DT1 4%;  first-contact defender unassigned at snap 76%, never engaged 51%, had shed a block 33%
+### power:man_free --gapTackleReach=2.5
+power         man_free  mean 4.10  loss<=0 10.1%
+     blocks at snap: C→DT1 LG(pull)→- RG→DT2 LT→LE RT→RE X→RC H→SS Y→N Z→LC
+     first contact: median t 2.82s, depth 1.8 yd, x 2.0 from ball;  by: FS 36%, DT2 14%, RE 13%, DT1 10%
+     in the 101 loss runs: tackled by DT2 29%, RE 27%, DT2+RE 13%, W 6%;  first-contact defender unassigned at snap 11%, never engaged 0%, had shed a block 100%
+### inside_zone:cover2 base
+inside_zone   cover2    mean 2.21  loss<=0 35.2%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→M RT→RE X→RC H→W Y→S Z→LC
+     first contact: median t 2.00s, depth -1.1 yd, x 3.0 from ball;  by: M 80%, DT2 12%, RE 7%, DT1 1%
+     in the 352 loss runs: tackled by M 55%, DT2 12%, M+RE 9%, M+DT1 5%;  first-contact defender unassigned at snap 0%, never engaged 69%, had shed a block 30%
+### inside_zone:cover2 --hold=M
+inside_zone   cover2    mean 1.43  loss<=0 27.7%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→M RT→RE X→RC H→W Y→S Z→LC
+     first contact: median t 3.06s, depth -0.2 yd, x 7.6 from ball;  by: W 39%, RE 26%, S 11%, DT2 11%
+     in the 277 loss runs: tackled by RE 27%, DT2 18%, S 13%, DT2+RE 6%;  first-contact defender unassigned at snap 0%, never engaged 3%, had shed a block 96%
+### inside_zone:cover2 --zone2Back=2 (RG takes M)
+inside_zone   cover2    mean 0.94  loss<=0 45.7%
+     blocks at snap: C→DT2 LG→DT1 RG→M LT→- RT→RE X→RC H→W Y→S Z→LC
+     first contact: median t 1.90s, depth -1.5 yd, x 3.0 from ball;  by: S 88%, DT2 8%, RE 3%, S+RE 0%
+     in the 457 loss runs: tackled by S 50%, S+RE 11%, LE 9%, DT2 7%;  first-contact defender unassigned at snap 0%, never engaged 80%, had shed a block 18%
+### inside_zone:cover2 --hold=LE
+inside_zone   cover2    mean 2.82  loss<=0 25.7%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→M RT→RE X→RC H→W Y→S Z→LC
+     first contact: median t 1.92s, depth -1.0 yd, x 2.2 from ball;  by: M 81%, DT2 11%, W 4%, DT1 2%
+     in the 257 loss runs: tackled by M 64%, DT2 15%, M+DT1 7%, W 2%;  first-contact defender unassigned at snap 0%, never engaged 73%, had shed a block 25%
+### outside_zone:man_free base
+outside_zone  man_free  mean 0.12  loss<=0 62.2%
+     blocks at snap: C→DT2 LG→DT1 RG→W LT→M RT→RE X→RC H→SS Y→N Z→LC
+     first contact: median t 2.46s, depth -2.3 yd, x 6.5 from ball;  by: M 71%, RE 15%, DT2 5%, W 3%
+     in the 622 loss runs: tackled by M 40%, RE 9%, LE 5%, DT2 5%;  first-contact defender unassigned at snap 0%, never engaged 44%, had shed a block 34%
+### outside_zone:man_free --hold=M
+outside_zone  man_free  mean 3.12  loss<=0 25.1%
+     blocks at snap: C→DT2 LG→DT1 RG→W LT→M RT→RE X→RC H→SS Y→N Z→LC
+     first contact: median t 3.18s, depth 0.5 yd, x 8.4 from ball;  by: RE 26%, FS 23%, N 15%, DT2 13%
+     in the 251 loss runs: tackled by RE 25%, DT2 17%, N 12%, W 7%;  first-contact defender unassigned at snap 0%, never engaged 0%, had shed a block 100%
+### outside_zone:man_free --zone2Back=2
+outside_zone  man_free  mean 0.12  loss<=0 62.2%
+     blocks at snap: C→DT2 LG→DT1 RG→W LT→M RT→RE X→RC H→SS Y→N Z→LC
+     first contact: median t 2.46s, depth -2.3 yd, x 6.5 from ball;  by: M 71%, RE 15%, DT2 5%, W 3%
+     in the 622 loss runs: tackled by M 40%, RE 9%, LE 5%, DT2 5%;  first-contact defender unassigned at snap 0%, never engaged 44%, had shed a block 34%
+### outside_zone:cover2 base
+outside_zone  cover2    mean 1.59  loss<=0 45.9%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→M RT→RE X→RC H→W Y→S Z→LC
+     first contact: median t 4.20s, depth -2.4 yd, x 15.1 from ball;  by: RE 35%, SS 21%, LC 16%, none 13%
+     in the 459 loss runs: tackled by RE 28%, LC 10%, out_of_bounds 9%, DT2+RE 7%;  first-contact defender unassigned at snap 0%, never engaged 1%, had shed a block 90%
+### outside_zone:cover2 --zone2Back=2
+outside_zone  cover2    mean 2.09  loss<=0 46.7%
+     blocks at snap: C→DT2 LG→DT1 RG→M LT→- RT→RE X→RC H→W Y→S Z→LC
+     first contact: median t 3.80s, depth -1.6 yd, x 12.8 from ball;  by: RE 36%, S 15%, LC 14%, M 13%
+     in the 467 loss runs: tackled by RE 22%, S 7%, DT2 7%, LC 7%;  first-contact defender unassigned at snap 0%, never engaged 0%, had shed a block 99%
+### outside_zone:cover2 --hold=RE
+outside_zone  cover2    mean 2.10  loss<=0 33.2%
+     blocks at snap: C→DT2 LG→DT1 RG→- LT→M RT→RE X→RC H→W Y→S Z→LC
+     first contact: median t 4.86s, depth 0.4 yd, x 17.7 from ball;  by: SS 26%, RE 24%, LC 20%, S 12%
+     in the 332 loss runs: tackled by RE 20%, LC 16%, DT2 10%, S 8%;  first-contact defender unassigned at snap 0%, never engaged 3%, had shed a block 94%

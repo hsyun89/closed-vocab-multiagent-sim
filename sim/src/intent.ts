@@ -4,14 +4,18 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AnchoredPoint, Play, Task } from "./types.ts";
 import { loadLimits, type PlayerTrace } from "./sim.ts";
-import { simulatePassPlay, type PassPlayResult } from "./passplay.ts";
-import { simulateRunPlay, type RunPlayResult } from "./runplay.ts";
+import type { PassPlayResult } from "./passplay.ts";
+import type { RunPlayResult } from "./runplay.ts";
+import { DEFAULT_ENGINE, ruleEngine, type Engine } from "./engine.ts";
+import { DEFAULT_RUN_RULE } from "./run.ts";
 import { loadPlay } from "./validate.ts";
 
 const root = new URL("../../", import.meta.url);
 const file = (rel: string) => fileURLToPath(new URL(rel, root));
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(file("params/l0_kinematics.json"));
-const ex = (name: string) => loadPlay(file(`examples/${name}.json`));
+/** --gun-back=play_side: 예제 런의 러닝백을 2026-12-15까지의 자리(쿼터백의 플레이 쪽 1.5야드)에 세워 본다 (N21의 견주는 측정. 기록은 쓰지 않는다). */
+const OLD_BACK = process.argv.includes("--gun-back=play_side");
+const ex = (name: string) => { const p = loadPlay(file(`examples/${name}.json`)); if (OLD_BACK) for (const q of p.formation.players) if (q.slot === "F" && q.align.anchor === "slot" && q.align.anchorSlot === "QB" && q.align.dx === -2.5) q.align.dx = 1.5; return p; };
 export const N_RUN = 1000, N_PASS = 400;
 
 // ---- 작전을 바꾸는 도구 ----
@@ -62,21 +66,6 @@ function crossing(r: RunPlayResult): { x: number; t: number | undefined } {
   const a = f[k - 1].pos, b = f[k].pos, u = b.y === a.y ? 1 : (SETUP.losY - a.y) / (b.y - a.y);
   return { x: a.x + (b.x - a.x) * u - SETUP.ballX, t: +(k * 0.1).toFixed(1) };
 }
-const runCache = new Map<string, RunSample[]>();
-export function runs(play: Play, defense: Play): RunSample[] {
-  const key = JSON.stringify([play, defense]);
-  if (!runCache.has(key)) runCache.set(key, Array.from({ length: N_RUN }, (_, k) => {
-    const r = simulateRunPlay(play, defense, { setup: SETUP, duration: 12, limits: LIMITS, seed: 7919 + k }), c = crossing(r);
-    return { r, gain: r.gain, crossX: c.x, crossT: c.t };
-  }));
-  return runCache.get(key)!;
-}
-const passCache = new Map<string, PassPlayResult[]>();
-export function passes(play: Play, defense: Play): PassPlayResult[] {
-  const key = JSON.stringify([play, defense]);
-  if (!passCache.has(key)) passCache.set(key, Array.from({ length: N_PASS }, (_, k) => simulatePassPlay(play, defense, { setup: SETUP, duration: 6, limits: LIMITS, seed: 7919 + k })));
-  return passCache.get(key)!;
-}
 const thrown = (rs: PassPlayResult[]) => rs.filter((r) => r.pass);
 const targetShare = (rs: PassPlayResult[], slots: string[]) => share(thrown(rs), (r) => slots.includes(r.pass!.target));
 const throwTime = (rs: PassPlayResult[]) => mean(thrown(rs).map((r) => r.pass!.throwTime));
@@ -86,12 +75,32 @@ const pct = (x: number) => `${(100 * x).toFixed(0)}%`, yd = (x: number) => `${x.
 export interface IntentTest { id: string; title: string; run: () => { pass: boolean; measured: string } }
 const OL = ["LT", "LG", "C", "RG", "RT"];
 
-export function intentTests(): IntentTest[] {
+/** 엔진 하나에 대한 시험들. 시험은 엔진을 공통 인터페이스(engine.ts)로만 부른다. seedBase를 바꾸면 같은 시험을 다른 시드 묶음으로 돌린다(잡음의 크기를 잴 때). */
+export function buildTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919): { intent: IntentTest[]; postHoc: IntentTest[] } {
+  const CTX = { setup: SETUP, limits: LIMITS };
+  const runCache = new Map<string, RunSample[]>();
+  const runs = (play: Play, defense: Play): RunSample[] => {
+    const key = JSON.stringify([play, defense]);
+    if (!runCache.has(key)) runCache.set(key, Array.from({ length: N_RUN }, (_, k) => {
+      const r = engine.runPlay(play, defense, CTX, seedBase + k), c = crossing(r);
+      // 시험이 읽는 프레임은 2.5초와 스크리미지 라인을 넘은 시각까지뿐이다. 그 뒤는 버린다 (플레이가 길게 이어지는 값에서는 시드 1,000개의 궤적이 수 GB가 된다)
+      const keep = Math.round(Math.max(2.5, c.t ?? 2.5) / 0.1) + 1;
+      for (const p of [...r.players, ...r.defenders]) if (p.frames.length > keep) p.frames.length = keep;
+      return { r, gain: r.gain, crossX: c.x, crossT: c.t };
+    }));
+    return runCache.get(key)!;
+  };
+  const passCache = new Map<string, PassPlayResult[]>();
+  const passes = (play: Play, defense: Play): PassPlayResult[] => {
+    const key = JSON.stringify([play, defense]);
+    if (!passCache.has(key)) passCache.set(key, Array.from({ length: N_PASS }, (_, k) => engine.passPlay(play, defense, CTX, seedBase + k)));
+    return passCache.get(key)!;
+  };
   const iz = ex("inside_zone"), oz = ex("outside_zone"), power = ex("power");
   const smash = ex("smash"), curl = ex("curl_flat"), slant = ex("slant_flat"), verts = ex("four_verticals");
   const c2 = ex("defense_cover2"), c3 = ex("defense_cover3"), c1 = ex("defense_man_free");
   const lateralAt1s = (play: Play) => OL.map((s) => mean(runs(play, c3).map(({ r }) => at(trace(r.players, s), 1.0).x - trace(r.players, s).frames[0].pos.x)));
-  return [
+  const intent: IntentTest[] = [
     { id: "R1", title: "Inside Zone을 좌우로 뒤집어도 같은 플레이", run: () => {
       const a = runs(iz, c3), b = runs(mirrorPlay(iz), mirrorPlay(c3));
       const dg = Math.abs(mean(a.map((s) => s.gain)) - mean(b.map((s) => s.gain))), dx = Math.abs(median(a.map((s) => s.crossX)) + median(b.map((s) => s.crossX)));
@@ -224,19 +233,44 @@ export function intentTests(): IntentTest[] {
       return { pass: z >= 0.6 && t <= 2.0, measured: `Z ${pct(z)}, 던지는 시각 평균 ${t.toFixed(2)}초` };
     } },
   ];
+  // ---- 사후 추가 시험 ----
+  // 결과를 보고 만든 시험이라 원래 27개와 따로 센다 (docs/intent_tests.md의 "사후 추가 시험").
+  // X1~X3: 예제 런을 예제 수비 셋에 돌렸을 때 0야드 이하로 끝나는 런이 실제(16~25%)와 같은 자릿수여야 한다.
+  const lossShare = (play: Play) => ([["Cover 3", c3], ["Cover 2", c2], ["Cover 1", c1]] as const).map(([name, def]) => ({ name, x: share(runs(play, def), (s) => s.gain <= 0) }));
+  const lossTest = (id: string, name: string, play: Play): IntentTest => ({ id, title: `${name}: 백필드에서 지나치게 자주 잡히지 않는다`, run: () => {
+    const a = lossShare(play);
+    return { pass: a.every((o) => o.x >= 0.05 && o.x <= 0.3), measured: `0야드 이하: ${a.map((o) => `${o.name} ${pct(o.x)}`).join(", ")}` };
+  } });
+  const postHoc: IntentTest[] = [lossTest("X1", "Inside Zone", iz), lossTest("X2", "Outside Zone", oz), lossTest("X3", "Power", power)];
+  return { intent, postHoc };
 }
+export const intentTests = (engine: Engine = DEFAULT_ENGINE): IntentTest[] => buildTests(engine).intent;
 
-export function runIntentTests(only?: string[]) {
-  return intentTests().filter((t) => !only || only.includes(t.id)).map((t) => {
-    try { return { id: t.id, title: t.title, ...t.run() }; }
-    catch (e) { return { id: t.id, title: t.title, pass: false, measured: `실행 실패: ${(e as Error).message}` }; }
-  });
+export interface TestResult { id: string; title: string; pass: boolean; measured: string }
+const runTest = (t: IntentTest): TestResult => {
+  try { return { id: t.id, title: t.title, ...t.run() }; }
+  catch (e) { return { id: t.id, title: t.title, pass: false, measured: `실행 실패: ${(e as Error).message}` }; }
+};
+export function runIntentTests(only?: string[], engine: Engine = DEFAULT_ENGINE): TestResult[] {
+  return intentTests(engine).filter((t) => !only || only.includes(t.id)).map(runTest);
+}
+/** 원래 시험과 사후 추가 시험을 한 번에 (같은 시뮬레이션을 나눠 쓴다). only: 이 번호만. */
+export function runAllTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919, only?: (id: string) => boolean): { intent: TestResult[]; postHoc: TestResult[] } {
+  const t = buildTests(engine, seedBase), f = (x: IntentTest) => !only || only(x.id);
+  return { intent: t.intent.filter(f).map(runTest), postHoc: t.postHoc.filter(f).map(runTest) };
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
-  const res = runIntentTests(), passed = res.filter((r) => r.pass).length;
-  if (process.argv.includes("--md")) { console.log("| 번호 | 시험 | 결과 | 잰 값 |\n|---|---|---|---|"); for (const r of res) console.log(`| ${r.id} | ${r.title} | ${r.pass ? "통과" : "**실패**"} | ${r.measured} |`); }
-  else for (const r of res) console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.id.padEnd(4)} ${r.title}  →  ${r.measured}`);
+  // --handoff=n21 --no-aim: N21의 스크립트와 겨냥점을 모르는 볼캐리어로 돌려 본다. --w-aim=2: 겨냥점 쪽 무게를 바꿔 본다 (N22의 견주는 측정. 기록은 쓰지 않는다)
+  const N21 = process.argv.includes("--handoff=n21"), NO_AIM = process.argv.includes("--no-aim"), W_AIM = process.argv.find((a) => a.startsWith("--w-aim="))?.slice(8), AIM_KIND = process.argv.find((a) => a.startsWith("--aim-kind="))?.slice(11), variant = N21 || NO_AIM || W_AIM !== undefined || AIM_KIND !== undefined;
+  const { intent: res, postHoc } = runAllTests(variant ? ruleEngine({ handoff: N21 ? "n21" : undefined, noAim: NO_AIM, ...(W_AIM !== undefined || AIM_KIND !== undefined ? { runRule: { ...DEFAULT_RUN_RULE, ...(W_AIM !== undefined ? { wAim: +W_AIM } : {}), ...(AIM_KIND ? { aimKind: AIM_KIND as any } : {}) } } : {}) }) : DEFAULT_ENGINE), passed = res.filter((r) => r.pass).length, passedX = postHoc.filter((r) => r.pass).length;
+  const table = (rows: TestResult[]) => { console.log("| 번호 | 시험 | 결과 | 잰 값 |\n|---|---|---|---|"); for (const r of rows) console.log(`| ${r.id} | ${r.title} | ${r.pass ? "통과" : "**실패**"} | ${r.measured} |`); };
+  const lines = (rows: TestResult[]) => { for (const r of rows) console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.id.padEnd(4)} ${r.title}  →  ${r.measured}`); };
+  const md = process.argv.includes("--md");
+  (md ? table : lines)(res);
   console.log(`\n${passed} / ${res.length} 통과 (${(100 * passed / res.length).toFixed(0)}%)`);
-  writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res }, null, 1) + "\n");
+  console.log("\n사후 추가 시험 (따로 센다):"); (md ? table : lines)(postHoc);
+  console.log(`\n${passedX} / ${postHoc.length} 통과`);
+  if (!OLD_BACK && !variant) writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
+    post_hoc: { passed: passedX, total: postHoc.length, tests: postHoc } }, null, 1) + "\n");
 }

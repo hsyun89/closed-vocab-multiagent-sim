@@ -1,0 +1,60 @@
+=== switches: []
+inside_zone   cover3    mean 3.45  loss<=0 17.8%
+inside_zone   cover2    mean 2.21  loss<=0 35.2%
+inside_zone   man_free  mean 5.92  loss<=0 17.7%
+outside_zone  cover3    mean 2.53  loss<=0 23.5%
+outside_zone  cover2    mean 1.59  loss<=0 45.9%
+outside_zone  man_free  mean 0.12  loss<=0 62.2%
+power         cover3    mean 1.41  loss<=0 41.5%
+power         cover2    mean 3.55  loss<=0 16.8%
+power         man_free  mean 1.67  loss<=0 38.0%
+=== switches: [--man --carry=0]
+inside_zone   cover3    mean 4.33  loss<=0 11.8%
+inside_zone   cover2    mean 2.78  loss<=0 15.7%
+inside_zone   man_free  mean 4.45  loss<=0 9.5%
+outside_zone  cover3    mean 5.03  loss<=0 11.6%
+outside_zone  cover2    mean 4.53  loss<=0 15.3%
+outside_zone  man_free  mean 3.73  loss<=0 14.4%
+power         cover3    mean 2.82  loss<=0 26.7%
+power         cover2    mean 4.19  loss<=0 12.6%
+power         man_free  mean 4.98  loss<=0 11.2%
+=== switches: [--man]
+inside_zone   cover3    mean 3.38  loss<=0 12.0%
+inside_zone   cover2    mean 2.13  loss<=0 16.1%
+inside_zone   man_free  mean 3.90  loss<=0 8.0%
+outside_zone  cover3    mean 3.18  loss<=0 14.1%
+outside_zone  cover2    mean 3.34  loss<=0 20.1%
+outside_zone  man_free  mean 3.04  loss<=0 23.1%
+power         cover3    mean 3.39  loss<=0 30.0%
+power         cover2    mean 4.70  loss<=0 15.1%
+power         man_free  mean 3.63  loss<=0 13.8%
+=== switches: [--carry=0]
+inside_zone   cover3    mean 2.40  loss<=0 19.0%
+inside_zone   cover2    mean 5.66  loss<=0 17.4%
+inside_zone   man_free  mean 3.49  loss<=0 13.7%
+outside_zone  cover3    mean 0.32  loss<=0 62.1%
+outside_zone  cover2    mean 3.26  loss<=0 25.7%
+outside_zone  man_free  mean -0.07  loss<=0 67.2%
+power         cover3    mean 0.96  loss<=0 51.9%
+power         cover2    mean 4.20  loss<=0 15.6%
+power         man_free  mean 2.09  loss<=0 33.5%
+=== switches: [--carry-assigned]
+inside_zone   cover3    mean 2.82  loss<=0 19.5%
+inside_zone   cover2    mean 4.68  loss<=0 19.9%
+inside_zone   man_free  mean 6.91  loss<=0 15.5%
+outside_zone  cover3    mean 2.51  loss<=0 27.3%
+outside_zone  cover2    mean 2.00  loss<=0 42.1%
+outside_zone  man_free  mean 3.14  loss<=0 44.3%
+power         cover3    mean 0.93  loss<=0 51.6%
+power         cover2    mean 3.95  loss<=0 15.0%
+power         man_free  mean 2.07  loss<=0 33.6%
+=== switches: [--engage-assigned]
+inside_zone   cover3    mean 1.44  loss<=0 25.2%
+inside_zone   cover2    mean -0.14  loss<=0 65.5%
+inside_zone   man_free  mean 1.01  loss<=0 38.1%
+outside_zone  cover3    mean 1.39  loss<=0 36.2%
+outside_zone  cover2    mean -1.33  loss<=0 83.5%
+outside_zone  man_free  mean -1.33  loss<=0 80.4%
+power         cover3    mean 0.36  loss<=0 53.9%
+power         cover2    mean -0.35  loss<=0 65.4%
+power         man_free  mean 0.64  loss<=0 51.5%

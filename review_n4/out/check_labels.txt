@@ -1,0 +1,43 @@
+samples: all 3859  after carrier/0.8s filter 3578  with five linemen 3365
+  description 'left end': n=381  median crossing y -13.5  share y<0 0.99
+  description 'left tackle': n=440  median crossing y -5.9  share y<0 0.97
+  description 'left guard': n=432  median crossing y -2.7  share y<0 0.88
+  description 'up the middle': n=883  median crossing y -0.0  share y<0 0.50
+  description 'right guard': n=443  median crossing y +2.6  share y<0 0.13
+  description 'right tackle': n=440  median crossing y +6.3  share y<0 0.03
+  description 'right end': n=337  median crossing y +13.1  share y<0 0.01
+  fit half: n=1678  zone 0.591 gap 0.154 other 0.254  pull side agreement 0.937 (n=205)  direction agreement 0.798  zone |flow| median 1.76  loss<=0 0.172  mean gain 4.15
+  held-out half: n=1687  zone 0.585 gap 0.156 other 0.258  pull side agreement 0.935 (n=201)  direction agreement 0.794  zone |flow| median 1.77  loss<=0 0.157  mean gain 4.26
+  games: 91  games with plays in both halves: 91
+loss-or-zero share (n, share, mean gain):
+  all samples from run_plays.py: (3859, 0.173, 4.14)
+  dropped by the carrier-position filter: (281, 0.263, 3.48)
+/home/user/closed-vocab-multiagent-sim/.venv/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:3862: RuntimeWarning: Mean of empty slice
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/home/user/closed-vocab-multiagent-sim/.venv/lib/python3.13/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+  dropped by end - handoff < 0.8s (carrier RB/HB/FB): (0, nan, nan)
+  fit sample (after both filters): (3578, 0.166, 4.2)  held-out half: (1789, 0.16, 4.22)
+  five linemen: (3365, 0.164, 4.21)  not five: (213, 0.188, 4.07)
+  zone: (1979, 0.168, 4.1)
+  gap: (523, 0.163, 4.61)
+  other: (863, 0.156, 4.2)
+  formation ?: (1, 0.0, 5.67)
+  formation EMPTY: (1, 0.0, 3.9)
+  formation I_FORM: (799, 0.199, 3.89)
+  formation JUMBO: (68, 0.265, 2.78)
+  formation PISTOL: (68, 0.162, 4.42)
+  formation SHOTGUN: (951, 0.119, 4.73)
+  formation SINGLEBACK: (1689, 0.173, 4.09)
+  formation WILDCAT: (1, 0.0, 5.93)
+  box 5: (98, 0.102, 5.02)
+  box 6: (963, 0.147, 4.59)
+  box 7: (1524, 0.148, 4.27)
+  box 8: (815, 0.213, 3.62)
+  box 9: (108, 0.241, 3.95)
+  like the examples (SHOTGUN, box 6, five linemen, four WR): (2, 0.5, 3.49)
+  SHOTGUN and box 6: (481, 0.129, 4.81)
+  plays.csv, described as a run with a direction (no penalty, no ST, no scramble/kneel): n=4310  loss<=0 0.210  mean 4.03
+five-linemen plays by number of TE: {0: 39, 1: 1886, 2: 1133, 3: 306, 4: 1}  with FB: 530
+two pullers: 8  two pullers going opposite ways: 0
+pullers by slot in play-direction order (0 backside tackle .. 4 playside tackle): {0: 47, 1: 355, 2: 42, 3: 87}

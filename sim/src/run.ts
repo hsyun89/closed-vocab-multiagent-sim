@@ -30,6 +30,8 @@ export interface RunRule {
   edgeOne?: boolean;     // N25: 켜면 N24의 거는 조건 (가)를 "스냅 때 라인 끝의 바깥에 선 수비수 한 명(양쪽에 하나씩, lineEdges)"으로 바꾼다. 없으면 N24 그대로
   edgeGo?: number;       // N26 후보 W: 스냅 뒤 이 시각(초)부터는 끝의 규칙을 풀고 지금의 규칙대로 쫓는다
   edgeStandoffQ?: number[]; // N26 후보 S: 끝마다 스냅 때 r을 이 분위(0, 10, …, 100%의 열한 개)를 선형으로 이은 분포에서 뽑는다
+  edgeFollow?: boolean;  // N27 후보 K1: 버티는 동안(볼캐리어가 r 안) 서지 않고 볼캐리어의 속도로 움직인다
+  edgeSpeed?: number;    // N27 후보 K2: edgeGo가 지난 끝의 추격 속도 상한(최고 속도에 대한 비율). 볼캐리어가 라인을 넘은 뒤의 상한은 그대로
   edgeClasses?: DefClass[]; // 진단용 (N24, 결과를 본 뒤): 주면 N24의 거는 조건에 "수비수의 종류가 이 안"을 더한다. 없으면 종류를 보지 않는다 (미리 적은 정의)
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
@@ -52,7 +54,7 @@ export const DEFAULT_AIM_KIND: AimKind = "miss"; // 맞추는 절반에서 고�
 export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), num = (name: string) => (arg(name) !== undefined ? +arg(name)! : undefined);
   const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined, edgeOne: argv.includes("--edge-one") || undefined,
-    edgeGo: num("edge-go"), edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
+    edgeGo: num("edge-go"), edgeFollow: argv.includes("--edge-follow") || undefined, edgeSpeed: num("edge-speed"), edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<RunRule>;
 }
 export const DEFAULT_RUN_RULE: RunRule = {
@@ -153,7 +155,7 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   const gap = dist(d.pos, carrier.pos), T = Math.min(1.5, gap / d.lim.vMax) * rule.leadGain[d.cls];
   const aim = { x: carrier.pos.x + carrier.vel.x * T, y: carrier.pos.y + carrier.vel.y * T };
   if (rule.frontHold !== undefined && d.cls === "front" && carrier.pos.y < 0) aim.y = Math.max(aim.y, -rule.frontHold); // 라인을 지킨다 (N23): 공이 라인 뒤에 있는 동안 백필드 깊이 쫓아 들어가지 않는다
-  let hold = false; // N24 후보 D: 이미 거리 안이면 선다
+  let hold = false, follow = false; // N24 후보 D: 이미 거리 안이면 선다. N27 K1: 서는 대신 볼캐리어의 속도로
   if (rule.edgeContain !== undefined || rule.edgeStandoff !== undefined) {
     // 라인의 끝 (N24): (가) 스냅 때 깊이 EDGE_SNAP_DEPTH 안 (나) 붙어 있지 않음 (다) 볼캐리어가 라인 뒤 (라) 볼캐리어가 좌우로 이 수비수 쪽으로 움직임 (마) readDelay 뒤 (위에서 이미 걸렀다)
     const snapY = d.snapY!, sg = Math.sign(d.pos.x - carrier.pos.x);
@@ -162,13 +164,15 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
       if (rule.edgeStandoff !== undefined) { // 후보 D: 볼캐리어에서 자기 쪽으로 r야드 떨어진 점을 겨냥한다
         const ux = d.pos.x - carrier.pos.x, uy = d.pos.y - carrier.pos.y, g = Math.hypot(ux, uy) || 1e-9;
         const r = d.standoff ?? rule.edgeStandoff; // N26 후보 S: 끝마다 뽑은 거리
-        if (g <= r) hold = true; else { aim.x = carrier.pos.x + (r * ux) / g; aim.y = carrier.pos.y + (r * uy) / g; }
+        if (g <= r) { if (rule.edgeFollow) follow = true; else hold = true; } else { aim.x = carrier.pos.x + (r * ux) / g; aim.y = carrier.pos.y + (r * uy) / g; }
       }
     }
   }
   const dx = aim.x - d.pos.x, dy = aim.y - d.pos.y, dd = Math.hypot(dx, dy) || 1e-9;
-  const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, rule.pursuitSpeed[d.cls]) : rule.pursuitSpeed[d.cls]), sp = hold ? 0 : Math.min(cap, 4 * dd);
-  const n = stepTowardVelocity(d.pos, d.vel, { x: (dx / dd) * sp, y: (dy / dd) * sp }, d.lim, 1, dt);
+  const goSpeed = rule.edgeSpeed !== undefined && d.edge === true && rule.edgeGo !== undefined && t >= rule.edgeGo ? rule.edgeSpeed : undefined; // N27 K2
+  const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, rule.pursuitSpeed[d.cls]) : goSpeed ?? rule.pursuitSpeed[d.cls]), sp = hold ? 0 : Math.min(cap, 4 * dd);
+  const cs = Math.hypot(carrier.vel.x, carrier.vel.y), fk = cs > cap ? cap / cs : 1; // N27 K1: 볼캐리어의 속도 (상한은 같음)
+  const n = stepTowardVelocity(d.pos, d.vel, follow ? { x: carrier.vel.x * fk, y: carrier.vel.y * fk } : { x: (dx / dd) * sp, y: (dy / dd) * sp }, d.lim, 1, dt);
   d.pos = n.pos; d.vel = n.vel;
   const s = Math.hypot(d.vel.x, d.vel.y);
   if (d.engaged && s > cap) d.vel = { x: (d.vel.x * cap) / s, y: (d.vel.y * cap) / s };

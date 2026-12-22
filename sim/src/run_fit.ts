@@ -12,7 +12,7 @@
 //   --split=game: 경기 단위로 절반을 나눈다 (기본은 플레이를 번갈아 나누는 옛 방식).
 //   --rule=파일: 시작 값을 params/run_play.json 대신 그 파일에서 읽는다. --out=파일: 결과를 그 파일에 쓴다 (기본은 params/run_play.json).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, type DefClass, type RunRule, type SchemeRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, NO_EDGE, type DefClass, type RunRule, type SchemeRule } from "./run.ts";
 import { root } from "./realroutes.ts";
 import { fullMetrics, loadRunPlays, lossBlk, lossCar, lossDef, lossDefLate, lossFull, lossOwnSim, ownContact, ownShedRate, ownStats, rolesOf, ruleRunFromSnap, stillError, straightCarrierError, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
 
@@ -31,7 +31,7 @@ const roles = (pl: Play) => rolesOf(pl, { scheme: USE_SCHEME, wide: WIDE });
 const full = (rule: RunRule) => ruleRunFromSnap(rule, roles, schemeRule);
 
 const SAVED = arg("rule") ? new URL(arg("rule")!, `file://${process.cwd()}/`) : new URL("params/run_play.json", root);
-let rule: RunRule = { ...DEFAULT_RUN_RULE, ...(existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, "utf8")).rule : {}) };
+let rule: RunRule = { ...DEFAULT_RUN_RULE, ...(existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, "utf8")).rule : {}), ...(process.argv.includes("--no-edge") ? NO_EDGE : {}) };
 { const c = arg("carry"); if (c) rule = { ...rule, blockCarry: +c }; } // 비교용: 붙은 수비수가 밀리는 정도를 바꿔 본다
 const STAGES = (arg("stages") ?? "def,blk,car,full").split(",");
 const REPS = +(arg("reps") ?? 0); // --reps=N: full, ownsim 단계에서 플레이마다 돌리는 시드의 수 (기본은 full 1, ownsim 2)

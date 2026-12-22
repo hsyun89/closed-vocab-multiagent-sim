@@ -4,11 +4,11 @@
 // 실제 표본은 핸드오프 뒤 0.8초 넘게 이어진 플레이만 쓰므로, 만든 플레이도 그보다 짧으면 시드를 바꿔 다시 만든다.
 // 사용법: node src/twin.ts --out=폴더 [--seed=5000]     폴더에 run_samples.json, run_schemes.json, truth.json을 쓴다 (실제 스냅 위치가 들어 있으므로 커밋하지 않는다)
 import { mkdirSync, writeFileSync } from "node:fs";
-import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, type RunRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, NO_EDGE, type RunRule } from "./run.ts";
 import { loadRunPlays, rolesOf, ruleRunFromSnap, wideZoneFlow, type Raw } from "./run_lab.ts";
 import type { Vec } from "./types.ts";
 
-export const TWIN_TRUTH: RunRule = { ...DEFAULT_RUN_RULE, engagedSpeed: 0.5 };
+export const TWIN_TRUTH: RunRule = { ...DEFAULT_RUN_RULE, ...NO_EDGE, engagedSpeed: 0.5 };
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/twin.ts")) {
   const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const dir = arg("out") ?? "twin_out", seed0 = +(arg("seed") ?? 5000);

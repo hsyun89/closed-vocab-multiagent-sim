@@ -23,7 +23,7 @@
    "id": "R3",
    "title": "Outside Zone에서 라인 다섯 명이 옆걸음한다",
    "pass": false,
-   "measured": "1.0초 뒤 오른쪽 이동: Outside Zone 0.9 / 1.4 / 1.8 / 1.0 / 1.7 (LT~RT), 평균이 Inside Zone보다 0.5야드 큼"
+   "measured": "1.0초 뒤 오른쪽 이동: Outside Zone 0.9 / 1.4 / 1.8 / 1.0 / 1.6 (LT~RT), 평균이 Inside Zone보다 0.5야드 큼"
   },
   {
    "id": "R4",
@@ -41,19 +41,19 @@
    "id": "R6",
    "title": "Power에서 반대쪽 가드가 풀한다",
    "pass": true,
-   "measured": "2.0초까지 이어진 플레이 823개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
+   "measured": "2.0초까지 이어진 플레이 982개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
   },
   {
    "id": "R7",
    "title": "Power에서 풀한 가드가 엔드를 킥아웃한다",
    "pass": true,
-   "measured": "RE에 가장 가까운 블로커가 LG인 시드 92%"
+   "measured": "RE에 가장 가까운 블로커가 LG인 시드 98%"
   },
   {
    "id": "R8",
    "title": "Power의 구멍은 다운 블록과 킥아웃 사이",
    "pass": true,
-   "measured": "넘는 지점 중앙값 +3.8야드"
+   "measured": "넘는 지점 중앙값 +4.2야드"
   },
   {
    "id": "R9",
@@ -71,7 +71,7 @@
    "id": "R11",
    "title": "블록 임무를 지운 가드는 막지 않는다",
    "pass": false,
-   "measured": "평균 야드가 -0.3야드 줄어듦"
+   "measured": "평균 야드가 -0.4야드 줄어듦"
   },
   {
    "id": "P1",
@@ -171,7 +171,7 @@
   }
  ],
  "post_hoc": {
-  "passed": 2,
+  "passed": 3,
   "total": 3,
   "tests": [
    {
@@ -189,8 +189,8 @@
    {
     "id": "X3",
     "title": "Power: 백필드에서 지나치게 자주 잡히지 않는다",
-    "pass": false,
-    "measured": "0야드 이하: Cover 3 44%, Cover 2 11%, Cover 1 11%"
+    "pass": true,
+    "measured": "0야드 이하: Cover 3 19%, Cover 2 11%, Cover 1 10%"
    }
   ]
  }

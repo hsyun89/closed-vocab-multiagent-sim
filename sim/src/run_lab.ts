@@ -69,7 +69,8 @@ export function rolesOf(pl: LabPlay, opt: { scheme: boolean; wide: number; noFro
 /** 수비수만. 실제 볼캐리어와 실제 블로커를 둔다. */
 /** N26 후보 S: 실제 스냅에서 끝마다 뽑는 결정적인 u (경기, 플레이, 수비수의 번호로 정함). */
 const edgeU = (g: number, p: number, j: number) => { let h = (Math.imul(g, 2654435761) ^ Math.imul(p + 1, 40503) ^ Math.imul(j + 7, 2246822519)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
-export function simDefenders(pl: LabPlay, rule: RunRule, to = pl.stop): Vec[][] {
+/** tap: 0.1초 걸음마다 (걸음의 번호, 수비수들)을 받는 진단용 자리 (N28). */
+export function simDefenders(pl: LabPlay, rule: RunRule, to = pl.stop, tap?: (k: number, ds: RunDefender[]) => void): Vec[][] {
   const ds: RunDefender[] = pl.def.map((d) => ({ pos: { ...d.p[0] }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls }));
   if (rule.edgeOne) { const e = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, edgeU(pl.s.g, pl.s.p, j)); } } // N25, N26 S
   const out = ds.map((d) => [{ ...d.pos }]);
@@ -79,6 +80,7 @@ export function simDefenders(pl: LabPlay, rule: RunRule, to = pl.stop): Vec[][] 
       for (const d of ds) stepRunDefender(d, k * 0.1 + (j + 1) * DT, c, bl, rule, DT, bv);
     }
     ds.forEach((d, i) => out[i].push({ ...d.pos }));
+    tap?.(k + 1, ds);
   }
   return out;
 }

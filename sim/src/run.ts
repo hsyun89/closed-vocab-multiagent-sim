@@ -32,6 +32,7 @@ export interface RunRule {
   edgeStandoffQ?: number[]; // N26 후보 S: 끝마다 스냅 때 r을 이 분위(0, 10, …, 100%의 열한 개)를 선형으로 이은 분포에서 뽑는다
   edgeFollow?: boolean;  // N27 후보 K1: 버티는 동안(볼캐리어가 r 안) 서지 않고 볼캐리어의 속도로 움직인다
   edgeSpeed?: number;    // N27 후보 K2: edgeGo가 지난 끝의 추격 속도 상한(최고 속도에 대한 비율). 볼캐리어가 라인을 넘은 뒤의 상한은 그대로
+  chaseThrough?: boolean; // N28 후보(겨냥): 목표 속도가 4 × 남은 거리에 걸리는 동안(붙음과 버팀이 아닐 때) 볼캐리어의 속도를 더한다. 크기는 상한에서 자른다. 없으면 끔
   edgeClasses?: DefClass[]; // 진단용 (N24, 결과를 본 뒤): 주면 N24의 거는 조건에 "수비수의 종류가 이 안"을 더한다. 없으면 종류를 보지 않는다 (미리 적은 정의)
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
@@ -54,7 +55,10 @@ export const DEFAULT_AIM_KIND: AimKind = "miss"; // 맞추는 절반에서 고�
 export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), num = (name: string) => (arg(name) !== undefined ? +arg(name)! : undefined);
   const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined, edgeOne: argv.includes("--edge-one") || undefined,
-    edgeGo: num("edge-go"), edgeFollow: argv.includes("--edge-follow") || undefined, edgeSpeed: num("edge-speed"), edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
+    edgeGo: num("edge-go"), edgeFollow: argv.includes("--edge-follow") || undefined, edgeSpeed: num("edge-speed"),
+    engagedSpeed: num("engaged-speed"), chaseThrough: argv.includes("--chase-through") || undefined, chaseSpeed: num("chase-speed"), // N28
+    pursuitSpeed: arg("pursuit-speed") ? Object.fromEntries((["front", "lb", "back"] as const).map((c, i) => [c, +arg("pursuit-speed")!.split(",")[i]])) as Record<DefClass, number> : undefined,
+    edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<RunRule>;
 }
 export const DEFAULT_RUN_RULE: RunRule = {
@@ -65,7 +69,10 @@ export const DEFAULT_RUN_RULE: RunRule = {
 };
 
 export interface Mover { pos: Vec; vel: Vec; lim: MotionLimits }
-export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number }
+export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number;
+  why?: SlowBy } // why: 진단용 (N28). 마지막 걸음에서 속도가 무엇에 걸렸는가. 엔진은 읽지 않는다
+/** N28: 수비수의 속도를 정한 것. read 읽는 중, engaged 블로커와 붙음, hold 버팀(N24 D, N27 K1), accel 목표 속도에 못 미침, lead와 near 목표 속도가 4 × 남은 거리에 걸림(볼캐리어까지의 거리로는 상한에 닿으면 lead), cap 상한. */
+export type SlowBy = "read" | "engaged" | "hold" | "accel" | "lead" | "near" | "cap";
 /** N24의 거는 조건 (가): 스냅 때 깊이가 이 안이었던 수비수가 "라인의 끝"이 될 수 있다 (N23의 끝의 정의와 같은 깊이. edge_check.ts의 EDGE.snapDepth). */
 export const EDGE_SNAP_DEPTH = 2.2;
 /** N25: 라인의 무리를 끊는 틈(야드)과 끝의 띠(라인 끝의 안쪽, 바깥. N23의 edgeOf와 같은 띠). */
@@ -151,7 +158,7 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
     d.engagedTime = (d.engagedTime ?? 0) + dt;
     if (d.shedAfter !== undefined && d.engagedTime >= d.shedAfter) { d.free = true; d.engaged = false; }
   }
-  if (t < rule.readDelay[d.cls]) { const n = stepTowardVelocity(d.pos, d.vel, { x: 0, y: 0 }, d.lim, 1, dt); d.pos = n.pos; d.vel = n.vel; return; }
+  if (t < rule.readDelay[d.cls]) { const n = stepTowardVelocity(d.pos, d.vel, { x: 0, y: 0 }, d.lim, 1, dt); d.pos = n.pos; d.vel = n.vel; d.why = "read"; return; }
   const gap = dist(d.pos, carrier.pos), T = Math.min(1.5, gap / d.lim.vMax) * rule.leadGain[d.cls];
   const aim = { x: carrier.pos.x + carrier.vel.x * T, y: carrier.pos.y + carrier.vel.y * T };
   if (rule.frontHold !== undefined && d.cls === "front" && carrier.pos.y < 0) aim.y = Math.max(aim.y, -rule.frontHold); // 라인을 지킨다 (N23): 공이 라인 뒤에 있는 동안 백필드 깊이 쫓아 들어가지 않는다
@@ -172,9 +179,15 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   const goSpeed = rule.edgeSpeed !== undefined && d.edge === true && rule.edgeGo !== undefined && t >= rule.edgeGo ? rule.edgeSpeed : undefined; // N27 K2
   const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, rule.pursuitSpeed[d.cls]) : goSpeed ?? rule.pursuitSpeed[d.cls]), sp = hold ? 0 : Math.min(cap, 4 * dd);
   const cs = Math.hypot(carrier.vel.x, carrier.vel.y), fk = cs > cap ? cap / cs : 1; // N27 K1: 볼캐리어의 속도 (상한은 같음)
-  const n = stepTowardVelocity(d.pos, d.vel, follow ? { x: carrier.vel.x * fk, y: carrier.vel.y * fk } : { x: (dx / dd) * sp, y: (dy / dd) * sp }, d.lim, 1, dt);
+  let want = follow ? { x: carrier.vel.x * fk, y: carrier.vel.y * fk } : { x: (dx / dd) * sp, y: (dy / dd) * sp };
+  if (rule.chaseThrough && !d.engaged && !hold && !follow && 4 * dd < cap) { // N28: 움직이는 점을 쫓는 몫을 더한다
+    want = { x: 4 * dx + carrier.vel.x, y: 4 * dy + carrier.vel.y };
+    const w = Math.hypot(want.x, want.y); if (w > cap) want = { x: (want.x * cap) / w, y: (want.y * cap) / w };
+  }
+  const n = stepTowardVelocity(d.pos, d.vel, want, d.lim, 1, dt);
   d.pos = n.pos; d.vel = n.vel;
   const s = Math.hypot(d.vel.x, d.vel.y);
+  d.why = d.engaged ? "engaged" : hold || follow ? "hold" : s < Math.hypot(want.x, want.y) - 0.25 ? "accel" : 4 * dd < cap ? (4 * gap >= cap ? "lead" : "near") : "cap";
   if (d.engaged && s > cap) d.vel = { x: (d.vel.x * cap) / s, y: (d.vel.y * cap) / s };
   // 붙어 있는 수비수는 블로커가 가는 쪽으로 밀린다
   if (d.engaged && blockerVel && rule.blockCarry > 0 && nb >= 0) d.pos = { x: d.pos.x + blockerVel[nb].x * rule.blockCarry * dt, y: d.pos.y + blockerVel[nb].y * rule.blockCarry * dt };

@@ -640,3 +640,12 @@ test("스냅의 자리의 흔들림(N31): 같은 시드면 같고, 끄거나 시
   assert.deepEqual(at({ snapSpread: sp }), drawn); assert.deepEqual(at({ seed: 5 }), drawn); assert.deepEqual(at({ seed: 5, snapSpread: sp }), a); assert.notDeepEqual(at({ seed: 6, snapSpread: sp }), a);
   a.forEach((p, i) => { assert.ok(p.x !== drawn[i].x && Math.abs(p.x - drawn[i].x) <= 0.266 + 1e-9 && Math.abs(p.y - drawn[i].y) <= 0.266 + 1e-9); });
 });
+
+test("스쳐 간 블로커(N32의 후보 C): 맡은 블로커가 없으면 벗기까지의 시간이 ρ배로 가고, chip=1은 끈 것과 같다", () => {
+  const lim = { vMax: 8, a0: 7, v0: 11, dMax: 6, aLat: 6 }, c = { pos: { x: 0, y: -4 }, vel: { x: 0, y: 0 }, lim };
+  const freeAt = (pace: number) => { const d: RunDefender = { pos: { x: 0, y: 1 }, vel: { x: 0, y: 0 }, lim, cls: "front", shedAfter: 2 }; let t = 0; while (!d.free) { t += 0.02; stepRunDefender(d, t, c, [{ x: 0, y: 0.5 }], DEFAULT_RUN_RULE, 0.02, undefined, pace); } return t; };
+  assert.ok(Math.abs(freeAt(1) - 2) < 0.03); assert.ok(Math.abs(freeAt(2) - 1) < 0.03);
+  const { input } = runInputOf(example("inside_zone"), example("defense_cover3"), { setup: { ballX: 160 / 6, losY: 30 }, limits, seed: 3 });
+  const run = (over: object) => { const { engaged, ...o } = simulateRun(input, { ...DEFAULT_RUN_RULE, ...over }, 12, rng(3)); return { o, engaged }; };
+  assert.deepEqual(run({ chip: 1 }).o, run({}).o); assert.equal(run({}).engaged, undefined); assert.ok(run({ chip: 1 }).engaged!.mine > 0);
+});

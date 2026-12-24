@@ -38,6 +38,7 @@ export interface RunRule {
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
   shedRate: number;      // 붙어 있는 1초마다 블로커를 벗겨 낼 확률 비율(1/초)
+  chip?: number;         // N32의 후보 C: 붙은 거리(1.5 × contact) 안에 자기를 맡은 블로커가 없으면 붙어 있는 시간을 이 배로 센다 (스쳐 간 블로커는 더 빨리 벗는다). 없으면 1과 같다
   blockCarry: number;    // 붙어 있는 수비수가 블로커의 움직임에 끌려가는 정도 (0이면 제자리, 1이면 블로커와 같은 속도)
   // 블로커: 맡은 수비수와 볼캐리어 사이를 지킨다
   standoff: number;      // 수비수 앞 이만큼에 선다(야드)
@@ -58,6 +59,7 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined, edgeOne: argv.includes("--edge-one") || undefined,
     edgeGo: num("edge-go"), edgeFollow: argv.includes("--edge-follow") || undefined, edgeSpeed: num("edge-speed"),
     engagedSpeed: num("engaged-speed"), chaseThrough: argv.includes("--chase-through") || undefined, chaseSpeed: num("chase-speed"), // N28
+    chip: num("chip"), shedRate: num("shed-rate"), // N32
     pursuitSpeed: arg("pursuit-speed") ? Object.fromEntries((["front", "lb", "back"] as const).map((c, i) => [c, +arg("pursuit-speed")!.split(",")[i]])) as Record<DefClass, number> : undefined,
     edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
@@ -153,14 +155,14 @@ export function stepCarrier(c: Mover, defenders: RunDefender[], rule: RunRule, d
   if (drag < 1 && s > sp) c.vel = { x: (c.vel.x * sp) / s, y: (c.vel.y * sp) / s };
 }
 
-/** 수비수 한 명을 dt만큼 움직인다. blockers는 공격의 블로커 위치들. 한 번 블로커와 붙으면 벗겨 내거나 블로커가 멀어질 때까지 붙어 있다. */
-export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, blockers: Vec[], rule: RunRule, dt: number, blockerVel?: Vec[]): void {
+/** 수비수 한 명을 dt만큼 움직인다. blockers는 공격의 블로커 위치들. 한 번 블로커와 붙으면 벗겨 내거나 블로커가 멀어질 때까지 붙어 있다. shedPace: 벗기까지의 시간을 세는 빠르기 (N32의 chip). */
+export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, blockers: Vec[], rule: RunRule, dt: number, blockerVel?: Vec[], shedPace = 1): void {
   if (d.snapY === undefined) d.snapY = d.pos.y; // 처음 부를 때의 자리가 스냅의 자리다 (N24의 거는 조건 (가)에만 쓴다)
   let near = Infinity, nb = -1;
   blockers.forEach((b, i) => { const s = dist(b, d.pos); if (s < near) { near = s; nb = i; } });
   d.engaged = !d.free && near < (d.engaged ? 1.5 * rule.contact : rule.contact);
   if (d.engaged) {
-    d.engagedTime = (d.engagedTime ?? 0) + dt;
+    d.engagedTime = (d.engagedTime ?? 0) + dt * shedPace;
     if (d.shedAfter !== undefined && d.engagedTime >= d.shedAfter) { d.free = true; d.engaged = false; }
   }
   if (t < rule.readDelay[d.cls]) { const n = stepTowardVelocity(d.pos, d.vel, { x: 0, y: 0 }, d.lim, 1, dt); d.pos = n.pos; d.vel = n.vel; d.why = "read"; return; }
@@ -431,6 +433,7 @@ export interface RunOutcome {
   carrier: Vec[]; blockers: Vec[][]; defenders: Vec[][];   // 0.1초 간격 궤적
   contactTime?: number; contactY?: number;                 // 첫 접촉
   endTime: number; gain: number; ended: "tackle" | "out_of_bounds" | "touchdown" | "time";
+  engaged?: { mine: number; brush: number };               // 첫 접촉까지 붙어 있던 시간(초, 수비수의 합). 맡은 블로커가 거리 안에 있던 것과 없던 것. rule.chip을 준 때만 (N32)
 }
 
 /** 스냅부터 태클까지 런 플레이를 실행한다. random이 없으면 블로커는 끝까지 버티고, 접촉한 시간이 1/tackleRate초 쌓이면 쓰러진다. */
@@ -460,6 +463,9 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
       const bpos = bs.map((b) => b.pos);
       const bvel = bs.map((b) => b.vel);
       if (rule.engageAssignedOnly) ds.forEach((d, q) => { const mine = plan.map((st, i) => (st.target === q ? i : -1)).filter((i) => i >= 0); stepRunDefender(d, t, c, mine.map((i) => bpos[i]), rule, dt, mine.map((i) => bvel[i])); });
+      else if (rule.chip !== undefined) ds.forEach((d, q) => { // N32
+        const mine = plan.some((st, i) => st.target === q && dist(bpos[i], d.pos) < 1.5 * rule.contact); stepRunDefender(d, t, c, bpos, rule, dt, bvel, mine ? 1 : rule.chip);
+        if (d.engaged && out.contactTime === undefined) (out.engaged ??= { mine: 0, brush: 0 })[mine ? "mine" : "brush"] += dt; });
       else for (const d of ds) stepRunDefender(d, t, c, bpos, rule, dt, bvel);
       const dpos = ds.map((d) => d.pos);
       bs.forEach((b, i) => stepSchemeBlocker(b, plan[i], t, dpos, claimedBy(plan, i), c.pos, rule, sr, dt));

@@ -28,6 +28,8 @@ export function legacyHandoffScript(start: Vec, aim: Vec, cl: SimOptions["limits
 export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy; /** 주면 2026-12-15까지의 스크립트를 그 가속 계수로 쓴다 (0.35가 예전의 기록된 값). 없으면 handoff.ts의 스크립트 */ handoffAccel?: number;
   /** "n21"이면 N21의 스크립트를 쓴다 (그때의 숫자를 다시 내는 데만) */ handoff?: "n21"; /** true면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21까지의 엔진) */ noAim?: boolean; /** 받는 상태를 시드마다 퍼지게 한다 (N30. 기본은 좌우만 "lateral", 끄려면 "none". seed가 없으면 중앙값 그대로) */ handoffSpread?: SpreadKind;
   /** 스냅 때 22명이 그린 자리에서 흔들려 서는 표준편차(야드, 좌우와 앞뒤. N31의 후보 A). 시드마다 뽑고, 없거나 seed가 없으면 그린 자리 그대로 */ snapSpread?: SnapSpread }
+/** 명령줄에서: --snap-spread=0.133 (좌우와 앞뒤 같은 표준편차. N31의 후보 A). 없으면 undefined. */
+export const snapArg = (argv: string[] = process.argv): SnapSpread | undefined => { const v = argv.find((a) => a.startsWith("--snap-spread="))?.slice(14); if (v === undefined) return undefined; if (!(+v >= 0)) throw new Error(`--snap-spread는 0 이상의 야드: ${v}`); return { x: +v, y: +v }; };
 export interface SnapSpread { x: number; y: number }
 /** 스냅의 자리의 흔들림: 선수마다 좌우와 앞뒤로 정규분포(2 표준편차에서 자름). 난수는 엔진, 받는 자리(handoff.ts), cells.ts의 흔들기와 다른 줄기다. 부르는 차례(공격 11명, 수비 11명)가 값을 정한다. */
 export function snapJitter(spread: SnapSpread, seed: number): () => Vec {

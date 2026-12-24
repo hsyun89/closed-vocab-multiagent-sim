@@ -1,6 +1,7 @@
 // 접촉의 규칙마다 경합의 일곱 값(run.ts의 SEVEN)을 최종 결과에 함께 맞춘다 (연구 그래프의 N36). data/derived/run_samples.json이 있어야 한다.
 // run_fit.ts의 full 단계와 같은 절차(좌표를 하나씩, 실제 스냅에서 22명을 모두)이되: 경기 단위의 맞추는 절반을 모두 쓰고, 플레이마다 시드 둘, 손실에 0야드 이하의 비율의 차 × 20을 더하고, 격자의 낮은 쪽을 넓혔다.
 // 맞추기: node src/contact_fit.ts --contact=mine --start=1 --out=파일
+//   --from=일곱 값: 출발점 대신 그 값에서 이어 맞춘다 (세 바퀴 안에 멈추지 않은 것을 더 돌릴 때)
 // 견주기: node src/contact_fit.ts --compare=파일,파일,… [--reps=8]   맞출 때 쓰지 않은 시드로 손실을 다시 잰다
 import { readFileSync, writeFileSync } from "node:fs";
 import { DEFAULT_RUN_RULE, SEVEN, ruleOverrides, type RunRule } from "./run.ts";
@@ -25,8 +26,8 @@ if (arg("compare")) {
   const rows = arg("compare")!.split(",").map((f) => { const j = JSON.parse(readFileSync(f, "utf8")), e = evaluate({ ...DEFAULT_RUN_RULE, ...j.over, ...j.values }); console.log(`${j.contact} ${j.start}: 손실 ${e.loss.toFixed(3)} (맞출 때 ${j.loss.toFixed(3)}), ${e.gain.toFixed(2)}야드, 0야드 이하 ${(100 * e.share).toFixed(1)}%  --seven=${SEVEN.map((k) => j.values[k]).join(",")}`); return { ...j, check: e }; });
   if (arg("out")) writeFileSync(arg("out")!, JSON.stringify(rows, null, 1) + "\n");
 } else {
-  const start = +(arg("start") ?? 1), over = ruleOverrides(), base: RunRule = { ...DEFAULT_RUN_RULE, ...over }, seen = new Map<string, number>();
-  let v = Object.fromEntries(SEVEN.map((k, i) => [k, STARTS[start - 1][i]])) as Values, evals = 0; const t0 = Date.now();
+  const start = +(arg("start") ?? 1), from = arg("from")?.split(",").map(Number) ?? STARTS[start - 1], over = ruleOverrides(), base: RunRule = { ...DEFAULT_RUN_RULE, ...over }, seen = new Map<string, number>();
+  let v = Object.fromEntries(SEVEN.map((k, i) => [k, from[i]])) as Values, evals = 0; const t0 = Date.now();
   const at = (x: Values) => { const key = SEVEN.map((k) => x[k]).join(","); let l = seen.get(key); if (l === undefined) { evals++; seen.set(key, (l = evaluate({ ...base, ...x }).loss)); } return l; };
   let best = at(v); const first = best; const save = (done: boolean) => writeFileSync(arg("out")!, JSON.stringify({ contact: arg("contact") ?? "any", start, over, values: v, loss: best, first, evals, done }, null, 1) + "\n");
   for (let s = 0; s < 3; s++) { const before = SEVEN.map((k) => v[k]).join(",");

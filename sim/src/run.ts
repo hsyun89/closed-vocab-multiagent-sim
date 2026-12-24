@@ -451,6 +451,7 @@ export interface RunInput {
   aim?: Vec;              // 작전의 겨냥점 (스크리미지 라인 기준 좌표). 주면 볼캐리어가 공을 받은 뒤 겨냥점의 깊이에 닿기 전까지 그쪽을 향한다 (N22). 실제 스냅을 돌리는 길은 주지 않는다
   carrierPolicy?: CarrierPolicy; // 볼캐리어의 방향 고르기를 바꿔 끼운다 (없으면 chooseHeading)
   planFrom?: { blockers: Vec[]; defenders: Vec[] }; // 진단용 (N31): 스냅 때의 결정(누가 누구를 맡는가, 누가 라인의 끝인가)을 이 자리로 정한다. 움직임은 진짜 자리에서 시작한다
+  planSchedule?: number[][]; // 진단용 (N37의 D4): 0.1초마다 블로커의 맡은 수비수를 이것으로 바꾼다 (끝난 뒤에는 마지막 것. -1은 그대로 둠)
   planTargets?: number[];  // 진단용 (N37의 천장): 스냅 때의 배정을 규칙 대신 이것으로 한다 (블로커마다 수비수의 번호, -1은 스냅 때 아무도 맡지 않음). fixedTargets와 달리 스킴의 움직임은 그대로다
   leave?: number;          // 진단용 (N36의 대조군 U): 이 번호의 수비수는 스냅 때도 가면서도 어느 블로커도 맡지 않는다
   fixedTargets?: number[]; // 진단용: 블로커마다 맡을 수비수를 정해 준다 (-1은 아무도 맡지 않고 제자리). 주면 스킴의 움직임 없이 모두 그 수비수만 따라가 막는다
@@ -494,6 +495,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   let touching = 0, touched = 0, policyDir: Vec | undefined;
   const finish = (t: number, how: RunOutcome["ended"]) => { out.endTime = +t.toFixed(2); out.ended = how; out.gain = c.pos.y; return out; };
   for (let k = 1; k <= Math.round(duration / 0.1); k++) {
+    if (inp.planSchedule) inp.planSchedule[Math.min(k - 1, inp.planSchedule.length - 1)].forEach((q, i) => { if (q >= 0) { plan[i].target = q; plan[i].reserved = undefined; } });
     for (let j = 0; j < sub; j++) {
       const t = (k - 1) * 0.1 + (j + 1) * dt;
       if (k <= hand) {

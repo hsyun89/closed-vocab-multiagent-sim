@@ -27,7 +27,8 @@ export function legacyHandoffScript(start: Vec, aim: Vec, cl: SimOptions["limits
 /** schemeBlocking이 false면 블록의 스킴을 읽지 않는다: 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진과 비교할 때 쓴다). */
 export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy; /** 주면 2026-12-15까지의 스크립트를 그 가속 계수로 쓴다 (0.35가 예전의 기록된 값). 없으면 handoff.ts의 스크립트 */ handoffAccel?: number;
   /** "n21"이면 N21의 스크립트를 쓴다 (그때의 숫자를 다시 내는 데만) */ handoff?: "n21"; /** true면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21까지의 엔진) */ noAim?: boolean; /** 받는 상태를 시드마다 퍼지게 한다 (N30. 기본은 좌우만 "lateral", 끄려면 "none". seed가 없으면 중앙값 그대로) */ handoffSpread?: SpreadKind;
-  /** 스냅 때 22명이 그린 자리에서 흔들려 서는 표준편차(야드, 좌우와 앞뒤. N31의 후보 A). 시드마다 뽑고, 없거나 seed가 없으면 그린 자리 그대로 */ snapSpread?: SnapSpread }
+  /** 스냅 때 22명이 그린 자리에서 흔들려 서는 표준편차(야드, 좌우와 앞뒤. N31의 후보 A). 시드마다 뽑고, 없거나 seed가 없으면 그린 자리 그대로 */ snapSpread?: SnapSpread;
+  /** N36의 대조군 U: 스냅 때 깊이 3야드 안에 선 수비수 가운데 겨냥점과 좌우로 가장 가까운 한 명을 아무도 맡지 못하게 한다 */ leaveAim?: boolean }
 /** 명령줄에서: --snap-spread=0.133 (좌우와 앞뒤 같은 표준편차. N31의 후보 A). 없으면 undefined. */
 export const snapArg = (argv: string[] = process.argv): SnapSpread | undefined => { const v = argv.find((a) => a.startsWith("--snap-spread="))?.slice(14); if (v === undefined) return undefined; if (!(+v >= 0)) throw new Error(`--snap-spread는 0 이상의 야드: ${v}`); return { x: +v, y: +v }; };
 export interface SnapSpread { x: number; y: number }
@@ -74,6 +75,9 @@ function resolvePoint(a: AnchoredPoint | undefined, align: Map<string, Vec>, set
   return { x: x0[a.anchor] + a.dx, y: setup.losY + a.dy };
 }
 
+/** 앞줄(스냅 때 깊이 3야드 안)에서 좌우로 x에 가장 가까운 수비수의 번호. 없으면 -1. */
+export const nearestToAim = (ds: Vec[], x: number): number => ds.reduce((b, d, j) => (d.y <= 3 && (b < 0 || Math.abs(d.x - x) < Math.abs(ds[b].x - x)) ? j : b), -1);
+
 /** 작전 둘을 run.ts의 입력(스크리미지 라인 기준 좌표)으로 바꾼다. blockers는 block 임무를 받은 선수, idle은 다른 임무를 받았거나 임무가 없는 선수(제자리에 서 있는다). */
 export function runInputOf(play: Play, defense: Play, opt: RunPlayOptions) {
   const rule = opt.runRule ?? DEFAULT_RUN_RULE, setup = opt.setup, L = setup.losY;
@@ -105,6 +109,7 @@ export function runInputOf(play: Play, defense: Play, opt: RunPlayOptions) {
   const input: RunInput = { carrierScript: script, carrierLim: cl,
     blockers: blockers.map((p) => ({ pos: rel(oStand.get(p.slot)!), lim: lim(p.position), role: roles.get(p.slot) })), schemeRule: opt.schemeRule,
     defenders: defense.formation.players.map((p) => ({ pos: rel(dStand.get(p.slot)!), lim: lim(p.position), cls: defClass(p.position) })),
+    ...(opt.leaveAim ? { leave: nearestToAim(defense.formation.players.map((p) => rel(dStand.get(p.slot)!)), aim.x) } : {}),
     xMin: 0, xMax: NFL_FIELD.width, carrierPolicy: opt.carrierPolicy, ...(opt.noAim || opt.handoffAccel !== undefined ? {} : { aim }) }; // 예전 스크립트(handoffAccel)는 겨냥점을 모르는 볼캐리어와 함께 쓴다: 그때의 숫자가 같은 명령으로 다시 나오게
   return { input, carrier: cp, blockers, idle, idlePos: idle.map((p) => rel(oStand.get(p.slot)!)) };
 }

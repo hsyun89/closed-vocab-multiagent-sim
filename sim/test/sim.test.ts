@@ -649,3 +649,22 @@ test("스쳐 간 블로커(N32의 후보 C): 맡은 블로커가 없으면 벗�
   const run = (over: object) => { const { engaged, ...o } = simulateRun(input, { ...DEFAULT_RUN_RULE, ...over }, 12, rng(3)); return { o, engaged }; };
   assert.deepEqual(run({ chip: 1 }).o, run({}).o); assert.equal(run({}).engaged, undefined); assert.ok(run({ chip: 1 }).engaged!.mine > 0);
 });
+
+test("접촉의 규칙(N36): any는 끈 것과 같고 mine은 engageAssignedOnly와 같다. brush는 맡지 않은 블로커 곁에서 느려지고, pick은 일이 없는 블로커가 맡는다", () => {
+  const S = { ballX: 160 / 6, losY: 30 }, ctx = { setup: S, limits };
+  const { input } = runInputOf(example("inside_zone"), example("defense_cover3"), { ...ctx, seed: 3 }), run = (over: object, inp = input) => simulateRun(inp, { ...DEFAULT_RUN_RULE, ...over }, 12, rng(3));
+  assert.deepEqual(run({ contactKind: "any" }), run({})); assert.deepEqual(run({ contactKind: "mine" }), run({ engageAssignedOnly: true })); assert.deepEqual(run({ contactKind: "brush", brushSlow: 1 }), run({ contactKind: "mine" }));
+  // 블로커 한 명이 아무도 맡지 않았고, 수비수 한 명이 그 곁을 지나 볼캐리어로 간다
+  const one: Parameters<typeof simulateRun>[0] = { carrierScript: Array.from({ length: 14 }, (_, i) => ({ x: 0, y: -5 + 0.1 * i })), carrierLim: limits.S, blockers: [{ pos: { x: 0, y: 0.3 }, lim: limits.OL }], defenders: [{ pos: { x: 0, y: 1 }, lim: limits.DL, cls: "front" }], fixedTargets: [-1] };
+  const moved = (over: object, inp = one) => { const r = simulateRun(inp, { ...DEFAULT_RUN_RULE, ...over }, 1.2); return 1 - r.defenders[0].at(-1)!.y; };
+  const mine = moved({ contactKind: "mine" }), brush = moved({ contactKind: "brush", brushSlow: 0.5 }), pick = moved({ contactKind: "pick", brushSlow: 0.5 });
+  assert.ok(mine > brush && brush > pick, `${mine} ${brush} ${pick}`); assert.ok(pick < 0.5);
+  assert.equal(moved({ contactKind: "pick", brushSlow: 0.5 }, { ...one, leave: 0 }), brush); // 비워 둔 수비수는 아무도 맡지 않는다
+});
+
+test("비워 두기(N36의 대조군 U): 겨냥점 앞의 앞줄 수비수 한 명을 스냅 때 아무도 맡지 않는다", () => {
+  const S = { ballX: 160 / 6, losY: 30 }, inp = (leaveAim: boolean) => runInputOf(example("inside_zone"), example("defense_cover3"), { setup: S, limits, seed: 3, leaveAim }).input, i = inp(true), j = i.leave!;
+  assert.equal(inp(false).leave, undefined); assert.ok(j >= 0 && i.defenders[j].pos.y <= 3);
+  for (const shared of [false, true]) { const plan = (leave?: number) => assignSchemeBlocks(i.blockers.map((b) => ({ pos: b.pos, role: b.role! })), i.defenders.map((d) => ({ pos: d.pos, cls: d.cls })), { ...DEFAULT_SCHEME_RULE, shared }, 12, leave).map((s) => [s.target, s.reserved]).flat();
+    assert.ok(plan().includes(j)); assert.ok(!plan(j).includes(j)); }
+});

@@ -9,6 +9,7 @@
 //   --no-handoff-spread: 받는 자리의 퍼짐(N30에서 기본값)을 끈다. N22~N29의 숫자가 다시 나온다. --handoff-spread=n30: N30의 표 (N30의 숫자가 다시 나온다), n30_all: 받아들이지 않은 후보 P4
 //   --gun-back=play_side: 샷건의 러닝백을 2026-12-15까지의 틀처럼 플레이 쪽 1.5야드에 세운다 (기본은 반대쪽 2.5야드. bundle.ts)
 //   --jitter: 시드마다 수비수의 자리를 좌우와 앞뒤로 그만큼(야드, 고른 분포)까지 흔든다. 손으로 적은 자리가 규칙의 창 끝이나 같은 거리에 정확히 얹혀 칸의 값이 부등호 하나에 갈리는 것을 막는다 (N14 측정 코드의 검수).
+//   --contact=any|mine|brush|pick, --brush-slow=b, --seven=일곱 값: 접촉의 규칙과 경합의 값 (N36). --leave=aim: 겨냥점 앞의 수비수 한 명을 아무도 맡지 못하게 한다 (N36의 대조군 U)
 //   --seed-bases: 시드 묶음을 여럿 돌려 합친다. 칸의 통과는 합친 비율로 정하고, 묶음마다의 실패 수도 낸다.
 import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
@@ -105,7 +106,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cells.ts")) {
   const { loadRule, loadScheme } = await import("./measure.ts");
   const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   if (arg("shared-constants")) { const [firstLevel, secondLevel, boxPad] = arg("shared-constants")!.split(",").map(Number); Object.assign((await import("./run.ts")).SHARED, { firstLevel, secondLevel, boxPad }); } // 함께 푸는 배정의 벌점 상수 (1단계, 2단계, 박스의 폭). 미리 적은 값은 10,3,2
-  const engine = ruleEngine({ runRule: { ...loadRule(arg("rule")), ...(process.argv.includes("--engage-assigned") ? { engageAssignedOnly: true } : {}), ...(await import("./run.ts")).ruleOverrides() }, schemeRule: { ...loadScheme(arg("scheme")).rule, shared: process.argv.includes("--shared"), ...(await import("./run.ts")).schemeOverrides() }, schemeBlocking: !process.argv.includes("--no-scheme"), ...(arg("handoff-accel") ? { handoffAccel: +arg("handoff-accel")! } : {}), ...(arg("handoff") === "n21" ? { handoff: "n21" as const } : {}), noAim: process.argv.includes("--no-aim"), handoffSpread: spreadArg(), snapSpread: snapArg() });
+  const engine = ruleEngine({ runRule: { ...loadRule(arg("rule")), ...(process.argv.includes("--engage-assigned") ? { engageAssignedOnly: true } : {}), ...(await import("./run.ts")).ruleOverrides() }, schemeRule: { ...loadScheme(arg("scheme")).rule, shared: process.argv.includes("--shared"), ...(await import("./run.ts")).schemeOverrides() }, schemeBlocking: !process.argv.includes("--no-scheme"), ...(arg("handoff-accel") ? { handoffAccel: +arg("handoff-accel")! } : {}), ...(arg("handoff") === "n21" ? { handoff: "n21" as const } : {}), noAim: process.argv.includes("--no-aim"), handoffSpread: spreadArg(), snapSpread: snapArg(), leaveAim: process.argv.includes("--leave=aim") });
   const v2 = arg("bundle") === "v2", band = (arg("band") ?? (v2 ? "matchup" : "flat")) as Band;
   const defs = (v2 ? DEFENSE_BUNDLE_V2 : DEFENSE_BUNDLE).filter((d) => !!d.heldOut === process.argv.includes("--held")), forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
   const step = +(arg("step") ?? 3), names = arg("concepts")?.split(","); // 기본은 3번째 종류까지(지금의 엔진이 가진 것). --step=5면 새 종류까지

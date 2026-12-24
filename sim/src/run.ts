@@ -33,6 +33,10 @@ export interface RunRule {
   edgeFollow?: boolean;  // N27 후보 K1: 버티는 동안(볼캐리어가 r 안) 서지 않고 볼캐리어의 속도로 움직인다
   edgeSpeed?: number;    // N27 후보 K2: edgeGo가 지난 끝의 추격 속도 상한(최고 속도에 대한 비율). 볼캐리어가 라인을 넘은 뒤의 상한은 그대로
   chaseThrough?: boolean; // N28 후보(겨냥): 목표 속도가 4 × 남은 거리에 걸리는 동안(붙음과 버팀이 아닐 때) 볼캐리어의 속도를 더한다. 크기는 상한에서 자른다. 없으면 끔
+  lbHold?: number;       // N38 후보 D: 라인 뒤에 선 라인배커(거는 조건은 stepRunDefender)는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 이 깊이(야드)보다 얕은 곳을 겨냥하지 않는다. 없으면 끔
+  lbHoldQ?: number[];    // N38 후보 Q: 라인배커마다 스냅 때 lbHold를 이 분위(0, 10, …, 100%의 열한 개)를 선형으로 이은 분포에서 뽑는다
+  lbGap?: number;        // N38 후보 R: 같은 라인배커가 볼캐리어와 두는 거리(야드). edgeStandoff와 같은 꼴
+  lbGo?: number;         // N38 후보 R: 스냅 뒤 이 시각(초)부터는 lbGap을 풀고 지금의 규칙대로 쫓는다
   edgeClasses?: DefClass[]; // 진단용 (N24, 결과를 본 뒤): 주면 N24의 거는 조건에 "수비수의 종류가 이 안"을 더한다. 없으면 종류를 보지 않는다 (미리 적은 정의)
   turnStep?: number;     // 진단용 (N31): 볼캐리어가 고르는 방향의 간격(도). 없으면 10
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
@@ -69,6 +73,7 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
     chip: num("chip"), shedRate: num("shed-rate"), // N32
     contactKind: kind, brushSlow: num("brush-slow"), // N36
     pursuitSpeed: arg("pursuit-speed") ? Object.fromEntries((["front", "lb", "back"] as const).map((c, i) => [c, +arg("pursuit-speed")!.split(",")[i]])) as Record<DefClass, number> : undefined,
+    lbHold: num("lb-hold"), lbHoldQ: arg("lb-hold-q")?.split(",").map(Number), lbGap: num("lb-gap"), lbGo: num("lb-go"), // N38
     edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
   return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
@@ -86,7 +91,7 @@ export const DEFAULT_RUN_RULE: RunRule = {
 export const NO_EDGE: Partial<RunRule> = { edgeStandoff: undefined, edgeOne: undefined, edgeGo: undefined };
 
 export interface Mover { pos: Vec; vel: Vec; lim: MotionLimits }
-export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; brushed?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number;
+export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; brushed?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number; lbDepth?: number;
   why?: SlowBy } // why: 진단용 (N28). 마지막 걸음에서 속도가 무엇에 걸렸는가. 엔진은 읽지 않는다
 /** N28: 수비수의 속도를 정한 것. read 읽는 중, engaged 블로커와 붙음, hold 버팀(N24 D, N27 K1), accel 목표 속도에 못 미침, lead와 near 목표 속도가 4 × 남은 거리에 걸림(볼캐리어까지의 거리로는 상한에 닿으면 lead), cap 상한. */
 export type SlowBy = "read" | "engaged" | "hold" | "accel" | "lead" | "near" | "cap";
@@ -179,6 +184,9 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   const gap = dist(d.pos, carrier.pos), T = Math.min(1.5, gap / d.lim.vMax) * rule.leadGain[d.cls];
   const aim = { x: carrier.pos.x + carrier.vel.x * T, y: carrier.pos.y + carrier.vel.y * T };
   if (rule.frontHold !== undefined && d.cls === "front" && carrier.pos.y < 0) aim.y = Math.max(aim.y, -rule.frontHold); // 라인을 지킨다 (N23): 공이 라인 뒤에 있는 동안 백필드 깊이 쫓아 들어가지 않는다
+  // 라인배커가 버티는 깊이 (N38). 라인에 선 수비수(스냅 깊이 EDGE_SNAP_DEPTH 안)와 라인의 끝은 뺀다. 볼캐리어가 라인을 넘으면 풀린다
+  const waits = d.cls === "lb" && d.snapY! > EDGE_SNAP_DEPTH && !d.edge && !d.engaged && carrier.pos.y < 0, depth = d.lbDepth ?? rule.lbHold;
+  if (waits && depth !== undefined) aim.y = Math.max(aim.y, Math.min(depth, d.snapY!)); // 뒤로 물러나게 하지는 않는다
   let hold = false, follow = false; // N24 후보 D: 이미 거리 안이면 선다. N27 K1: 서는 대신 볼캐리어의 속도로
   if (rule.edgeContain !== undefined || rule.edgeStandoff !== undefined) {
     // 라인의 끝 (N24): (가) 스냅 때 깊이 EDGE_SNAP_DEPTH 안 (나) 붙어 있지 않음 (다) 볼캐리어가 라인 뒤 (라) 볼캐리어가 좌우로 이 수비수 쪽으로 움직임 (마) readDelay 뒤 (위에서 이미 걸렀다)
@@ -191,6 +199,9 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
         if (g <= r) { if (rule.edgeFollow) follow = true; else hold = true; } else { aim.x = carrier.pos.x + (r * ux) / g; aim.y = carrier.pos.y + (r * uy) / g; }
       }
     }
+  }
+  if (waits && rule.lbGap !== undefined && (rule.lbGo === undefined || t < rule.lbGo)) {
+    if (gap <= rule.lbGap) hold = true; else { aim.x = carrier.pos.x + (rule.lbGap * (d.pos.x - carrier.pos.x)) / gap; aim.y = carrier.pos.y + (rule.lbGap * (d.pos.y - carrier.pos.y)) / gap; }
   }
   const dx = aim.x - d.pos.x, dy = aim.y - d.pos.y, dd = hyp(dx, dy) || 1e-9;
   const goSpeed = rule.edgeSpeed !== undefined && d.edge === true && rule.edgeGo !== undefined && t >= rule.edgeGo ? rule.edgeSpeed : undefined; // N27 K2
@@ -486,6 +497,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   const ds: RunDefender[] = inp.defenders.map((d) => ({ pos: { ...d.pos }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls,
     shedAfter: random && rule.shedRate > 0 ? -Math.log(1 - random()) / rule.shedRate : undefined }));
   if (rule.edgeOne) { const e = lineEdges(inp.planFrom?.blockers ?? inp.blockers.map((b) => b.pos), inp.planFrom?.defenders ?? inp.defenders.map((d) => d.pos)); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, random ? random() : 0.5); } } // N25, N26 S
+  if (rule.lbHoldQ) for (const d of ds) if (d.cls === "lb") d.lbDepth = quantileDraw(rule.lbHoldQ, random ? random() : 0.5); // N38 Q
   const sr = inp.schemeRule ?? DEFAULT_SCHEME_RULE;
   const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: inp.planFrom?.blockers[i] ?? b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d, i) => ({ pos: inp.planFrom?.defenders[i] ?? d.pos, cls: d.cls })), sr, undefined, inp.leave);
   if (inp.planTargets) plan.forEach((st, i) => { st.target = inp.planTargets![i]; st.reserved = undefined; });

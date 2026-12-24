@@ -15,7 +15,7 @@
 
 연구의 틀, 순서, 운영 방식은 [prompts/research_orchestrator.md](prompts/research_orchestrator.md)에, 지금 어디까지 했는지는 [docs/research_graph.md](docs/research_graph.md)의 "지금 상태"에, 관련 연구는 [docs/references.md](docs/references.md)에 있습니다.
 
-**두 물음에 대한 지금의 답**은 [docs/engine_spec.md](docs/engine_spec.md) (명세 1판)와 [docs/design_recommendation.md](docs/design_recommendation.md) (설계 권고)에 있습니다. 한 줄로 줄이면: 다섯 단계를 모두 쟀고, 겨뤄 본 후보 가운데 지금의 엔진보다 낫다고 나온 것은 없으며, 지금의 엔진도 명세를 만족하지 못합니다. 권고는 무엇을 바꾸지 말고 무엇을 어떻게 재야 하는지에 대한 것입니다.
+**두 물음에 대한 지금의 답**은 [docs/engine_spec.md](docs/engine_spec.md) (명세 2판)와 [docs/design_recommendation.md](docs/design_recommendation.md) (설계 권고)에 있습니다. 한 줄로 줄이면: 런 쪽은 마지막 비교까지 마쳤고, 만드는 방식을 바꾼 후보 가운데 지금의 구조보다 낫다고 나온 것은 없습니다. 종류를 더해도 이미 되던 것은 깨지지 않지만, 지금의 엔진은 아직 명세를 만족하지 못하고(의도 시험 27개 중 16개, 그림의 민감도 실패), 패스 쪽은 겨루지 않았습니다.
 
 아래의 구현은 이 물음에 대한 답이 아니라 **후보 하나**입니다 (코치가 읽을 수 있는 규칙에 데이터로 값을 맞춘 시뮬레이션).
 

@@ -1,7 +1,7 @@
 // 대인 수비(L1): 수비수 한 명이 맡은 리시버를 따라간다. 결정론적이다.
 // 값은 coverage_fit.ts가 실제 리시버-코너백 쌍에 맞춘 것이고 params/man_coverage.json과 같아야 한다.
 import type { Vec } from "./types.ts";
-import type { MotionLimits } from "./kinematics.ts";
+import { hyp, type MotionLimits } from "./kinematics.ts";
 
 export interface ManRule {
   perceptionDelay: number; // 리시버의 움직임을 이만큼 늦게 본다(초). 그 사이는 직선으로 이어 간다고 예상한다
@@ -22,14 +22,16 @@ export function initDefender(pos: Vec, receiver: Vec): DefenderState {
   return { pos: { ...pos }, vel: { x: 0, y: 0 }, trailing: false, leverage: pos.x - receiver.x };
 }
 
+/** 진단용 (N31): 켜면 방향을 고칠 때 바라는 속도의 옆 몫을 지금 낼 수 있는 빠르기에 맞춰 줄인다. 끄면(기본) 바라는 속도가 지금보다 k배 크면 한 걸음에 방향의 어긋남을 k배로 고쳐 지나친다 (N20, N22에서 찾은 것). */
+export const STEER = { noOvershoot: false };
 /** 원하는 속도 want를 향해 운동 한계 안에서 dt만큼 움직인다. */
 export function stepTowardVelocity(pos: Vec, vel: Vec, want: Vec, lim: MotionLimits, accelScale: number, dt: number): { pos: Vec; vel: Vec } {
-  const speed = Math.hypot(vel.x, vel.y);
+  const speed = hyp(vel.x, vel.y);
   const aFwd = Math.max(0, lim.a0 * accelScale * (1 - speed / lim.v0));
   let ax: number, ay: number;
   if (speed < 0.5) {
     // 거의 멈춘 상태: 어느 방향으로든 바로 출발할 수 있다
-    const dx = (want.x - vel.x) / dt, dy = (want.y - vel.y) / dt, a = Math.hypot(dx, dy), cap = lim.a0 * accelScale;
+    const dx = (want.x - vel.x) / dt, dy = (want.y - vel.y) / dt, a = hyp(dx, dy), cap = lim.a0 * accelScale;
     const k = a > cap ? cap / a : 1;
     ax = dx * k; ay = dy * k;
   } else {
@@ -37,12 +39,14 @@ export function stepTowardVelocity(pos: Vec, vel: Vec, want: Vec, lim: MotionLim
     const dvx = (want.x - vel.x) / dt, dvy = (want.y - vel.y) / dt;
     const at = Math.min(Math.max(dvx * h.x + dvy * h.y, -lim.dMax), aFwd);
     let anx = dvx - (dvx * h.x + dvy * h.y) * h.x, any = dvy - (dvx * h.x + dvy * h.y) * h.y;
-    const an = Math.hypot(anx, any);
+    if (STEER.noOvershoot) { const w = hyp(want.x, want.y), s1 = Math.max(0, speed + at * dt); if (w > s1) { // 옆 속도의 목표를 |want| sinθ에서 s1 sinθ로
+      const k = s1 / w; anx *= k; any *= k; } }
+    const an = hyp(anx, any);
     if (an > lim.aLat) { anx *= lim.aLat / an; any *= lim.aLat / an; }
     ax = at * h.x + anx; ay = at * h.y + any;
   }
   let v = { x: vel.x + ax * dt, y: vel.y + ay * dt };
-  const s = Math.hypot(v.x, v.y);
+  const s = hyp(v.x, v.y);
   if (s > lim.vMax) v = { x: (v.x * lim.vMax) / s, y: (v.y * lim.vMax) / s };
   return { pos: { x: pos.x + v.x * dt, y: pos.y + v.y * dt }, vel: v };
 }
@@ -64,7 +68,7 @@ export function stepManDefender(d: DefenderState, seen: Observed, lim: MotionLim
     want = { x: seen.vel.x + rule.gain * (pred.x - d.pos.x), y: seen.vel.y + rule.gain * (pred.y + rule.trailDepth - d.pos.y) };
     cap = lim.vMax;
   }
-  const w = Math.hypot(want.x, want.y);
+  const w = hyp(want.x, want.y);
   if (w > cap) want = { x: (want.x * cap) / w, y: (want.y * cap) / w };
   const next = stepTowardVelocity(d.pos, d.vel, want, lim, rule.accelScale, dt);
   return { ...next, trailing, leverage: d.leverage };

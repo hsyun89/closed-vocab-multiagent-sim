@@ -10,6 +10,8 @@ import { DEFAULT_ENGINE, ruleEngine, type Engine } from "./engine.ts";
 import { DEFAULT_RUN_RULE, ruleOverrides } from "./run.ts";
 import { spreadArg } from "./handoff.ts";
 import { loadPlay } from "./validate.ts";
+import { rng } from "./protection.ts";
+import { redrawn, sensitivity } from "./redraw.ts";
 
 const root = new URL("../../", import.meta.url);
 const file = (rel: string) => fileURLToPath(new URL(rel, root));
@@ -236,13 +238,21 @@ export function buildTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919): { 
   ];
   // ---- 사후 추가 시험 ----
   // 결과를 보고 만든 시험이라 원래 27개와 따로 센다 (docs/intent_tests.md의 "사후 추가 시험").
+  // X4: 눈에 띄지 않게(±0.1야드) 다시 그린 그림의 평균 야드의 표준편차가 0.18야드 안 (두 장의 차가 95%에서 0.5야드 안. redraw.ts, N31).
   // X1~X3: 예제 런을 예제 수비 셋에 돌렸을 때 0야드 이하로 끝나는 런이 실제(16~25%)와 같은 자릿수여야 한다.
   const lossShare = (play: Play) => ([["Cover 3", c3], ["Cover 2", c2], ["Cover 1", c1]] as const).map(([name, def]) => ({ name, x: share(runs(play, def), (s) => s.gain <= 0) }));
   const lossTest = (id: string, name: string, play: Play): IntentTest => ({ id, title: `${name}: 백필드에서 지나치게 자주 잡히지 않는다`, run: () => {
     const a = lossShare(play);
     return { pass: a.every((o) => o.x >= 0.05 && o.x <= 0.3), measured: `0야드 이하: ${a.map((o) => `${o.name} ${pct(o.x)}`).join(", ")}` };
   } });
-  const postHoc: IntentTest[] = [lossTest("X1", "Inside Zone", iz), lossTest("X2", "Outside Zone", oz), lossTest("X3", "Power", power)];
+  const postHoc: IntentTest[] = [lossTest("X1", "Inside Zone", iz), lossTest("X2", "Outside Zone", oz), lossTest("X3", "Power", power),
+    { id: "X4", title: "같은 뜻으로 다시 그린 그림은 비슷한 야드를 낸다", run: () => { // N31. 22명의 자리를 ±0.1야드 옮긴 그림 20장 × 시드 300, 런 셋 × 수비 셋
+      const G = 20, K = 300, cells = [iz, oz, power].flatMap((o, i) => [c3, c2, c1].map((d, j) => Array.from({ length: G }, (_, g) => {
+        const r = rng((((i * 3 + j + 1) * 1000003 + g) * 2654435761 + 31) >>> 0), a = redrawn(o, 0.1, r), b = redrawn(d, 0.1, r, undefined, o), y = Array.from({ length: K }, (_, k) => engine.runPlay(a, b, CTX, seedBase + 1_000_000 + g * K + k).gain), m = mean(y);
+        return { n: K, mean: m, var: y.reduce((s, x) => s + (x - m) ** 2, 0) / (K - 1), loss: share(y, (x) => x <= 0) };
+      }))), { S, SL } = sensitivity(cells);
+      return { pass: S <= 0.18, measured: `그림에 따른 평균 야드의 표준편차 ${S.toFixed(2)}야드, 0야드 이하 ${(100 * SL).toFixed(1)}%p` };
+    } }];
   return { intent, postHoc };
 }
 export const intentTests = (engine: Engine = DEFAULT_ENGINE): IntentTest[] => buildTests(engine).intent;

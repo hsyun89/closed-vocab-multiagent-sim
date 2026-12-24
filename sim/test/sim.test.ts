@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import type { Play, RouteShape } from "../src/types.ts";
 import { resolveAlignments } from "../src/field.ts";
 import { compileRoute } from "../src/route.ts";
-import { cornerSpeed } from "../src/kinematics.ts";
+import { cornerSpeed, hyp } from "../src/kinematics.ts";
 import { loadLimits, simulate } from "../src/sim.ts";
 import { routeFidelity } from "../src/fidelity.ts";
 import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
@@ -626,4 +626,17 @@ test("라인의 끝의 규칙: 1.7초까지 거리를 두고 그 뒤에 들어�
   const off = { ...DEFAULT_RUN_RULE, ...ruleOverrides(["--no-edge"]) };
   assert.ok(gapAt(DEFAULT_RUN_RULE, 1.6) > 3, "버티는 동안 거리를 둔다"); assert.ok(gapAt(off, 1.6) < gapAt(DEFAULT_RUN_RULE, 1.6) - 0.5, "끄면 더 가까이 쫓는다"); assert.ok(gapAt(DEFAULT_RUN_RULE, 2.8) < 2, "1.7초 뒤에는 들어간다");
   assert.deepEqual(ruleOverrides(["--no-edge", "--edge-contain=2.94"]), { ...NO_EDGE, edgeContain: 2.94 }, "--no-edge와 함께 준 인자는 살아 있다");
+});
+
+test("hyp는 Math.hypot과 비트까지 같다", () => {
+  const r = rng(31); assert.equal(hyp(0, 0), 0); assert.equal(hyp(-3, 4), 5);
+  for (let i = 0; i < 200000; i++) { const a = (r() - 0.5) * 10 ** (8 * r() - 5), b = (r() - 0.5) * (r() < 0.5 ? 1 : 100); assert.equal(hyp(a, b), Math.hypot(a, b)); }
+});
+
+test("스냅의 자리의 흔들림(N31): 같은 시드면 같고, 끄거나 시드가 없으면 그린 자리이며, 2 표준편차를 넘지 않는다", () => {
+  const off = example("inside_zone"), def = example("defense_cover3"), base = { setup: { ballX: 160 / 6, losY: 30 }, limits };
+  const at = (o: object) => { const i = runInputOf(off, def, { ...base, ...o }).input; return [...i.blockers, ...i.defenders].map((b) => b.pos); };
+  const drawn = at({}), sp = { x: 0.133, y: 0.133 }, a = at({ seed: 5, snapSpread: sp });
+  assert.deepEqual(at({ snapSpread: sp }), drawn); assert.deepEqual(at({ seed: 5 }), drawn); assert.deepEqual(at({ seed: 5, snapSpread: sp }), a); assert.notDeepEqual(at({ seed: 6, snapSpread: sp }), a);
+  a.forEach((p, i) => { assert.ok(p.x !== drawn[i].x && Math.abs(p.x - drawn[i].x) <= 0.266 + 1e-9 && Math.abs(p.y - drawn[i].y) <= 0.266 + 1e-9); });
 });

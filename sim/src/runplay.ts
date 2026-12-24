@@ -26,7 +26,14 @@ export function legacyHandoffScript(start: Vec, aim: Vec, cl: SimOptions["limits
 
 /** schemeBlocking이 false면 블록의 스킴을 읽지 않는다: 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진과 비교할 때 쓴다). */
 export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy; /** 주면 2026-12-15까지의 스크립트를 그 가속 계수로 쓴다 (0.35가 예전의 기록된 값). 없으면 handoff.ts의 스크립트 */ handoffAccel?: number;
-  /** "n21"이면 N21의 스크립트를 쓴다 (그때의 숫자를 다시 내는 데만) */ handoff?: "n21"; /** true면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21까지의 엔진) */ noAim?: boolean; /** 받는 상태를 시드마다 퍼지게 한다 (N30. 기본은 좌우만 "lateral", 끄려면 "none". seed가 없으면 중앙값 그대로) */ handoffSpread?: SpreadKind }
+  /** "n21"이면 N21의 스크립트를 쓴다 (그때의 숫자를 다시 내는 데만) */ handoff?: "n21"; /** true면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21까지의 엔진) */ noAim?: boolean; /** 받는 상태를 시드마다 퍼지게 한다 (N30. 기본은 좌우만 "lateral", 끄려면 "none". seed가 없으면 중앙값 그대로) */ handoffSpread?: SpreadKind;
+  /** 스냅 때 22명이 그린 자리에서 흔들려 서는 표준편차(야드, 좌우와 앞뒤. N31의 후보 A). 시드마다 뽑고, 없거나 seed가 없으면 그린 자리 그대로 */ snapSpread?: SnapSpread }
+export interface SnapSpread { x: number; y: number }
+/** 스냅의 자리의 흔들림: 선수마다 좌우와 앞뒤로 정규분포(2 표준편차에서 자름). 난수는 엔진, 받는 자리(handoff.ts), cells.ts의 흔들기와 다른 줄기다. 부르는 차례(공격 11명, 수비 11명)가 값을 정한다. */
+export function snapJitter(spread: SnapSpread, seed: number): () => Vec {
+  const r = rng((seed * 2654435761 + 98765) >>> 0), z = () => { for (;;) { const v = Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); if (Math.abs(v) <= 2) return v; } };
+  return () => ({ x: spread.x * z(), y: spread.y * z() });
+}
 
 const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "counter"]);
 /**
@@ -81,19 +88,23 @@ export function runInputOf(play: Play, defense: Play, opt: RunPlayOptions) {
   const dAlign = resolveAlignments(defense, setup, undefined, opp);
   const lim = (position: string) => { const g = POSITION_GROUP[position]; if (!g || !opt.limits[g]) throw new Error(`운동 파라미터가 없는 포지션: ${position}`); return opt.limits[g]; };
   const rel = (p: Vec): Vec => ({ x: p.x, y: p.y - L });
+  // 그린 자리(역할, 겨냥점, 샷건인가를 정한다)와 실제로 선 자리(움직임과 배정이 시작한다)를 나눈다 (N31)
+  const jit = opt.snapSpread && opt.seed !== undefined ? snapJitter(opt.snapSpread, opt.seed) : undefined;
+  const stand = (al: Map<string, Vec>, p: Play): Map<string, Vec> => (jit ? new Map(p.formation.players.map((q) => { const a = al.get(q.slot)!, d = jit(); return [q.slot, { x: a.x + d.x, y: a.y + d.y }]; })) : al);
+  const oStand = stand(align, play), dStand = stand(dAlign, defense);
   const cp = play.formation.players.find((p) => p.slot === carry.slot)!, cl = lim(cp.position);
   // 핸드오프까지: 공을 받으러 가는 길 (handoff.ts. handoffAccel을 주면 예전의 스크립트)
-  const aim = rel(resolvePoint((carry.task as CarryTask).aimPoint, align, setup)), start = rel(align.get(cp.slot)!);
+  const aim = rel(resolvePoint((carry.task as CarryTask).aimPoint, align, setup)), start = rel(oStand.get(cp.slot)!);
   // 쿼터백이 센터 밑에 있는가: 쿼터백이 없는 작전은 볼캐리어의 깊이로 본다 (N21까지의 가르는 선)
   const qb = play.formation.players.find((p) => p.position === "QB" && p.slot !== cp.slot), shotgun = qb ? rel(align.get(qb.slot)!).y < -DEFAULT_HANDOFF.qbUnderCenter : start.y > -6;
   const script = opt.handoffAccel !== undefined ? legacyHandoffScript(start, aim, cl, rule, opt.handoffAccel) : opt.handoff === "n21" ? handoffScriptN21(start, aim, setup.ballX) : handoffScript(start, aim, setup.ballX, { shotgun, lim: cl, spread: opt.handoffSpread ?? DEFAULT_HANDOFF_SPREAD, seed: opt.seed });
   // block 임무를 받은 선수만 막는다. 다른 임무를 받았거나 임무가 없는 선수는 제자리에 서 있는다
   const roles = blockRoles(play, align, setup, opt.schemeBlocking ?? true), blockers = play.formation.players.filter((p) => roles.has(p.slot)), idle = play.formation.players.filter((p) => p.slot !== cp.slot && !roles.has(p.slot));
   const input: RunInput = { carrierScript: script, carrierLim: cl,
-    blockers: blockers.map((p) => ({ pos: rel(align.get(p.slot)!), lim: lim(p.position), role: roles.get(p.slot) })), schemeRule: opt.schemeRule,
-    defenders: defense.formation.players.map((p) => ({ pos: rel(dAlign.get(p.slot)!), lim: lim(p.position), cls: defClass(p.position) })),
+    blockers: blockers.map((p) => ({ pos: rel(oStand.get(p.slot)!), lim: lim(p.position), role: roles.get(p.slot) })), schemeRule: opt.schemeRule,
+    defenders: defense.formation.players.map((p) => ({ pos: rel(dStand.get(p.slot)!), lim: lim(p.position), cls: defClass(p.position) })),
     xMin: 0, xMax: NFL_FIELD.width, carrierPolicy: opt.carrierPolicy, ...(opt.noAim || opt.handoffAccel !== undefined ? {} : { aim }) }; // 예전 스크립트(handoffAccel)는 겨냥점을 모르는 볼캐리어와 함께 쓴다: 그때의 숫자가 같은 명령으로 다시 나오게
-  return { input, carrier: cp, blockers, idle, idlePos: idle.map((p) => rel(align.get(p.slot)!)) };
+  return { input, carrier: cp, blockers, idle, idlePos: idle.map((p) => rel(oStand.get(p.slot)!)) };
 }
 
 /** carry 임무가 있는 공격 작전을 수비 작전과 함께 스냅부터 태클까지 실행한다. seed가 없으면 결정론적이다. */

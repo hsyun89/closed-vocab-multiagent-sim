@@ -15,8 +15,6 @@ import { DEFAULT_RUN_RULE, simulateRun } from "./run.ts";
 import { runInputOf, type RunPlayOptions, type SnapSpread } from "./runplay.ts";
 import { buildDefense, CONCEPTS, DEFENSE_BUNDLE_V2, FORMATIONS, runPlayOf } from "./bundle.ts";
 import { STEER } from "./coverage.ts";
-import { matchupOfPlays } from "./cells.ts";
-import { bandOf } from "./matchup.ts";
 
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url)));
 export type Arm = "base" | "no_spread" | "frozen" | "fine" | "steer" | "back" | "offense" | "defense";
@@ -71,6 +69,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/redraw.ts")) {
     }
     if (arg("out")) writeFileSync(arg("out")!, JSON.stringify(out, null, 1) + "\n");
   } else {
+    const { matchupOfPlays } = await import("./cells.ts"), { bandOf } = await import("./matchup.ts"); // 위에서 부르면 cells.ts → measure.ts → intent.ts → 이 파일로 돌아와 멈춘다
     const [s, n] = (arg("shard") ?? "0/1").split("/").map(Number), arm = (arg("arm") ?? "base") as Arm, drawings = +(arg("drawings") ?? 12), seeds = +(arg("seeds") ?? 200), by = +(arg("move") ?? 0.1), snap = arg("sx") ? { x: +arg("sx")!, y: +arg("sy")! } : undefined;
     const rows: Row[] = []; let cell = -1;
     for (const f of FORMATIONS) for (const c of CONCEPTS) { if (c.formations && !c.formations.includes(f)) continue;

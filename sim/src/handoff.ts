@@ -81,17 +81,24 @@ export function speedProfile(L: number, T: number, v: number, lim: MotionLimits)
 
 /** 받는 상태의 퍼짐 (N30): 실제 런의 "실제 − 규칙의 값"의 분위 열한 개(0, 10, …, 100%). 시각(초), 플레이의 방향으로 간 좌우 거리, 앞으로 간 거리, 속도. */
 export interface HandoffSpread { time: number[]; lateral: number[]; forward: number[]; speed: number[] }
-/** params/run_handoff.json의 state_spread와 같은 값 (테스트가 묶어 둠). 맞추는 쪽 절반의 실제 런에서 쟀고 엔진을 돌려 고르지 않았다.
- * 0%와 100%는 가장 끝의 런이라, 곧게 이으면 양 끝이 실제보다 자주 나온다 (좌우의 표준편차: 센터 밑 실제 1.34, 표 1.76. 샷건 1.04, 2.40야드). 먼 자리가 뽑히면 받을 때까지의 속도와 가속이 운동 한계를 넘기도 한다 (N30의 검수). */
+/** 분위의 자리 (N31). 끝의 1%를 따로 이어서, 가장 끝의 런이 드문 만큼만 드물게 나온다. */
+export const SPREAD_P = [0, 0.005, 0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99, 0.995, 1];
+/** params/run_handoff.json의 state_spread와 같은 값 (테스트가 묶어 둠). 맞추는 쪽 절반의 실제 런에서 쟀고 엔진을 돌려 고르지 않았다. */
 export const HANDOFF_SPREAD: { underCenter: HandoffSpread; shotgun: HandoffSpread } = {
+  underCenter: { time: [-0.82, -0.58, -0.48, -0.29, -0.2, -0.11, -0.06, -0.03, 0.01, 0.04, 0.07, 0.11, 0.17, 0.22, 0.3, 0.37, 1.21], lateral: [-5.9, -4.39, -3.86, -2.61, -1.99, -1.4, -0.93, -0.58, -0.28, 0.01, 0.31, 0.66, 1.27, 1.92, 2.76, 3.16, 4.47], forward: [-6.74, -2.47, -2.37, -1.72, -1.03, -0.56, -0.3, -0.09, 0.08, 0.26, 0.44, 0.63, 0.9, 1.16, 1.85, 2.07, 2.76], speed: [-3.97, -2.23, -1.98, -1.29, -1.02, -0.67, -0.39, -0.22, 0, 0.18, 0.42, 0.72, 1.03, 1.35, 1.99, 2.19, 3.02] },
+  shotgun: { time: [-0.73, -0.57, -0.5, -0.33, -0.21, -0.12, -0.1, -0.02, 0, 0, 0.09, 0.1, 0.2, 0.3, 0.4, 0.45, 1.22], lateral: [-10.83, -2.39, -1.86, -1.47, -1.13, -0.75, -0.44, -0.22, -0.05, 0.1, 0.36, 0.57, 0.87, 1.19, 2.9, 3.91, 5.75], forward: [-1.92, -1.83, -1.66, -1.1, -0.93, -0.7, -0.47, -0.26, -0.07, 0.09, 0.21, 0.43, 0.72, 0.97, 1.51, 1.84, 2.15], speed: [-4.17, -3.68, -3.25, -2.31, -1.53, -0.89, -0.45, -0.2, -0.02, 0.17, 0.39, 0.68, 1.2, 1.57, 2.39, 2.77, 3.22] } };
+/** N30의 표: 분위 0, 10, …, 100%. 0%와 100%는 가장 끝의 런이라, 곧게 이으면 양 끝이 실제보다 자주 나온다 (좌우의 표준편차: 센터 밑 실제 1.34, 표 1.76. 샷건 1.04, 2.40야드). N31에서 위의 표로 바꾸었고, 그때의 숫자를 다시 내는 데만 쓴다. */
+export const HANDOFF_SPREAD_N30: { underCenter: HandoffSpread; shotgun: HandoffSpread } = {
   underCenter: { time: [-0.82, -0.2, -0.11, -0.06, -0.03, 0.01, 0.04, 0.07, 0.11, 0.17, 1.21], lateral: [-5.9, -1.99, -1.4, -0.93, -0.58, -0.28, 0.01, 0.31, 0.66, 1.27, 4.47], forward: [-6.74, -1.03, -0.56, -0.3, -0.09, 0.08, 0.26, 0.44, 0.63, 0.9, 2.76], speed: [-3.97, -1.02, -0.67, -0.39, -0.22, 0, 0.18, 0.42, 0.72, 1.03, 3.02] },
   shotgun: { time: [-0.73, -0.21, -0.12, -0.1, -0.02, 0, 0, 0.09, 0.1, 0.2, 1.22], lateral: [-10.83, -1.13, -0.75, -0.44, -0.22, -0.05, 0.1, 0.36, 0.57, 0.87, 5.75], forward: [-1.92, -0.93, -0.7, -0.47, -0.26, -0.07, 0.09, 0.21, 0.43, 0.72, 2.15], speed: [-4.17, -1.53, -0.89, -0.45, -0.2, -0.02, 0.17, 0.39, 0.68, 1.2, 3.22] } };
-/** lateral: 좌우만 (N30의 P1. 기본값). all: 넷 모두 따로 뽑음 (P4. 받아들이지 않음). none: 퍼짐 없음 (N22~N29의 숫자). */
-export type SpreadKind = "lateral" | "all" | "none";
+/** 분위의 자리 p와 값 q를 곧게 이은 분포에서 u(0~1)에 맞는 값. p의 바깥은 끝의 값. */
+export const quantileAt = (p: number[], q: number[], u: number): number => { if (u <= p[0]) return q[0]; for (let i = 1; i < p.length; i++) if (u <= p[i]) return q[i - 1] + ((q[i] - q[i - 1]) * (u - p[i - 1])) / (p[i] - p[i - 1]); return q[q.length - 1]; };
+/** lateral: 좌우만 (기본값. N30에서 넣고 N31에서 표의 끝을 고침). all: 넷 모두 따로 뽑음 (받아들이지 않음). none: 퍼짐 없음 (N22~N29의 숫자). n30, n30_all: N30의 표로 좌우만(그때의 기본값), 넷 모두(P4). */
+export type SpreadKind = "lateral" | "all" | "none" | "n30" | "n30_all";
 /** 손으로 그린 런의 기본값 (N30). params/run_handoff.json의 state_spread.default와 같다. */
 export const DEFAULT_HANDOFF_SPREAD: SpreadKind = "lateral";
-/** 명령줄에서: --no-handoff-spread(퍼짐을 끔. N22~N29의 숫자가 다시 나온다), --handoff-spread=lateral|all|none. 없으면 undefined(기본값). */
-export const spreadArg = (argv: string[] = process.argv): SpreadKind | undefined => { if (argv.includes("--no-handoff-spread")) return "none"; const v = argv.find((a) => a.startsWith("--handoff-spread="))?.slice(17); if (v !== undefined && v !== "lateral" && v !== "all" && v !== "none") throw new Error(`--handoff-spread는 lateral, all, none: ${v}`); return v; };
+/** 명령줄에서: --no-handoff-spread(퍼짐을 끔. N22~N29의 숫자가 다시 나온다), --handoff-spread=lateral|all|none|n30|n30_all (n30: N30의 숫자가 다시 나온다). 없으면 undefined(기본값). */
+export const spreadArg = (argv: string[] = process.argv): SpreadKind | undefined => { if (argv.includes("--no-handoff-spread")) return "none"; const v = argv.find((a) => a.startsWith("--handoff-spread="))?.slice(17); if (v !== undefined && !["lateral", "all", "none", "n30", "n30_all"].includes(v)) throw new Error(`--handoff-spread는 lateral, all, none, n30, n30_all: ${v}`); return v as SpreadKind | undefined; };
 
 /** spread와 seed를 함께 주면 받는 상태를 시드마다 퍼지게 한다. 난수는 엔진의 것과 다른 줄기라 같은 시드의 블록과 태클의 주사위는 그대로다. */
 export interface HandoffOptions { shotgun: boolean; lim: MotionLimits; spread?: SpreadKind; seed?: number }
@@ -104,10 +111,11 @@ export function handoffScript(start: Vec, aim: Vec, ballX: number, opt: HandoffO
   const st = handoffStateOf(start, aim, ballX, opt.shotgun, rule);
   const H = handoffSpot(start, aim, st);
   if (!opt.spread || opt.spread === "none" || opt.seed === undefined) return straightScript(start, H, st.time, st.speed, opt.lim);
-  const r = rng((opt.seed * 2654435761 + 54321) >>> 0), u = [r(), r(), r(), r()], q = opt.shotgun ? HANDOFF_SPREAD.shotgun : HANDOFF_SPREAD.underCenter, all = opt.spread === "all";
-  H.x += playDirOf(start, aim, ballX) * quantileDraw(q.lateral, u[0]);
-  if (all) H.y = start.y + Math.min(H.y - start.y + quantileDraw(q.forward, u[1]), Math.max(0, -start.y - MIN_HANDOFF_DEPTH));
-  return straightScript(start, H, all ? Math.max(0.3, st.time + quantileDraw(q.time, u[2])) : st.time, all ? Math.min(0.95 * opt.lim.v0, Math.max(0.3, st.speed + quantileDraw(q.speed, u[3]))) : st.speed, opt.lim);
+  const r = rng((opt.seed * 2654435761 + 54321) >>> 0), u = [r(), r(), r(), r()], old = opt.spread === "n30" || opt.spread === "n30_all", T = old ? HANDOFF_SPREAD_N30 : HANDOFF_SPREAD, q = opt.shotgun ? T.shotgun : T.underCenter, all = opt.spread === "all" || opt.spread === "n30_all";
+  const draw = (a: number[], v: number) => (old ? quantileDraw(a, v) : quantileAt(SPREAD_P, a, v));
+  H.x += playDirOf(start, aim, ballX) * draw(q.lateral, u[0]);
+  if (all) H.y = start.y + Math.min(H.y - start.y + draw(q.forward, u[1]), Math.max(0, -start.y - MIN_HANDOFF_DEPTH));
+  return straightScript(start, H, all ? Math.max(0.3, st.time + draw(q.time, u[2])) : st.time, all ? Math.min(0.95 * opt.lim.v0, Math.max(0.3, st.speed + draw(q.speed, u[3]))) : st.speed, opt.lim);
 }
 /** 출발점에서 받는 자리 H까지 곧게, 시각 T에 닿고 마지막 0.1초의 속도가 speed가 되게 간다 (handoffScript의 길. N30의 나눔도 쓴다). */
 export function straightScript(start: Vec, H: Vec, T: number, speed: number, lim: MotionLimits): Vec[] {

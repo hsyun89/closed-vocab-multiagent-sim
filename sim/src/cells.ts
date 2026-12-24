@@ -6,7 +6,7 @@
 // 사용법: node src/cells.ts [--bundle=v2] [--band=flat|matchup] [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--shared-constants=10,3,2] [--engage-assigned] [--seeds=300] [--seed-bases=7919,100000] [--jitter=0.1] [--held] [--formations=gun_2x2,...] [--step=3] [--concepts=Base,Power] [--handoff-accel=0.61] [--out=파일]
 //   --handoff-accel: 2026-12-15까지의 핸드오프 스크립트를 그 가속 계수로 쓴다 (N19와 N20의 숫자는 --handoff-accel=0.35 --gun-back=play_side로 다시 나온다). 주지 않으면 handoff.ts의 스크립트 (N21)
 //   --handoff=n21 --no-aim: N21의 핸드오프 스크립트와, 겨냥점을 모르는 볼캐리어 (N21의 숫자는 이 둘을 함께 주면 다시 나온다). --w-aim=2: 겨냥점 쪽 무게를 바꿔 본다 (진단용). --aim-cap, --aim-hole, --front-hold: N23의 후보 (run.ts의 ruleOverrides)
-//   --no-handoff-spread: 받는 자리의 퍼짐(N30에서 기본값)을 끈다. N22~N29의 숫자가 다시 나온다. --handoff-spread=all: 받아들이지 않은 후보 P4
+//   --no-handoff-spread: 받는 자리의 퍼짐(N30에서 기본값)을 끈다. N22~N29의 숫자가 다시 나온다. --handoff-spread=n30: N30의 표 (N30의 숫자가 다시 나온다), n30_all: 받아들이지 않은 후보 P4
 //   --gun-back=play_side: 샷건의 러닝백을 2026-12-15까지의 틀처럼 플레이 쪽 1.5야드에 세운다 (기본은 반대쪽 2.5야드. bundle.ts)
 //   --jitter: 시드마다 수비수의 자리를 좌우와 앞뒤로 그만큼(야드, 고른 분포)까지 흔든다. 손으로 적은 자리가 규칙의 창 끝이나 같은 거리에 정확히 얹혀 칸의 값이 부등호 하나에 갈리는 것을 막는다 (N14 측정 코드의 검수).
 //   --seed-bases: 시드 묶음을 여럿 돌려 합친다. 칸의 통과는 합친 비율로 정하고, 묶음마다의 실패 수도 낸다.

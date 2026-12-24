@@ -1,6 +1,6 @@
 // 블로킹을 보는 칸의 시험 (N34): 런의 종류 × 수비 × 대형의 칸마다 "그린 종류대로 막는가"를 본다. cells.ts의 칸의 표는 0야드 이하의 비율만 보아, 블록의 스킴을 뺀 엔진도 모두 통과한다 (N33).
 // 조건과 문턱은 docs/nodes/N34.md에 먼저 적었다: Z1, Z2(존의 흐름), G1(풀), G2(킥아웃), G3(다운 블록), C1(두 번째 풀러), L1(리드). 엔진은 공통 인터페이스로만 부르고 궤적만 본다.
-// 사용법: node src/blocks.ts [--shared] [--no-scheme] [--formations=gun_2x2,...] [--concepts=Power,...] [--blocks=Inside\ Zone] [--seeds=300] [--seed-bases=7919,100000,200000] [--jitter=0.1] [--out=파일]
+// 사용법: node src/blocks.ts [--shared] [--kick] [--no-scheme] [--formations=gun_2x2,...] [--concepts=Power,...] [--blocks=Inside\ Zone] [--seeds=300] [--seed-bases=7919,100000,200000] [--jitter=0.1] [--out=파일]
 //   --blocks: 고른 런을 다른 런의 블로킹으로 막게 한다 (겨냥점은 그대로). 시험이 그것을 잡는지 보는 대조군이다
 import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { loadLimits, type PlayerTrace } from "./sim.ts";
 import type { Vec } from "./types.ts";
 import { buildDefense, CONCEPTS, DEFENSE_BUNDLE_V2, FORMATIONS, runPlayOf, type DefenseSpec, type FormationName, type RunConcept } from "./bundle.ts";
 import { jittered } from "./cells.ts";
-import { lineEdges, ruleOverrides } from "./run.ts";
+import { lineEdges, ruleOverrides, schemeOverrides } from "./run.ts";
 import { spreadArg } from "./handoff.ts";
 import { defClass, snapArg, type RunPlayResult } from "./runplay.ts";
 
@@ -71,7 +71,7 @@ export function blockCells(engine: Engine, concepts: RunConcept[], defenses: Def
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/blocks.ts")) {
   const { loadRule, loadScheme } = await import("./measure.ts");
   const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), flag = (name: string) => process.argv.includes(`--${name}`);
-  const engine = ruleEngine({ runRule: { ...loadRule(arg("rule")), ...ruleOverrides() }, schemeRule: { ...loadScheme(arg("scheme")).rule, shared: flag("shared") }, schemeBlocking: !flag("no-scheme"), handoffSpread: spreadArg(), snapSpread: snapArg() });
+  const engine = ruleEngine({ runRule: { ...loadRule(arg("rule")), ...ruleOverrides() }, schemeRule: { ...loadScheme(arg("scheme")).rule, shared: flag("shared"), ...schemeOverrides() }, schemeBlocking: !flag("no-scheme"), handoffSpread: spreadArg(), snapSpread: snapArg() });
   const named = (n: string) => { const c = CONCEPTS.find((x) => x.name === n); if (!c) throw new Error(`런의 종류가 없음: ${n}`); return c; };
   const concepts = arg("concepts")?.split(",").map(named) ?? CONCEPTS.filter((c) => c.name !== "Base"), forms = (arg("formations")?.split(",") ?? FORMATIONS) as FormationName[];
   const cells = blockCells(engine, concepts, DEFENSE_BUNDLE_V2.filter((d) => !d.heldOut), forms, +(arg("seeds") ?? 300), (arg("seed-bases") ?? "7919,100000,200000").split(",").map(Number), +(arg("jitter") ?? 0.1), arg("blocks") ? named(arg("blocks")!) : undefined);

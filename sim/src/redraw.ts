@@ -11,7 +11,7 @@ import { opponentCodes } from "./defense.ts";
 import { rng } from "./protection.ts";
 import { resolveAlignments } from "./field.ts";
 import { loadLimits } from "./sim.ts";
-import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, ruleOverrides, simulateRun, type RunRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, ruleOverrides, schemeOverrides, simulateRun, type RunRule } from "./run.ts";
 import { runInputOf, snapArg, type RunPlayOptions, type SnapSpread } from "./runplay.ts";
 import { buildDefense, CONCEPTS, DEFENSE_BUNDLE_V2, FORMATIONS, runPlayOf } from "./bundle.ts";
 import { STEER } from "./coverage.ts";
@@ -31,7 +31,7 @@ export interface Drawing { n: number; mean: number; var: number; loss: number } 
 export function drawingsOf(play: Play, def: Play, cell: number, drawings: number, seeds: number, arm: Arm = "base", by = 0.1, snap?: SnapSpread, over: Partial<RunRule> = {}, shared = false): Drawing[] {
   const carrier = play.assignments.find((a) => a.task.kind === "carry")!.slot, rule = { ...DEFAULT_RUN_RULE, ...over, ...(arm === "fine" ? { turnStep: 2.5 } : {}) };
   STEER.noOvershoot = arm === "steer";
-  const opt: RunPlayOptions = { setup: SETUP, limits: LIMITS, runRule: rule, ...(shared ? { schemeRule: { ...DEFAULT_SCHEME_RULE, shared } } : {}), ...(arm === "no_spread" ? { handoffSpread: "none" as const } : {}), ...(snap ? { snapSpread: snap } : {}) };
+  const opt: RunPlayOptions = { setup: SETUP, limits: LIMITS, runRule: rule, schemeRule: { ...DEFAULT_SCHEME_RULE, shared, ...schemeOverrides() }, ...(arm === "no_spread" ? { handoffSpread: "none" as const } : {}), ...(snap ? { snapSpread: snap } : {}) };
   const ref = arm === "frozen" ? runInputOf(play, def, opt).input : undefined, planFrom = ref && { blockers: ref.blockers.map((b) => b.pos), defenders: ref.defenders.map((d) => d.pos) };
   return Array.from({ length: drawings }, (_, g) => {
     const r = rng((((cell + 1) * 1000003 + g) * 2654435761 + 31) >>> 0);

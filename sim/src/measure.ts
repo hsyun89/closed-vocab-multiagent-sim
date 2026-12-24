@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { ruleEngine } from "./engine.ts";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, NO_EDGE, type CarrierPolicy, type RunRule, type SchemeRule } from "./run.ts";
+import { spreadArg } from "./handoff.ts";
 import { policyOf } from "./carrier_learn.ts";
 import { root } from "./realroutes.ts";
 import { loadRunPlays, lossBlk, lossCar, lossDef, lossDefLate, olError, ownContact, ownShedRate, rolesOf, simBlockers, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
@@ -25,7 +26,7 @@ export function partMetrics(c: Candidate, plays: LabPlay[], wide: number): Recor
     tackle_rate_estimate: ownContact(plays, R.contact).tackleRate, contact_drag_estimate: ownContact(plays, R.contact).contactDrag, shed_rate_estimate: ownShedRate(plays, R.contact) };
 }
 export function measure(c: Candidate, opt: MeasureOptions): Measured {
-  const engine = ruleEngine({ name: c.name, runRule: c.runRule, schemeRule: c.schemeRule, schemeBlocking: c.schemeBlocking, carrierPolicy: c.carrierPolicy }), out: Measured = { name: c.name, checks: [] };
+  const engine = ruleEngine({ name: c.name, runRule: c.runRule, schemeRule: c.schemeRule, schemeBlocking: c.schemeBlocking, carrierPolicy: c.carrierPolicy, handoffSpread: spreadArg() }), out: Measured = { name: c.name, checks: [] };
   const plays = opt.every && opt.plays ? opt.plays.filter((_, i) => i % opt.every! === 0) : opt.plays;
   if (opt.what.includes("parts") && plays) out.parts = partMetrics(c, plays, opt.wide ?? 0);
   if (opt.what.includes("realism") && plays) { const m = runRealism(engine, plays, { wide: opt.wide ?? 0, seeds: opt.seeds ?? [1, 2, 3, 4] }); out.realism = m; out.checks.push(...realismChecks(m)); }

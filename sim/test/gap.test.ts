@@ -8,7 +8,7 @@ import { loadLimits } from "../src/sim.ts";
 import { clsOf, limOf } from "../src/run_lab.ts";
 import { limits } from "../src/realroutes.ts";
 import { aimOf, conceptRoles, ruleDefense, scriptCarrier, scriptCarrierV2, scriptCarrierV3, templateScene } from "../src/gap.ts";
-import { DEFAULT_HANDOFF, HANDOFF_SPREAD, handoffKindOf, handoffScript, handoffScriptN21, handoffSpot, handoffStateOf, MIN_HANDOFF_DEPTH, N21_HANDOFF, speedProfile } from "../src/handoff.ts";
+import { DEFAULT_HANDOFF, DEFAULT_HANDOFF_SPREAD, HANDOFF_SPREAD, handoffKindOf, handoffScript, handoffScriptN21, handoffSpot, handoffStateOf, MIN_HANDOFF_DEPTH, N21_HANDOFF, speedProfile } from "../src/handoff.ts";
 import { readFileSync } from "node:fs";
 
 const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url)));
@@ -111,6 +111,9 @@ test("칸의 방식의 입력은 좌우를 뒤집으면 거울상이다", () => 
 
 test("받는 상태의 퍼짐 (N30): 값은 params/run_handoff.json과 같고, 시드가 없으면 중앙값 그대로이며, 같은 시드는 같은 길, 좌우만의 후보는 시각과 깊이를 바꾸지 않는다", () => {
   const P = JSON.parse(readFileSync(fileURLToPath(new URL("../../params/run_handoff.json", import.meta.url)), "utf8")).state_spread, pick = (o: any) => ({ time: o.time, lateral: o.lateral, forward: o.forward, speed: o.speed });
+  assert.equal(DEFAULT_HANDOFF_SPREAD, P.default);
+  const play = runPlayOf(CONCEPTS[1], "singleback_te", 1), dp = buildDefense(DEFENSE_BUNDLE_V2[0], play, SETUP), hand = (seed?: number, handoffSpread?: "none") => { const c = runInputOf(play, dp, { setup: SETUP, limits: LIMITS, seed, handoffSpread } as any).input.carrierScript; return c[c.length - 1].x; };
+  assert.equal(hand(3, "none"), hand()); assert.notEqual(hand(3), hand()); assert.equal(hand(3), hand(3)); // 손으로 그린 런의 기본값이고, 끄면 중앙값
   assert.deepEqual(HANDOFF_SPREAD, { underCenter: pick(P.under_center), shotgun: pick(P.shotgun) });
   for (const [S, gun] of [[{ x: 0, y: -7 }, false], [{ x: -2.5, y: -5 }, true]] as const) {
     const A = { x: 2.4, y: 0 }, base = { shotgun: gun, lim: limits.S }, plain = handoffScript(S, A, 0, base), at = (spread: "lateral" | "all", seed?: number) => handoffScript(S, A, 0, { ...base, spread, seed });

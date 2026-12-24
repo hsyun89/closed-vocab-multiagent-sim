@@ -110,7 +110,8 @@
   "shotgun_label_within_1_5_of_ball": 3
  },
  "state_spread": {
-  "note": "받는 상태의 퍼짐 (N30. handoff.ts의 HANDOFF_SPREAD): 실제 − 규칙의 값의 분위 0, 10, …, 100%. 시각(초), 플레이의 방향으로 간 좌우 거리와 앞으로 간 거리(야드), 속도(yd/s)",
+  "default": "lateral",
+  "note": "받는 상태의 퍼짐 (N30. handoff.ts의 HANDOFF_SPREAD): 실제 − 규칙의 값의 분위 0, 10, …, 100%. 시각(초), 플레이의 방향으로 간 좌우 거리와 앞으로 간 거리(야드), 속도(yd/s). 손으로 그린 런은 시드마다 default의 것을 뽑는다 (lateral: 좌우만)",
   "under_center": {
    "n": 1136,
    "time": [

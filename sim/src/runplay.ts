@@ -6,7 +6,7 @@ import { POSITION_GROUP, type Frame, type PlayerTrace, type SimOptions, type Sim
 import { stepTowardVelocity } from "./coverage.ts";
 import { DEFAULT_RUN_RULE, simulateRun, type BlockRole, type CarrierPolicy, type DefClass, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
-import { DEFAULT_HANDOFF, handoffScript, handoffScriptN21, type SpreadKind } from "./handoff.ts";
+import { DEFAULT_HANDOFF, DEFAULT_HANDOFF_SPREAD, handoffScript, handoffScriptN21, type SpreadKind } from "./handoff.ts";
 
 export const defClass = (position: string): DefClass => { const g = POSITION_GROUP[position]; return g === "DL" || g === "EDGE" ? "front" : g === "LB" ? "lb" : "back"; };
 /** 2026-12-15까지의 스크립트(아래 legacyHandoffScript)가 쓰던 핸드오프의 시각. 지금의 스크립트는 handoff.ts가 백필드의 종류에 따라 정한다. */
@@ -26,7 +26,7 @@ export function legacyHandoffScript(start: Vec, aim: Vec, cl: SimOptions["limits
 
 /** schemeBlocking이 false면 블록의 스킴을 읽지 않는다: 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진과 비교할 때 쓴다). */
 export interface RunPlayOptions extends SimOptions { runRule?: RunRule; schemeRule?: SchemeRule; schemeBlocking?: boolean; seed?: number; carrierPolicy?: CarrierPolicy; /** 주면 2026-12-15까지의 스크립트를 그 가속 계수로 쓴다 (0.35가 예전의 기록된 값). 없으면 handoff.ts의 스크립트 */ handoffAccel?: number;
-  /** "n21"이면 N21의 스크립트를 쓴다 (그때의 숫자를 다시 내는 데만) */ handoff?: "n21"; /** true면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21까지의 엔진) */ noAim?: boolean; /** 받는 상태를 시드마다 퍼지게 한다 (N30의 후보. seed가 없으면 중앙값 그대로) */ handoffSpread?: SpreadKind }
+  /** "n21"이면 N21의 스크립트를 쓴다 (그때의 숫자를 다시 내는 데만) */ handoff?: "n21"; /** true면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21까지의 엔진) */ noAim?: boolean; /** 받는 상태를 시드마다 퍼지게 한다 (N30. 기본은 좌우만 "lateral", 끄려면 "none". seed가 없으면 중앙값 그대로) */ handoffSpread?: SpreadKind }
 
 const ZONE = new Set(["inside_zone", "outside_zone"]), GAP = new Set(["power", "counter"]);
 /**
@@ -86,7 +86,7 @@ export function runInputOf(play: Play, defense: Play, opt: RunPlayOptions) {
   const aim = rel(resolvePoint((carry.task as CarryTask).aimPoint, align, setup)), start = rel(align.get(cp.slot)!);
   // 쿼터백이 센터 밑에 있는가: 쿼터백이 없는 작전은 볼캐리어의 깊이로 본다 (N21까지의 가르는 선)
   const qb = play.formation.players.find((p) => p.position === "QB" && p.slot !== cp.slot), shotgun = qb ? rel(align.get(qb.slot)!).y < -DEFAULT_HANDOFF.qbUnderCenter : start.y > -6;
-  const script = opt.handoffAccel !== undefined ? legacyHandoffScript(start, aim, cl, rule, opt.handoffAccel) : opt.handoff === "n21" ? handoffScriptN21(start, aim, setup.ballX) : handoffScript(start, aim, setup.ballX, { shotgun, lim: cl, spread: opt.handoffSpread, seed: opt.seed });
+  const script = opt.handoffAccel !== undefined ? legacyHandoffScript(start, aim, cl, rule, opt.handoffAccel) : opt.handoff === "n21" ? handoffScriptN21(start, aim, setup.ballX) : handoffScript(start, aim, setup.ballX, { shotgun, lim: cl, spread: opt.handoffSpread ?? DEFAULT_HANDOFF_SPREAD, seed: opt.seed });
   // block 임무를 받은 선수만 막는다. 다른 임무를 받았거나 임무가 없는 선수는 제자리에 서 있는다
   const roles = blockRoles(play, align, setup, opt.schemeBlocking ?? true), blockers = play.formation.players.filter((p) => roles.has(p.slot)), idle = play.formation.players.filter((p) => p.slot !== cp.slot && !roles.has(p.slot));
   const input: RunInput = { carrierScript: script, carrierLim: cl,

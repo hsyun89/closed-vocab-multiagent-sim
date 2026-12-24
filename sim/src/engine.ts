@@ -35,7 +35,7 @@ export interface RuleEngineOptions extends Pick<PassPlayOptions, "manRule" | "zo
   handoffAccel?: number;
   /** "n21"이면 N21의 핸드오프 스크립트, noAim이면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21의 숫자를 다시 내는 데 쓴다) */
   handoff?: "n21"; noAim?: boolean;
-  /** 받는 상태를 시드마다 퍼지게 한다 (N30의 후보: lateral 좌우만, all 넷 모두) */
+  /** 받는 상태를 시드마다 퍼지게 한다 (N30: lateral 좌우만(기본값), all 넷 모두, none 끔) */
   handoffSpread?: SpreadKind;
 }
 /** 지금의 후보: 코치가 읽을 수 있는 규칙에 데이터로 값을 맞춘 엔진. 값을 주지 않으면 코드의 기본값(= params/)을 쓴다. */

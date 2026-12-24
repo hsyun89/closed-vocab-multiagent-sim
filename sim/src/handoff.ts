@@ -79,16 +79,18 @@ export function speedProfile(L: number, T: number, v: number, lim: MotionLimits)
   return { at: (t) => Math.min(L, t <= tc ? envDist(t, 1, lim) : d1 + w * (t - tc)), f: 1, wait: 0, speed: w, capped: false, cruise: true };
 }
 
-/** 받는 상태의 퍼짐 (N30의 후보): 실제 런의 "실제 − 규칙의 값"의 분위 열한 개(0, 10, …, 100%). 시각(초), 플레이의 방향으로 간 좌우 거리, 앞으로 간 거리, 속도. */
+/** 받는 상태의 퍼짐 (N30): 실제 런의 "실제 − 규칙의 값"의 분위 열한 개(0, 10, …, 100%). 시각(초), 플레이의 방향으로 간 좌우 거리, 앞으로 간 거리, 속도. */
 export interface HandoffSpread { time: number[]; lateral: number[]; forward: number[]; speed: number[] }
 /** params/run_handoff.json의 state_spread와 같은 값 (테스트가 묶어 둠). 맞추는 쪽 절반의 실제 런에서 쟀고 엔진을 돌려 고르지 않았다. */
 export const HANDOFF_SPREAD: { underCenter: HandoffSpread; shotgun: HandoffSpread } = {
   underCenter: { time: [-0.82, -0.2, -0.11, -0.06, -0.03, 0.01, 0.04, 0.07, 0.11, 0.17, 1.21], lateral: [-5.9, -1.99, -1.4, -0.93, -0.58, -0.28, 0.01, 0.31, 0.66, 1.27, 4.47], forward: [-6.74, -1.03, -0.56, -0.3, -0.09, 0.08, 0.26, 0.44, 0.63, 0.9, 2.76], speed: [-3.97, -1.02, -0.67, -0.39, -0.22, 0, 0.18, 0.42, 0.72, 1.03, 3.02] },
   shotgun: { time: [-0.73, -0.21, -0.12, -0.1, -0.02, 0, 0, 0.09, 0.1, 0.2, 1.22], lateral: [-10.83, -1.13, -0.75, -0.44, -0.22, -0.05, 0.1, 0.36, 0.57, 0.87, 5.75], forward: [-1.92, -0.93, -0.7, -0.47, -0.26, -0.07, 0.09, 0.21, 0.43, 0.72, 2.15], speed: [-4.17, -1.53, -0.89, -0.45, -0.2, -0.02, 0.17, 0.39, 0.68, 1.2, 3.22] } };
-/** lateral: 좌우만 (후보 P1). all: 넷 모두 (후보 P4). */
-export type SpreadKind = "lateral" | "all";
-/** 명령줄의 --handoff-spread=lateral|all. */
-export const spreadArg = (argv: string[] = process.argv): SpreadKind | undefined => { const v = argv.find((a) => a.startsWith("--handoff-spread="))?.slice(17); if (v !== undefined && v !== "lateral" && v !== "all") throw new Error(`--handoff-spread는 lateral이나 all: ${v}`); return v; };
+/** lateral: 좌우만 (N30의 P1. 기본값). all: 넷 모두 따로 뽑음 (P4. 받아들이지 않음). none: 퍼짐 없음 (N22~N29의 숫자). */
+export type SpreadKind = "lateral" | "all" | "none";
+/** 손으로 그린 런의 기본값 (N30). params/run_handoff.json의 state_spread.default와 같다. */
+export const DEFAULT_HANDOFF_SPREAD: SpreadKind = "lateral";
+/** 명령줄에서: --no-handoff-spread(퍼짐을 끔. N22~N29의 숫자가 다시 나온다), --handoff-spread=lateral|all|none. 없으면 undefined(기본값). */
+export const spreadArg = (argv: string[] = process.argv): SpreadKind | undefined => { if (argv.includes("--no-handoff-spread")) return "none"; const v = argv.find((a) => a.startsWith("--handoff-spread="))?.slice(17); if (v !== undefined && v !== "lateral" && v !== "all" && v !== "none") throw new Error(`--handoff-spread는 lateral, all, none: ${v}`); return v; };
 
 /** spread와 seed를 함께 주면 받는 상태를 시드마다 퍼지게 한다. 난수는 엔진의 것과 다른 줄기라 같은 시드의 블록과 태클의 주사위는 그대로다. */
 export interface HandoffOptions { shotgun: boolean; lim: MotionLimits; spread?: SpreadKind; seed?: number }
@@ -100,7 +102,7 @@ export interface HandoffOptions { shotgun: boolean; lim: MotionLimits; spread?: 
 export function handoffScript(start: Vec, aim: Vec, ballX: number, opt: HandoffOptions, rule: HandoffRule = DEFAULT_HANDOFF): Vec[] {
   const st = handoffStateOf(start, aim, ballX, opt.shotgun, rule);
   const H = handoffSpot(start, aim, st);
-  if (!opt.spread || opt.seed === undefined) return straightScript(start, H, st.time, st.speed, opt.lim);
+  if (!opt.spread || opt.spread === "none" || opt.seed === undefined) return straightScript(start, H, st.time, st.speed, opt.lim);
   const r = rng((opt.seed * 2654435761 + 54321) >>> 0), u = [r(), r(), r(), r()], q = opt.shotgun ? HANDOFF_SPREAD.shotgun : HANDOFF_SPREAD.underCenter, all = opt.spread === "all";
   H.x += playDirOf(start, aim, ballX) * quantileDraw(q.lateral, u[0]);
   if (all) H.y = start.y + Math.min(H.y - start.y + quantileDraw(q.forward, u[1]), Math.max(0, -start.y - MIN_HANDOFF_DEPTH));

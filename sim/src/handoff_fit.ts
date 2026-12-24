@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadRunPlays, wideZoneFlow, GROUP } from "./run_lab.ts";
 import { conceptOf } from "./gap.ts";
-import { DEFAULT_HANDOFF, handoffSpot, handoffStateOf, N21_HANDOFF } from "./handoff.ts";
+import { DEFAULT_HANDOFF, DEFAULT_HANDOFF_SPREAD, handoffSpot, handoffStateOf, N21_HANDOFF } from "./handoff.ts";
 
 const PARAMS = fileURLToPath(new URL("../../params/run_handoff.json", import.meta.url));
 const q = (a: number[], f: number) => { const s = [...a].sort((x, y) => x - y), i = f * (s.length - 1), lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo); }, r2 = (x: number) => +x.toFixed(2);
@@ -46,7 +46,7 @@ const out = { source: "data/derived/run_samples.json (2017 시즌 러닝백의 �
     { name: "pistol", n: pistol.length, side: 0, time: +med(pistol.map((x) => x.time)).toFixed(1), forward: r2(med(pistol.map((x) => x.forward))), lateralShare: share(pistol), speed: r2(med(pistol.map((x) => x.speed))), spread: spread(pistol) },
     { name: "play_side", n: playSide.length, side: r2(med(playSide.map((x) => x.x0))), time: +med(playSide.map((x) => x.time)).toFixed(1), forward: r2(med(playSide.map((x) => x.along))), lateralShare: r2(med(playSide.map((x) => x.along)) / -med(playSide.map((x) => x.start))), speed: r2(med(playSide.map((x) => x.speed))), spread: spread(playSide) }],
   depth_rule_mismatch: { under_center_label_but_shallower_than_6: under.filter((r) => r.start > SPLIT).length, shotgun_or_pistol_label_but_deeper_than_6: rows.filter((r) => GUN.has(r.form) && r.start <= SPLIT).length, shotgun_label_within_1_5_of_ball: rows.filter((r) => r.form === "SHOTGUN" && Math.abs(r.x0) < 1.5).length },
-  state_spread: { note: "받는 상태의 퍼짐 (N30. handoff.ts의 HANDOFF_SPREAD): 실제 − 규칙의 값의 분위 0, 10, …, 100%. 시각(초), 플레이의 방향으로 간 좌우 거리와 앞으로 간 거리(야드), 속도(yd/s)", under_center: stateSpread(under, false), shotgun: stateSpread(rows.filter((r) => GUN.has(r.form)), true) },
+  state_spread: { default: DEFAULT_HANDOFF_SPREAD, note: "받는 상태의 퍼짐 (N30. handoff.ts의 HANDOFF_SPREAD): 실제 − 규칙의 값의 분위 0, 10, …, 100%. 시각(초), 플레이의 방향으로 간 좌우 거리와 앞으로 간 거리(야드), 속도(yd/s). 손으로 그린 런은 시드마다 default의 것을 뽑는다 (lateral: 좌우만)", under_center: stateSpread(under, false), shotgun: stateSpread(rows.filter((r) => GUN.has(r.form)), true) },
   n21 };
 console.log(JSON.stringify(out, null, 1));
 if (process.argv.includes("--write")) writeFileSync(PARAMS, JSON.stringify(out, null, 1) + "\n");

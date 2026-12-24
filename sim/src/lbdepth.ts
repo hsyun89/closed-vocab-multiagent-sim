@@ -1,7 +1,7 @@
 // 라인배커가 버티는 깊이 (연구 그래프의 N38). data/derived/run_samples.json이 있어야 한다. 맞추는 절반만 본다.
 //   M1: 라인 뒤에 선 라인배커(스냅 깊이 2.2~7야드, 라인의 끝이 아님)를 실제와, 추격 규칙만으로 움직인 것(볼캐리어는 실제로 간 길, 블로커 없음)에서 견준다. 실제에서 블로커와 처음 붙기 전까지.
 //       값도 여기서 잰다: 후보 D의 h, Q의 분위 열한 개, R의 r과 T
-//   --first: 22명을 모두 돌린 L0에서 첫 접촉이 라인 뒤인 런의 비율과, 그 접촉을 한 수비수의 종류 (볼캐리어에게 가장 가까운 수비수. N36의 결과 3과 같은 자)
+//   --first: 22명을 모두 돌린 L0에서 첫 접촉이 라인 뒤인 런의 비율과, 그 접촉을 한 수비수의 종류 (볼캐리어에게 가장 가까운 수비수. N36의 결과 3과 같은 정의이고, 런의 묶음과 시드는 aim_check.ts의 L0와 같아 숫자가 조금 다르다)
 // 사용법: node src/lbdepth.ts [--lb-hold=2.4 등 run.ts의 ruleOverrides의 인자]   /   node src/lbdepth.ts --first [--seeds=2] [인자]
 import { loadRunPlays, simDefenders, wideZoneFlow } from "./run_lab.ts";
 import { DEFAULT_RUN_RULE, EDGE_SNAP_DEPTH, lineEdges, ruleOverrides, simulateRun, type DefClass } from "./run.ts";

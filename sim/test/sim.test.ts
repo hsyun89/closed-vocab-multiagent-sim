@@ -613,3 +613,14 @@ test("작전 형식: 예제 Counter와 Iso는 칸의 표가 만드는 작전과 
   const c3 = ex("defense_cover3");
   for (const p of [counter, iso]) { const r = simulateRunPlay(p, c3, { setup, duration: 12, limits, seed: 5 }); assert.ok(Number.isFinite(r.gain), `${p.name}: 끝까지 돈다`); }
 });
+
+// ---- 라인의 끝의 수비수 (N29에서 기본값) ----
+import { NO_EDGE, ruleOverrides } from "../src/run.ts";
+test("라인의 끝의 규칙: 1.7초까지 거리를 두고 그 뒤에 들어가며, --no-edge로 끄면 예전처럼 곧장 쫓는다", () => {
+  const lim = { vMax: 8, a0: 7, v0: 11, dMax: 6, aLat: 6 };
+  const gapAt = (rule: typeof DEFAULT_RUN_RULE, until: number) => { const d: RunDefender = { pos: { x: 5, y: 1 }, vel: { x: 0, y: 0 }, lim, cls: "front", edge: true }, c = { pos: { x: 0, y: -4 }, vel: { x: 0.5, y: 0 }, lim };
+    for (let t = 0.02; t <= until; t += 0.02) { c.pos.x += 0.01; stepRunDefender(d, t, c, [], rule, 0.02); } return Math.hypot(d.pos.x - c.pos.x, d.pos.y - c.pos.y); };
+  const off = { ...DEFAULT_RUN_RULE, ...ruleOverrides(["--no-edge"]) };
+  assert.ok(gapAt(DEFAULT_RUN_RULE, 1.6) > 3, "버티는 동안 거리를 둔다"); assert.ok(gapAt(off, 1.6) < gapAt(DEFAULT_RUN_RULE, 1.6) - 0.5, "끄면 더 가까이 쫓는다"); assert.ok(gapAt(DEFAULT_RUN_RULE, 2.8) < 2, "1.7초 뒤에는 들어간다");
+  assert.deepEqual(ruleOverrides(["--no-edge", "--edge-contain=2.94"]), { ...NO_EDGE, edgeContain: 2.94 }, "--no-edge와 함께 준 인자는 살아 있다");
+});

@@ -4,7 +4,7 @@
 // 사용법: node src/scheme_fit.ts [--eval] [--split=game] [--out=파일]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
-import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, type RunRule, type SchemeRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, NO_EDGE, type RunRule, type SchemeRule } from "./run.ts";
 import { mean, quantile, root } from "./realroutes.ts";
 import { dist, groupOf, lineOf as lineOfPlay, loadRunPlays, rolesOf, simBlockers as simBlockersWith, wideZoneFlow, type LabPlay, type Split } from "./run_lab.ts";
 
@@ -36,7 +36,7 @@ const template = (pl: Play) => { const line = lineOf(pl), dir = Math.sign(pl.lab
 const argv = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const fileArg = (name: string, fallback: string) => (argv(name) ? new URL(argv(name)!, `file://${process.cwd()}/`) : new URL(fallback, root));
 const SAVED = fileArg("start", "params/run_scheme.json"), OUT = fileArg("out", "params/run_scheme.json"); // --start=파일: 시작 값, --out=파일: 결과를 쓸 곳, --run-rule=파일: 런 규칙(standoff, blockGain)을 읽을 곳
-const runRule: RunRule = { ...DEFAULT_RUN_RULE, ...JSON.parse(readFileSync(fileArg("run-rule", "params/run_play.json"), "utf8")).rule };
+const runRule: RunRule = { ...DEFAULT_RUN_RULE, ...JSON.parse(readFileSync(fileArg("run-rule", "params/run_play.json"), "utf8")).rule, ...(process.argv.includes("--no-edge") ? NO_EDGE : {}) };
 let sr: SchemeRule = { ...DEFAULT_SCHEME_RULE, ...(existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, "utf8")).rule : {}) };
 const grid = (lo: number, hi: number, step: number) => { const o: number[] = []; for (let x = lo; x <= hi + 1e-9; x += step) o.push(+x.toFixed(3)); return o; };
 const loss = (r: SchemeRule, set: Play[], only: string[]) => mean(set.filter((pl) => only.includes(group(pl))).flatMap((pl) => { const P = simBlockers(pl, runRule, r, true); return lineOf(pl).map((i) => errPath(P[i], pl.off[i].p)); }));

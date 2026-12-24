@@ -8,15 +8,15 @@
   },
   "R2": {
    "pass": true,
-   "measured": "넘는 지점 중앙값이 5.6야드 오른쪽으로"
+   "measured": "넘는 지점 중앙값이 3.2야드 오른쪽으로"
   },
   "R3": {
    "pass": false,
-   "measured": "1.0초 뒤 오른쪽 이동: Outside Zone 1.0 / 1.7 / 1.9 / 1.1 / 1.8 (LT~RT), 평균이 Inside Zone보다 0.4야드 큼"
+   "measured": "1.0초 뒤 오른쪽 이동: Outside Zone 0.9 / 1.4 / 1.8 / 1.0 / 1.6 (LT~RT), 평균이 Inside Zone보다 0.5야드 큼"
   },
   "R4": {
    "pass": true,
-   "measured": "넘는 지점 중앙값이 2.2야드 바깥"
+   "measured": "넘는 지점 중앙값이 3.6야드 바깥"
   },
   "R5": {
    "pass": false,
@@ -24,27 +24,27 @@
   },
   "R6": {
    "pass": true,
-   "measured": "2.0초까지 이어진 플레이 707개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
+   "measured": "2.0초까지 이어진 플레이 982개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
   },
   "R7": {
    "pass": true,
-   "measured": "RE에 가장 가까운 블로커가 LG인 시드 93%"
+   "measured": "RE에 가장 가까운 블로커가 LG인 시드 98%"
   },
   "R8": {
    "pass": true,
-   "measured": "넘는 지점 중앙값 +4.3야드"
+   "measured": "넘는 지점 중앙값 +4.2야드"
   },
   "R9": {
-   "pass": true,
-   "measured": "평균 야드가 0.8야드 줄어듦"
+   "pass": false,
+   "measured": "평균 야드가 0.2야드 줄어듦"
   },
   "R10": {
    "pass": true,
-   "measured": "평균 5.9야드, 10야드 이상 13%"
+   "measured": "평균 5.0야드, 10야드 이상 14%"
   },
   "R11": {
    "pass": false,
-   "measured": "평균 야드가 -0.5야드 줄어듦"
+   "measured": "평균 야드가 -0.4야드 줄어듦"
   },
   "P1": {
    "pass": true,
@@ -111,30 +111,30 @@
    "measured": "Z 0%, 던지는 시각 평균 2.02초"
   },
   "X1": {
-   "pass": false,
-   "measured": "0야드 이하: Cover 3 18%, Cover 2 35%, Cover 1 18%"
+   "pass": true,
+   "measured": "0야드 이하: Cover 3 16%, Cover 2 10%, Cover 1 11%"
   },
   "X2": {
-   "pass": false,
-   "measured": "0야드 이하: Cover 3 24%, Cover 2 46%, Cover 1 62%"
+   "pass": true,
+   "measured": "0야드 이하: Cover 3 13%, Cover 2 18%, Cover 1 15%"
   },
   "X3": {
-   "pass": false,
-   "measured": "0야드 이하: Cover 3 42%, Cover 2 17%, Cover 1 38%"
+   "pass": true,
+   "measured": "0야드 이하: Cover 3 19%, Cover 2 11%, Cover 1 10%"
   }
  },
  "tests_passed": {
-  "intent": "17 / 27",
-  "post_hoc": "0 / 3"
+  "intent": "16 / 27",
+  "post_hoc": "3 / 3"
  },
  "parts": {
   "n_held_out": 1789,
   "defenders": {
-   "rule": 1.829,
+   "rule": 1.84,
    "standing_still": 2.827,
-   "front": 1.506,
-   "lb": 1.682,
-   "back": 2.178
+   "front": 1.521,
+   "lb": 1.702,
+   "back": 2.179
   },
   "blockers_nearest_defender": {
    "rule": 2.032,
@@ -155,39 +155,39 @@
   "checks": {
    "S1": {
     "pass": true,
-    "measured": "평균 야드 3.98 (실제 4.22)"
+    "measured": "평균 야드 4.07 (실제 4.22)"
    },
    "S2": {
     "pass": true,
-    "measured": "야드 분위수 -1.04 / 0.56 / 2.84 / 6.1 / 10.27 (실제 -0.93 / 1.06 / 3.24 / 5.88 / 9.72)"
+    "measured": "야드 분위수 -0.93 / 0.66 / 2.97 / 6.2 / 10.32 (실제 -0.93 / 1.06 / 3.24 / 5.88 / 9.72)"
    },
    "S3": {
     "pass": true,
-    "measured": "0야드 이하 0.19 (실제 0.16)"
+    "measured": "0야드 이하 0.181 (실제 0.16)"
    },
    "S4": {
     "pass": true,
-    "measured": "10야드 이상 0.106 (실제 0.094)"
+    "measured": "10야드 이상 0.108 (실제 0.094)"
    },
    "S5": {
     "pass": false,
-    "measured": "첫 접촉 시각 2 / 2.26 / 2.74 / 3.44 / 4.68 (실제 2.1 / 2.3 / 2.7 / 3.3 / 4.1), 깊이 -2.4 / -1.21 / 0.42 / 3.01 / 7.09 (실제 -2.06 / -0.78 / 0.75 / 2.46 / 5.14)"
+    "measured": "첫 접촉 시각 2.04 / 2.32 / 2.82 / 3.54 / 4.9 (실제 2.1 / 2.3 / 2.7 / 3.3 / 4.1), 깊이 -2.21 / -1.06 / 0.58 / 3.21 / 7.28 (실제 -2.06 / -0.78 / 0.75 / 2.46 / 5.14)"
    },
    "S6": {
     "pass": false,
-    "measured": "플레이 길이 2.62 / 3.18 / 4.02 / 5.14 / 6.42 (실제 3.1 / 3.6 / 4.2 / 4.9 / 5.8)"
+    "measured": "플레이 길이 2.66 / 3.22 / 4.06 / 5.2 / 6.46 (실제 3.1 / 3.6 / 4.2 / 4.9 / 5.8)"
    },
    "S7": {
     "pass": false,
-    "measured": "넘는 지점의 오차 3.53 (핸드오프 때 방향으로 직진 3.33)"
+    "measured": "넘는 지점의 오차 3.56 (핸드오프 때 방향으로 직진 3.33)"
    },
    "S8": {
     "pass": false,
-    "measured": "플레이별 야드의 상관: 15야드에서 자르면 0.085, 순위 0.107"
+    "measured": "플레이별 야드의 상관: 15야드에서 자르면 0.095, 순위 0.107"
    },
    "S9": {
     "pass": false,
-    "measured": "22명을 모두 돌린 위치 오차(기준선): line 1.757 (2.825), other_blockers 3.017 (3.69), front 1.886 (2.618), lb 2.025 (3.035), back 2.496 (2.847), carrier 1.869 (1.657)"
+    "measured": "22명을 모두 돌린 위치 오차(기준선): line 1.757 (2.825), other_blockers 3.017 (3.69), front 1.889 (2.618), lb 2.026 (3.035), back 2.49 (2.847), carrier 1.822 (1.657)"
    }
   },
   "full_play": {
@@ -200,24 +200,24 @@
      9.72
     ],
     "sim": [
-     -1.04,
-     0.56,
-     2.84,
-     6.1,
-     10.27
+     -0.93,
+     0.66,
+     2.97,
+     6.2,
+     10.32
     ]
    },
    "gain_mean": {
     "real": 4.22,
-    "sim": 3.98
+    "sim": 4.07
    },
    "loss_or_zero": {
     "real": 0.16,
-    "sim": 0.19
+    "sim": 0.181
    },
    "ten_plus": {
     "real": 0.094,
-    "sim": 0.106
+    "sim": 0.108
    },
    "twenty_plus": {
     "real": 0.021,
@@ -232,11 +232,11 @@
      4.1
     ],
     "sim": [
-     2,
-     2.26,
-     2.74,
-     3.44,
-     4.68
+     2.04,
+     2.32,
+     2.82,
+     3.54,
+     4.9
     ]
    },
    "first_contact_depth": {
@@ -248,11 +248,11 @@
      5.14
     ],
     "sim": [
-     -2.4,
-     -1.21,
-     0.42,
-     3.01,
-     7.09
+     -2.21,
+     -1.06,
+     0.58,
+     3.21,
+     7.28
     ]
    },
    "play_duration": {
@@ -264,11 +264,11 @@
      5.8
     ],
     "sim": [
-     2.62,
-     3.18,
-     4.02,
-     5.14,
-     6.42
+     2.66,
+     3.22,
+     4.06,
+     5.2,
+     6.46
     ]
    },
    "crossing_point": {
@@ -280,21 +280,21 @@
      14.58
     ],
     "error": {
-     "sim": 3.53,
+     "sim": 3.56,
      "straight_from_handoff": 3.33,
      "always_at_ball": 6
     },
     "corr": {
-     "sim": 0.794,
+     "sim": 0.8,
      "straight_from_handoff": 0.805
     },
     "same_side": {
-     "sim": 0.925,
+     "sim": 0.924,
      "straight_from_handoff": 0.927
     }
    },
-   "per_play_gain_corr": 0.045,
-   "per_play_gain_corr_capped_at_15": 0.085,
+   "per_play_gain_corr": 0.059,
+   "per_play_gain_corr_capped_at_15": 0.095,
    "per_play_gain_rank_corr": 0.107
   },
   "trajectories": {
@@ -307,19 +307,19 @@
     "baseline": 3.69
    },
    "front": {
-    "sim": 1.886,
+    "sim": 1.889,
     "baseline": 2.618
    },
    "lb": {
-    "sim": 2.025,
+    "sim": 2.026,
     "baseline": 3.035
    },
    "back": {
-    "sim": 2.496,
+    "sim": 2.49,
     "baseline": 2.847
    },
    "carrier": {
-    "sim": 1.869,
+    "sim": 1.822,
     "baseline": 1.657
    }
   }

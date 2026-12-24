@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Play, Vec } from "./types.ts";
 import { clsOf, GROUP, groupOf, limOf, lineOf, loadRunPlays, rolesOf, wideZoneFlow, type LabPlay } from "./run_lab.ts";
-import { DEFAULT_RUN_RULE, simulateRun, type BlockRole, type RunInput, type RunRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, NO_EDGE, simulateRun, type BlockRole, type RunInput, type RunRule } from "./run.ts";
 import { limits, mean, quantile } from "./realroutes.ts";
 import { rng } from "./protection.ts";
 import { HANDOFF_ACCEL, legacyHandoffScript } from "./runplay.ts";
@@ -58,6 +58,7 @@ export function aimOf(sc: Scene, c: RunConcept, dir: number): Vec {
   return { x: anchor.p.x + c.aim.dx * dir, y: anchor.p.y };
 }
 /** 2026-12-15까지의 칸의 방식의 볼캐리어: 제자리에서 출발해 겨냥점으로 HANDOFF_TIME 동안 달린다 (runplay.ts의 legacyHandoffScript. N20의 숫자는 이것으로 쟀다). */
+const RULE: RunRule = { ...DEFAULT_RUN_RULE, ...(process.argv.includes("--no-edge") ? NO_EDGE : {}) }; // --no-edge: N28까지의 규칙으로
 export const scriptCarrier = (sc: Scene, c: RunConcept, dir: number, rule: RunRule = DEFAULT_RUN_RULE, accel = HANDOFF_ACCEL): Vec[] => legacyHandoffScript(sc.carrier, aimOf(sc, c, dir), limits.S, rule, accel);
 /** N21의 칸의 방식의 볼캐리어 (handoff.ts의 handoffScriptN21). */
 export const scriptCarrierV2 = (sc: Scene, c: RunConcept, dir: number): Vec[] => handoffScriptN21(sc.carrier, aimOf(sc, c, dir), 0);
@@ -166,7 +167,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/gap.ts")) {
   const last = VARIANTS[VARIANTS.length - 1], l3 = VARIANTS.find((v) => v.name.startsWith("L3"))!;
   // 견주는 묶음 셋: 모든 검증용 런(L0만), 표시와 수비가 있는 런(L0~L3), 그 가운데 대형까지 맞는 런(모두)
   const idx = held.map((_, k) => k), inL3 = idx.filter((k) => inputOf(held[k], l3, wide)), inL4 = inL3.filter((k) => inputOf(held[k], last, wide));
-  const run = (v: Variant, ks: number[]) => { const rs = seeds.flatMap((sd) => ks.map((k) => { const pl = held[k], inp = inputOf(pl, v, wide)!, r = simulateRun(inp, DEFAULT_RUN_RULE, 12, rng(sd * 100003 + k)), hand = inp.carrierScript.length - 1;
+  const run = (v: Variant, ks: number[]) => { const rs = seeds.flatMap((sd) => ks.map((k) => { const pl = held[k], inp = inputOf(pl, v, wide)!, r = simulateRun(inp, RULE, 12, rng(sd * 100003 + k)), hand = inp.carrierScript.length - 1;
       let cross = NaN; for (let i = 1; i < r.carrier.length; i++) if (r.carrier[i].y >= 0) { cross = i / 10; break; }
       const m = matchupOf(inp.blockers.map((b, i) => ({ x: b.pos.x, y: b.pos.y, ol: GROUP[(v.offense === "template" ? templateScene(templateOf(pl)!, -pl.s.left) : realScene(pl)).off[i].pos] === "OL" })), inp.defenders.map((d) => ({ x: d.pos.x, y: d.pos.y })))?.m ?? NaN;
       return { k, gain: r.gain, cross, contactY: r.contactY, contactT: r.contactTime, handY: inp.carrierScript[hand].y, hand: hand / 10, handV: Math.hypot(inp.carrierScript[hand].x - inp.carrierScript[hand - 1].x, inp.carrierScript[hand].y - inp.carrierScript[hand - 1].y) / 0.1, handD: arcOf(inp.carrierScript)[hand], m, concept: conceptOf(pl, wide)!.concept.name, gun: pl.car[0].y > -6, spec: specOf(pl)?.id ?? "", formation: templateOf(pl)?.name ?? "", strongSide: v.offense === "template" ? conceptOf(pl, wide)!.dir === templateOf(pl)!.strong : undefined }; }));
@@ -188,7 +189,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/gap.ts")) {
     console.log(`\n${s.name}: 런 ${s.ks.length}개. 실제 평균 ${real(s.ks).gain_mean}야드, 0야드 이하 ${(100 * real(s.ks).loss_or_zero).toFixed(1)}%`);
     console.log("| 방식 | 평균 야드 | 0야드 이하 | 10야드 이상 | 스크리미지 라인을 넘는 시각(중앙값) | 못 넘음 | 첫 접촉의 깊이 | 핸드오프 때 깊이, 속도, 간 거리 | 매치업 평균 | L0와의 차 (± 표준오차) | 사다리의 앞 단과의 차 |\n|---|---|---|---|---|---|---|---|---|---|---|");
     const rows: any[] = s.vs.map((v) => (s.name === "모든 검증용 런" ? (() => { // 표시가 없는 런도 넣어 measure.ts의 값과 견준다
-      const rs = seeds.flatMap((sd) => s.ks.map((k) => { const pl = held[k], roles = rolesOf(pl, { scheme: true, wide }); return simulateRun({ carrierScript: pl.car.slice(0, pl.s.handoff + 1), carrierLim: limits.S, blockers: pl.off.map((o, i) => ({ pos: o.p[0], lim: o.lim, role: roles[i] })), defenders: pl.def.map((d) => ({ pos: d.p[0], lim: d.lim, cls: d.cls })), goalY: pl.s.to_goal, xMin: pl.s.left, xMax: pl.s.right }, DEFAULT_RUN_RULE, 12, rng(sd * 100003 + k)).gain; }));
+      const rs = seeds.flatMap((sd) => s.ks.map((k) => { const pl = held[k], roles = rolesOf(pl, { scheme: true, wide }); return simulateRun({ carrierScript: pl.car.slice(0, pl.s.handoff + 1), carrierLim: limits.S, blockers: pl.off.map((o, i) => ({ pos: o.p[0], lim: o.lim, role: roles[i] })), defenders: pl.def.map((d) => ({ pos: d.p[0], lim: d.lim, cls: d.cls })), goalY: pl.s.to_goal, xMin: pl.s.left, xMax: pl.s.right }, RULE, 12, rng(sd * 100003 + k)).gain; }));
       return { name: v.name, n_plays: s.ks.length, gain_mean: +mean(rs).toFixed(2), loss_or_zero: +(rs.filter((x) => x <= 0).length / rs.length).toFixed(3), ten_plus: +(rs.filter((x) => x >= 10).length / rs.length).toFixed(3) } as any; })() : run(v, s.ks)));
     // L0와의 짝지은 차 (같은 런, 같은 시드)와 그 표준오차 (런 사이의 흩어짐에서)
     const paired = (a: number[], b: number[]) => { const d = a.map((x, i) => x - b[i]), mu = mean(d), sd = Math.sqrt(mean(d.map((x) => (x - mu) ** 2))); return { diff: +mu.toFixed(4), se: +(sd / Math.sqrt(d.length)).toFixed(4) }; };

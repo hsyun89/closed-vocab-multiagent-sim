@@ -32,7 +32,10 @@
   "blockGain": 2,
   "tackleRadius": 1.2,
   "contactDrag": 0.4,
-  "tackleRate": 0.7
+  "tackleRate": 0.7,
+  "edgeStandoff": 3.83,
+  "edgeOne": true,
+  "edgeGo": 1.7
  },
  "n_fit": 1789,
  "n_held_out": 1789,
@@ -149,5 +152,6 @@
    "per_play_gain_rank_corr": 0.107
   }
  },
+  "edge": {"note": "rule의 edgeStandoff(야드), edgeOne, edgeGo(초)는 라인의 끝의 수비수 한 명이 1.7초까지 볼캐리어와 3.83야드를 두고 그 뒤에 들어가는 규칙이다 (연구 그래프의 N26의 W, N29에서 기본값으로). 맞춘 값이 아니라 맞추는 절반의 실제 궤적(막히지 않은 끝 66런)에서 잰 값이다. 위의 held_out은 이 규칙을 넣기 전의 숫자다 (넣은 뒤의 숫자는 params/regress.json). 끄려면 --no-edge."},
   "aim": {"note": "엔진의 볼캐리어가 공을 받은 뒤 작전의 겨냥점을 쓰는 항 (연구 그래프의 N22). 맞춘 값이 아니라 맞추는 절반의 실제 런과 의도 시험을 보고 고른 값이다. 고르는 규칙을 정확한 값에 적용하면 무게 0.5가 나온다 (검수가 찾음).", "kind": "miss", "weight": 1}
 }

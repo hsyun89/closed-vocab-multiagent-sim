@@ -1,18 +1,18 @@
 // 끝의 수비수의 움직임이 실제에서 어디서 멀어지는가 (연구 그래프의 N27). 맞추는 절반만. data/derived/run_samples.json이 있어야 한다.
-// 수비수만 엔진으로 움직이고 나머지는 실제 궤적 (run_lab.ts의 simDefenders). 지금의 규칙(DEFAULT_RUN_RULE)과 명령줄로 준 규칙(run.ts의 ruleOverrides)을 견준다.
+// 수비수만 엔진으로 움직이고 나머지는 실제 궤적 (run_lab.ts의 simDefenders). 지금의 규칙(N28까지의 기본값. DEFAULT_RUN_RULE + NO_EDGE)과 명령줄로 준 규칙(run.ts의 ruleOverrides)을 견준다.
 //   G0: front의 부품의 지표(반올림 전)와, 경기 단위 부트스트랩(1,000번, 시드 고정)으로 낸 (주어진 규칙 − 지금의 규칙)의 짝지은 표준오차. front 전체와 lineEdges의 끝만
 //   G1: lineEdges의 끝(front)마다 0.5초 칸의 실제와의 거리, 속도(실제, 엔진), 깊이의 차(엔진 − 실제), 볼캐리어까지의 거리의 차(엔진 − 실제)
 //   G2: 막히지 않은 끝(1.3초까지 어느 공격수와도 1.2야드 안에 들지 않음)이 1.7초부터 접촉이나 2.3초까지, 볼캐리어가 라인 뒤에 있는 동안 낸 속도 / 최고 속도의 중앙값 q
 // 사용법: node src/edge_path.ts [run.ts의 규칙 인자, 예: --edge-standoff=3.83 --edge-one --edge-go=1.7] [--out=파일]
 import { writeFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
-import { DEFAULT_RUN_RULE, lineEdges, ruleOverrides } from "./run.ts";
+import { DEFAULT_RUN_RULE, NO_EDGE, lineEdges, ruleOverrides } from "./run.ts";
 import { errPaths, loadRunPlays, simDefenders } from "./run_lab.ts";
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const d2 = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y), at = <T>(p: T[], k: number) => p[Math.min(k, p.length - 1)];
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / (a.length || 1), med = (a: number[]) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
-const base = DEFAULT_RUN_RULE, over = ruleOverrides(), cand = { ...DEFAULT_RUN_RULE, ...over };
+const base = { ...DEFAULT_RUN_RULE, ...NO_EDGE }, over = ruleOverrides(), cand = { ...base, ...over };
 const fit = loadRunPlays("game").filter((p) => !p.heldOut);
 const BINS = ["0~0.5", "0.5~1.0", "1.0~1.5", "1.5~2.0", "2.0~"], bin = (k: number) => Math.min(4, Math.floor(k / 5));
 type G = { all0: number[]; all1: number[]; edge0: number[]; edge1: number[] };

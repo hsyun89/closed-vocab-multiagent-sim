@@ -2,11 +2,11 @@
 // N14a의 표에 사후로 더한 두 줄을 내는 도구. 사용법: node src/still.ts
 import { fileURLToPath } from "node:url";
 import { loadLimits } from "./sim.ts";
-import { assignSchemeBlocks, DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, simulateRun, type RunInput } from "./run.ts";
+import { assignSchemeBlocks, DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, NO_EDGE, simulateRun, type RunInput } from "./run.ts";
 import { runInputOf } from "./runplay.ts";
 import { rng } from "./protection.ts";
 import { buildDefense, CONCEPTS, DEFENSE_BUNDLE, FORMATIONS, runPlayOf } from "./bundle.ts";
-const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url))), rule = DEFAULT_RUN_RULE;
+const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url))), rule = { ...DEFAULT_RUN_RULE, ...(process.argv.includes("--no-edge") ? NO_EDGE : {}) };
 const loss = (inp: RunInput) => { let n = 0; for (let k = 0; k < 300; k++) if (simulateRun(inp, rule, 12, rng(7919 + k)).gain <= 0) n++; return n / 300; };
 const ok = (x: number) => x >= 0.05 && x <= 0.3, tot = { still: 0, line: 0, n: 0 };
 for (const f of FORMATIONS) for (const c of CONCEPTS) { const play = runPlayOf(c, f); for (const d of DEFENSE_BUNDLE.filter((x) => !x.heldOut)) {

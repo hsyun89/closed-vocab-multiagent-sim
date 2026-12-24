@@ -59,14 +59,18 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
     engagedSpeed: num("engaged-speed"), chaseThrough: argv.includes("--chase-through") || undefined, chaseSpeed: num("chase-speed"), // N28
     pursuitSpeed: arg("pursuit-speed") ? Object.fromEntries((["front", "lb", "back"] as const).map((c, i) => [c, +arg("pursuit-speed")!.split(",")[i]])) as Record<DefClass, number> : undefined,
     edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
-  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<RunRule>;
+  // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
+  return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
 }
 export const DEFAULT_RUN_RULE: RunRule = {
   look: 2, sigma: 2.5, wThreat: 2, wInertia: 4.5, wBlocked: 0.4, carrierAccel: 0.2, carrierSpeed: 0.6,
   readDelay: {"front":0.4,"lb":0.5,"back":1.1}, leadGain: {"front":1.6,"lb":1.6,"back":1.6}, pursuitSpeed: {"front":0.5,"lb":0.6,"back":0.4}, chaseSpeed: 0.7,
   contact: 0.9, engagedSpeed: 0, shedRate: 0.15, blockCarry: 1, standoff: 1, blockGain: 2,
   tackleRadius: 1.2, contactDrag: 0.4, tackleRate: 0.7,
+  edgeStandoff: 3.83, edgeOne: true, edgeGo: 1.7, // 라인의 끝의 수비수 한 명은 1.7초까지 볼캐리어와 3.83야드를 두고 그 뒤에 들어간다 (N26의 W, N29에서 기본값으로). 맞춘 값이 아니라 실제의 궤적에서 잰 값
 };
+/** N28까지의 규칙(끝의 규칙이 꺼짐)으로 되돌린다: { ...DEFAULT_RUN_RULE, ...NO_EDGE }. 명령줄에서는 --no-edge. */
+export const NO_EDGE: Partial<RunRule> = { edgeStandoff: undefined, edgeOne: undefined, edgeGo: undefined };
 
 export interface Mover { pos: Vec; vel: Vec; lim: MotionLimits }
 export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number;

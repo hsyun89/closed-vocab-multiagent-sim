@@ -104,7 +104,7 @@ if (process.argv.includes("--real")) {
   console.log(`\nfront 수비수의 깊이 (핸드오프 0.5초 뒤, 볼캐리어가 라인 뒤. 10 / 25 / 50 / 75 / 90%):\n  블로커의 0.9야드 안에 있지 않은 수비수: 실제 ${qs5(real).join(" / ")} (${real.length}명), 엔진의 규칙 ${qs5(eng).join(" / ")} (${eng.length}명)\n  모두: 실제 ${qs5(realAll).join(" / ")}, 엔진의 규칙 ${qs5(engAll).join(" / ")} (${realAll.length}명)\n  후보 B의 d (실제의 붙어 있지 않은 수비수의 깊이의 중앙값의 부호를 바꾼 값, 0보다 작으면 0): ${out.front_depth.hold_depth_d}`);
   // 4) 부품의 지표
   out.parts = { n_fit: fit.length, def_front: +lossDef(rule, fit, "front").toFixed(3), def_lb: +lossDef(rule, fit, "lb").toFixed(3), def_back: +lossDef(rule, fit, "back").toFixed(3) };
-  console.log(`\n수비수만 움직인 자리의 오차 (맞추는 절반 ${fit.length}런, 야드): front ${out.parts.def_front}, lb ${out.parts.def_lb}, back ${out.parts.def_back}`);
+  console.log(`\n수비수만 움직인 자리의 오차 (${held ? "남긴" : "맞추는"} 절반 ${fit.length}런, 야드): front ${out.parts.def_front}, lb ${out.parts.def_lb}, back ${out.parts.def_back}`);
 }
 
 if (process.argv.includes("--cells")) {

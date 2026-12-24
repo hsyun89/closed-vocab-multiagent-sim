@@ -7,8 +7,8 @@
 //   --reach=1.1, --hold=8: 붙는 거리(야드)와 붙듦의 길이(0.1초)를 바꿔 본다 (진단용, D1)
 //   --loose: 첫 접촉까지 아무도 붙지 않은 수비수가 첫 접촉을 할 확률 (D5)
 //   --same: 실제에서 아무도 붙지 않은 바로 그 수비수들이 엔진에서 라인 뒤의 첫 접촉을 하는 비율 (D6)
-//   --chase: 실제에서 아무도 붙지 않은 수비수만 추격 규칙으로 움직여 (볼캐리어는 실제, 블로커 없음) 거리를 견준다 (D7)
-//   --who: 처음 붙든 블로커가 짐작이 맡긴 블로커인가 (D2). --ceiling [--seeds=4] [--longest]: 실제 궤적에서 읽은 배정(revealed)과 시간에 따라 바뀌는 것(schedule)을 엔진에 주고 L0를 잰다 (D3, D4). aim_check.ts --fit-half의 "표시와 수비가 있는 런"과 같은 런, 같은 시드
+//   --chase [--all]: 실제에서 아무도 붙지 않은 수비수만 추격 규칙으로 움직여 (볼캐리어는 실제, 블로커 없음) 거리를 견준다 (D7)
+//   --who: 처음 붙든 블로커가 짐작이 맡긴 블로커인가 (D2). --ceiling [--seeds=4] [--longest] [--roundtrip]: 실제 궤적에서 읽은 배정(revealed)과 시간에 따라 바뀌는 것(schedule)을 엔진에 주고 L0를 잰다 (D3, D4). aim_check.ts --fit-half의 "표시와 수비가 있는 런"과 같은 런, 같은 시드
 // 견주기: node src/handover.ts --compare=가.json,나.json   경기 단위 부트스트랩 1,000번으로 비율의 차 (가 − 나)의 구간
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
@@ -43,7 +43,7 @@ export function count(blockers: Vec[][], defenders: Vec[][], target: number[], s
     out["못 닿음"]++; const h = hs[0]; if (!h) return;
     out["붙들림"]++;
     if (all.some((o, p) => p !== q && o.some((t) => t.i === h.i && t.from < h.from))) { out["옮겨 옴"]++; return; }
-    const p = target[h.i], b = blockers[h.i], k = Math.min(HOLD, stop), mv = { x: at(b, k).x - b[0].x, y: at(b, k).y - b[0].y }, cos = (j: number) => { const e = defenders[j][0], x = e.x - b[0].x, y = e.y - b[0].y; return (mv.x * x + mv.y * y) / (Math.hypot(x, y) || 1e-9); };
+    const p = target[h.i], b = blockers[h.i], k = Math.min(5, stop), mv = { x: at(b, k).x - b[0].x, y: at(b, k).y - b[0].y }, cos = (j: number) => { const e = defenders[j][0], x = e.x - b[0].x, y = e.y - b[0].y; return (mv.x * x + mv.y * y) / (Math.hypot(x, y) || 1e-9); };
     out[p >= 0 && cos(p) > cos(q) ? "방향을 바꿈" : "처음부터"]++;
   });
   return out;
@@ -53,6 +53,11 @@ export function revealed(blockers: Vec[][], defenders: Vec[][], guess: number[],
   const all = defenders.flatMap((d, q) => touches(blockers, d, stop, contact).map((t) => ({ ...t, q })));
   const out = blockers.map((_, i) => { const ts = all.filter((t) => t.i === i), h = (longest ? [] : ts.filter((t) => t.to - t.from >= HOLD)).sort((a, b) => a.from - b.from)[0] ?? ts.sort((a, b) => b.to - b.from - (a.to - a.from))[0]; return h ? h.q : -1; });
   const taken = new Set(out); return out.map((q, i) => (q >= 0 || guess[i] < 0 || taken.has(guess[i]) ? q : guess[i]));
+}
+/** 짐작이 맡겼는데 드러난 배정에서 빈 수비수를, 짐작의 블로커가 놀고 있거나 남과 겹쳐 맡고 있으면 그 블로커에게 되돌린다 (읽는 법의 인공물을 줄이는 거친 보정). */
+export function refill(read: number[], guess: number[]): number[] {
+  const out = [...read]; for (const q of [...new Set(guess)].sort((a, b) => a - b)) { if (q < 0 || out.includes(q)) continue; const b = guess.findIndex((g, i) => g === q && (out[i] < 0 || out.filter((x) => x === out[i]).length > 1)); if (b >= 0) out[b] = q; }
+  return out;
 }
 /** 시간에 따라 바뀌는 드러난 배정 (N37의 D4): 0.1초마다 블로커가 붙어 있는 수비수, 붙어 있지 않으면 다음에 붙을 수비수, 그것도 없으면 마지막에 붙은 수비수. 한 번도 붙지 않은 블로커는 fixed. */
 export function schedule(blockers: Vec[][], defenders: Vec[][], fixed: number[], stop: number, contact: number): number[][] {
@@ -77,13 +82,18 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/handover.ts")) {
       const bs = inp.blockers.map((b) => ({ pos: b.pos, role: b.role ?? { scheme: "man" as const, dir: 1 } })), ds = inp.defenders.map((d) => ({ pos: d.pos, cls: d.cls }));
       const target = guess === "near" ? assignRunBlocks(bs.map((b) => b.pos), ds.map((d) => d.pos)) : assignSchemeBlocks(bs, ds, { ...DEFAULT_SCHEME_RULE, shared: guess === "s1" }).map((s) => (s.target >= 0 ? s.target : guess === "s1" ? s.reserved ?? -1 : -1));
       if (CEIL) { const rv = revealed(pl.off.map((o) => o.p), pl.def.map((d) => d.p), target, pl.stop, C, process.argv.includes("--longest")); runs++; const open = (t: number[]) => ds.filter((d, q) => d.cls !== "back" && d.pos.y <= DEEP && !t.includes(q)).length; left[0] += open(target); left[1] += open(rv); realGain += pl.s.gain; realLoss += pl.s.gain <= 0 ? 1 : 0; rv.forEach((q, b) => { if (q >= 0) { given++; if (q === target[b]) same++; } });
+        const put = (name: string, r: { gain: number }) => { const t = (top[name] ??= { gain: 0, loss: 0, n: 0 }); t.gain += r.gain; t.loss += r.gain <= 0 ? 1 : 0; t.n++; };
+        if (process.argv.includes("--roundtrip")) for (let s = 1; s <= +(arg("seeds") ?? 4); s++) { // 엔진 자신의 궤적을 같은 자로 읽어 되먹인다: 읽는 법의 인공물의 크기 (N37의 검수에서 나온 대조)
+          const seed = s * 100003 + i, own = simulateRun(inp, rule, 12, rng(seed)), end = own.contactTime !== undefined ? Math.floor(own.contactTime / 0.1) : own.carrier.length - 1, back = revealed(own.blockers, own.defenders, target, end, C);
+          for (const [name, t] of [["되먹임: 엔진 자신의 궤적에서 읽은 배정", back], ["드러난 배정, 빈 수비수를 되돌림", refill(rv, target)], ["되먹임, 빈 수비수를 되돌림", refill(back, target)]] as const) put(name, simulateRun({ ...inp, planTargets: t }, rule, 12, rng(seed))); }
         for (const [name, planTargets] of [["규칙의 배정", undefined], ["드러난 배정", rv], ["시간에 따라 바뀌는 드러난 배정", "schedule"]] as const) { const t = (top[name] ??= { gain: 0, loss: 0, n: 0 }), plan = planTargets === "schedule" ? { planTargets: rv, planSchedule: schedule(pl.off.map((o) => o.p), pl.def.map((d) => d.p), rv, pl.stop, C) } : { planTargets: planTargets as number[] | undefined }; for (let s = 1; s <= +(arg("seeds") ?? 4); s++) { const r = simulateRun({ ...inp, ...plan }, rule, 12, rng(s * 100003 + i)); t.gain += r.gain; t.loss += r.gain <= 0 ? 1 : 0; t.n++; } }
         return; }
       if (process.argv.includes("--chase")) { const P = simDefenders(pl, { ...rule, contact: 0 }), rb = pl.off.map((o) => o.p), at = (p: Vec[], k: number) => p[Math.min(k, p.length - 1)];
-        pl.def.forEach((d, q) => { if (d.cls === "back" || d.p[0].y > DEEP || touches(rb, d.p, pl.stop, C).length) return;
-          const reach = (p: Vec[]) => { for (let k = pl.s.handoff + 1; k <= pl.stop && at(pl.car, k).y <= 0; k++) if (dist(at(p, k), at(pl.car, k)) <= DEFAULT_RUN_RULE.tackleRadius) return 1; return 0; };
-          const c = (chase[d.cls] ??= { n: 0, real: 0, sim: 0, gap: {} }); c.n++; c.real += reach(d.p); c.sim += reach(P[q]);
-          for (const k of [5, 10, 15, 20, 25]) if (k <= pl.stop) { const g = (c.gap[k] ??= [[], [], [], []]); g[0].push(dist(at(d.p, k), at(pl.car, k))); g[1].push(dist(P[q][k], at(pl.car, k))); g[2].push(at(d.p, k).y); g[3].push(P[q][k].y); } });
+        pl.def.forEach((d, q) => { if (d.cls === "back" || d.p[0].y > DEEP) return; const ts = touches(rb, d.p, pl.stop, C), all = process.argv.includes("--all"); if (ts.length && !all) return; // --all: 붙은 적 있는 수비수도, 처음 붙기 전까지만
+          const stop = ts.length ? ts[0].from - 1 : pl.stop, key = all ? `${d.cls}, ${ts.length ? "처음 붙기 전까지" : "아무도 붙지 않음"}` : d.cls;
+          const reach = (p: Vec[]) => { for (let k = pl.s.handoff + 1; k <= stop && at(pl.car, k).y <= 0; k++) if (dist(at(p, k), at(pl.car, k)) <= DEFAULT_RUN_RULE.tackleRadius) return 1; return 0; };
+          const c = (chase[key] ??= { n: 0, real: 0, sim: 0, gap: {} }); c.n++; c.real += reach(d.p); c.sim += reach(P[q]);
+          for (const k of [5, 10, 15, 20, 25]) if (k <= stop) { const g = (c.gap[k] ??= [[], [], [], []]); g[0].push(dist(at(d.p, k), at(pl.car, k))); g[1].push(dist(P[q][k], at(pl.car, k))); g[2].push(at(d.p, k).y); g[3].push(P[q][k].y); } });
         return; }
       if (WHO || LOOSE || SAME) { const trs = ENG ? [1, 2].map((s) => { const r = simulateRun(inp, rule, 12, rng(s * 100003 + i)); return { b: r.blockers, d: r.defenders, car: r.carrier, met: r.contactTime !== undefined, stop: r.contactTime !== undefined ? Math.floor(r.contactTime / 0.1) : r.carrier.length - 1 }; }) : [{ b: pl.off.map((o) => o.p), d: pl.def.map((d) => d.p), car: pl.car, met: pl.s.contact !== null, stop: pl.stop }];
         if (SAME) { const stop0 = pl.stop, rb = pl.off.map((o) => o.p), rd = pl.def.map((d) => d.p), rv = revealed(rb, rd, target, stop0, C), was = ds.map((d, q) => (d.cls === "back" || d.pos.y > DEEP ? "" : touches(rb, rd[q], stop0, C).length ? "붙은 적 있음" : "아무도 붙지 않음"));

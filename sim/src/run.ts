@@ -452,7 +452,7 @@ export interface RunInput {
   carrierPolicy?: CarrierPolicy; // 볼캐리어의 방향 고르기를 바꿔 끼운다 (없으면 chooseHeading)
   planFrom?: { blockers: Vec[]; defenders: Vec[] }; // 진단용 (N31): 스냅 때의 결정(누가 누구를 맡는가, 누가 라인의 끝인가)을 이 자리로 정한다. 움직임은 진짜 자리에서 시작한다
   planSchedule?: number[][]; // 진단용 (N37의 D4): 0.1초마다 블로커의 맡은 수비수를 이것으로 바꾼다 (끝난 뒤에는 마지막 것. -1은 그대로 둠)
-  planTargets?: number[];  // 진단용 (N37의 천장): 스냅 때의 배정을 규칙 대신 이것으로 한다 (블로커마다 수비수의 번호, -1은 스냅 때 아무도 맡지 않음). fixedTargets와 달리 스킴의 움직임은 그대로다
+  planTargets?: number[];  // 진단용 (N37의 천장): 스냅 때의 배정을 규칙 대신 이것으로 한다 (블로커마다 수비수의 번호, -1은 스냅 때 아무도 맡지 않음). fixedTargets와 달리 존의 흐름은 그대로다. 수비수를 받은 풀러와 리드는 돌아가지 않고 곧장 그 수비수에게 간다
   leave?: number;          // 진단용 (N36의 대조군 U): 이 번호의 수비수는 스냅 때도 가면서도 어느 블로커도 맡지 않는다
   fixedTargets?: number[]; // 진단용: 블로커마다 맡을 수비수를 정해 준다 (-1은 아무도 맡지 않고 제자리). 주면 스킴의 움직임 없이 모두 그 수비수만 따라가 막는다
 }

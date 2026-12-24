@@ -65,8 +65,8 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
   return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
 }
-/** 명령줄로 바꾸는 스킴의 규칙 (N35). --kick: 끝의 수비수를 풀러에게 비워 둔다 (K). --kick=help: 거기에 남는 라인맨이 안쪽을 돕는다 (K2) */
-export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => (argv.includes("--kick=help") ? { kick: 0.5, kickHelp: true } : argv.includes("--kick") ? { kick: 0.5 } : {});
+/** 명령줄로 바꾸는 스킴의 규칙 (N35). --kick: 끝의 수비수를 풀러에게 비워 둔다 (K). --kick=help: K2, --kick=k3: K3 */
+export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => (argv.includes("--kick=k3") ? { kick: -1, kickHelp: "idle", pull2Past: true } : argv.includes("--kick=help") ? { kick: 0.5, kickHelp: "inside" } : argv.includes("--kick") ? { kick: 0.5 } : {});
 export const DEFAULT_RUN_RULE: RunRule = {
   look: 2, sigma: 2.5, wThreat: 2, wInertia: 4.5, wBlocked: 0.4, carrierAccel: 0.2, carrierSpeed: 0.6,
   readDelay: {"front":0.4,"lb":0.5,"back":1.1}, leadGain: {"front":1.6,"lb":1.6,"back":1.6}, pursuitSpeed: {"front":0.5,"lb":0.6,"back":0.4}, chaseSpeed: 0.7,
@@ -245,8 +245,9 @@ export interface SchemeRule {
   pullSpeed: number;     // 풀: 달리는 속도 (최고 속도에 곱하는 값)
   pullMeet: number;      // 풀: 가는 길에 이 거리 안으로 들어온, 아무도 맡지 않은 수비수를 막는다(야드)
   hingeFlow: number;     // 갭: 백사이드 태클이 맡을 수비수가 없을 때 안쪽으로 닫는 속도(yd/s)
-  kick?: number;         // 갭 (N35): 주면 풀하는 가드가 플레이 쪽 끝의 수비수를 제 몫으로 잡아 두고 다른 블로커는 그 수비수를 고르지 않는다. 값은 끝의 수비수가 맨 끝의 라인맨보다 안쪽에 서도 되는 거리(야드). 없으면 잡아 두지 않는다
-  kickHelp?: boolean;    // 갭 (N35의 K2): kick과 함께, 플레이 쪽 라인맨은 바깥의 2단계로 오르지 않고, 내려 막을 수비수가 없으면 안쪽의 가장 가까운 1단계 수비수를 이웃과 함께 막는다
+  kick?: number;         // 갭 (N35): 주면 풀하는 가드가 플레이 쪽 끝의 수비수를 제 몫으로 잡아 두고 다른 블로커는 그 수비수를 고르지 않는다. 값은 끝의 수비수가 맨 끝의 라인맨보다 안쪽에 서도 되는 거리(야드. 음수면 그만큼 바깥에 서 있어야 한다). 없으면 잡아 두지 않는다
+  kickHelp?: "inside" | "idle"; // 갭 (N35): kick과 함께, 맡을 수비수가 없는 플레이 쪽 라인맨은 안쪽의 가장 가까운 1단계 수비수를 이웃과 함께 막는다. inside(K2)면 바깥의 2단계로 오르지도 않는다
+  pull2Past?: boolean;   // Counter (N35의 K3): 두 번째 풀러는 센터의 자리를 지나기 전에는 만나는 수비수를 막지 않고 지나간다
   shared?: boolean;      // 구조의 스위치 (N14b). true면 종류마다 차례로 고르지 않고 모든 종류가 한 배정 문제를 함께 푼다 (assignShared)
 }
 // 값은 scheme_fit.ts가 실제 런(2017 시즌, 라인맨 5명)의 절반에 맞춘 것이고 params/run_scheme.json과 같아야 한다.
@@ -258,7 +259,7 @@ export const DEFAULT_SCHEME_RULE: SchemeRule = {
  *  pull2Inside: 두 번째 풀러는 첫 풀러보다 이만큼 안쪽에서 올라간다(야드). pull2Delay: 두 번째 풀러가 떠날 때까지(초).
  *  leadDepth: 리드가 향하는 자리는 구멍에서 스크리미지 라인을 이만큼 넘은 곳(야드). leadMeet: 가는 길에 이 거리 안으로 들어온 수비수를 막는다(야드). leadSide: 리드가 맡을 라인배커는 구멍에서 좌우로 이 거리 안(야드). */
 export const KIND_CONST = { pull2Inside: 2.5, pull2Delay: 0.3, leadDepth: 1, leadMeet: 2.5, leadSide: 4 };
-export interface BlockState { role: BlockRole; home: Vec; target: number; pullTo?: number; arrived?: boolean; reserved?: number } // reserved: 함께 푸는 배정이 풀러에게 맡긴 수비수 (가서 만난다)
+export interface BlockState { role: BlockRole; home: Vec; target: number; pullTo?: number; arrived?: boolean; reserved?: number; meetFrom?: number } // reserved: 함께 푸는 배정이 풀러에게 맡긴 수비수 (가서 만난다)
 /** 다른 블로커가 맡은(또는 맡기로 한) 수비수인가. */
 export const claimedBy = (plan: BlockState[], i: number) => (q: number) => { for (let m = 0; m < plan.length; m++) if (m !== i && (plan[m].target === q || plan[m].reserved === q)) return true; return false; };
 
@@ -290,13 +291,15 @@ export function assignSchemeBlocks(blockers: { pos: Vec; role: BlockRole }[], de
     const r = blockers[i].role;
     if (r.pull) { // 플레이 쪽 맨 끝의 라인맨을 지나서 올라간다
       const edge = Math.max(...line.filter((m) => !blockers[m].role.pull).map((m) => blockers[m].pos.x * r.dir), blockers[i].pos.x * r.dir);
-      st[i].pullTo = (edge + sr.pullPast - (r.kind === "pull2" ? KIND_CONST.pull2Inside : 0)) * r.dir; continue;
+      st[i].pullTo = (edge + sr.pullPast - (r.kind === "pull2" ? KIND_CONST.pull2Inside : 0)) * r.dir;
+      if (sr.pull2Past && r.kind === "pull2") st[i].meetFrom = blockers[line.find((m) => blockers[m].role.slot === 2) ?? i].pos.x;
+      continue;
     }
     if (r.scheme === "zone") pick(i, (o, depth) => o >= -sr.zoneBack && o <= sr.zoneFront && depth <= sr.lineDepth);
     else if (r.slot === 0) pick(i, (o, depth) => o >= -2.5 && o <= 2.5 && depth <= sr.lineDepth); // 백사이드 태클: 자기 앞과 양옆
     else {
       const help = sr.kickHelp && first !== undefined && (r.slot ?? 0) >= 3;
-      if (pick(i, (o, depth) => o >= -sr.downWin && o <= 0.5 && depth <= sr.lineDepth) || pick(i, (o, depth) => o >= -sr.downWin - 1 && o <= (help ? 0.5 : 2) && depth <= 7) || !help) continue; // 내려 막을 수비수가 없으면 2단계로 오른다
+      if (pick(i, (o, depth) => o >= -sr.downWin && o <= 0.5 && depth <= sr.lineDepth) || pick(i, (o, depth) => o >= -sr.downWin - 1 && o <= (help && sr.kickHelp === "inside" ? 0.5 : 2) && depth <= 7) || !help) continue; // 내려 막을 수비수가 없으면 2단계로 오른다
       let bd = Infinity; defenders.forEach((d, j) => { const s = dist(d.pos, blockers[i].pos); if (j !== st[first].reserved && d.pos.y <= sr.lineDepth && (d.pos.x - blockers[i].pos.x) * r.dir <= 0.5 && s < bd) { bd = s; st[i].target = j; } }); // 안쪽을 함께 막는다
     }
   }
@@ -406,7 +409,7 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
     if (r.kind === "pull2" && t < KIND_CONST.pull2Delay) return; // 두 번째 풀러는 첫 풀러가 지나간 뒤에 떠난다
     const goal = { x: st.pullTo!, y: st.home.y - sr.pullDepth };
     const res = st.reserved ?? -1; // 함께 푸는 배정이 맡긴 수비수가 있으면 그 수비수만 만난다
-    const near = (b.pos.x - st.home.x) * r.dir > 1 ? (res >= 0 ? (dist(defenders[res], b.pos) < sr.pullMeet ? res : -1) : nearestFree((o, depth) => o > -0.5 && depth > -3, sr.pullMeet)) : -1; // 뒤로 뚫고 들어온 수비수도 만나면 막는다
+    const near = (b.pos.x - st.home.x) * r.dir > 1 && (st.meetFrom === undefined || (b.pos.x - st.meetFrom) * r.dir > 0) ? (res >= 0 ? (dist(defenders[res], b.pos) < sr.pullMeet ? res : -1) : nearestFree((o, depth) => o > -0.5 && depth > -3, sr.pullMeet)) : -1; // 뒤로 뚫고 들어온 수비수도 만나면 막는다
     if (near >= 0) { st.target = near; stepRunBlocker(b, defenders[near], carrier, rule, dt); return; }
     if ((b.pos.x - goal.x) * r.dir >= -0.3) st.arrived = true;
     if (st.arrived) { // 올라가며 가장 가까운, 아무도 맡지 않은 수비수를 찾는다

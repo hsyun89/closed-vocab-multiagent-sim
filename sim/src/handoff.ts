@@ -18,6 +18,8 @@
 // N21의 스크립트(handoffScriptN21)는 그때의 숫자를 다시 내려고 남겼다 (종류 넷을 볼캐리어의 깊이와 좌우로 가르고, 좌우와 앞뒤를 따로 만든 곡선).
 import type { Vec } from "./types.ts";
 import type { MotionLimits } from "./kinematics.ts";
+import { rng } from "./protection.ts";
+import { quantileDraw } from "./run.ts";
 
 /** 공을 받을 때의 상태: 시각(초), 앞으로 간 거리, 겨냥점까지의 좌우 거리 가운데 옆으로 간 비율, 속도. */
 export interface HandoffState { time: number; forward: number; lateralShare: number; speed: number }
@@ -77,15 +79,36 @@ export function speedProfile(L: number, T: number, v: number, lim: MotionLimits)
   return { at: (t) => Math.min(L, t <= tc ? envDist(t, 1, lim) : d1 + w * (t - tc)), f: 1, wait: 0, speed: w, capped: false, cruise: true };
 }
 
-export interface HandoffOptions { shotgun: boolean; lim: MotionLimits }
+/** 받는 상태의 퍼짐 (N30의 후보): 실제 런의 "실제 − 규칙의 값"의 분위 열한 개(0, 10, …, 100%). 시각(초), 플레이의 방향으로 간 좌우 거리, 앞으로 간 거리, 속도. */
+export interface HandoffSpread { time: number[]; lateral: number[]; forward: number[]; speed: number[] }
+/** params/run_handoff.json의 state_spread와 같은 값 (테스트가 묶어 둠). 맞추는 쪽 절반의 실제 런에서 쟀고 엔진을 돌려 고르지 않았다. */
+export const HANDOFF_SPREAD: { underCenter: HandoffSpread; shotgun: HandoffSpread } = {
+  underCenter: { time: [-0.82, -0.2, -0.11, -0.06, -0.03, 0.01, 0.04, 0.07, 0.11, 0.17, 1.21], lateral: [-5.9, -1.99, -1.4, -0.93, -0.58, -0.28, 0.01, 0.31, 0.66, 1.27, 4.47], forward: [-6.74, -1.03, -0.56, -0.3, -0.09, 0.08, 0.26, 0.44, 0.63, 0.9, 2.76], speed: [-3.97, -1.02, -0.67, -0.39, -0.22, 0, 0.18, 0.42, 0.72, 1.03, 3.02] },
+  shotgun: { time: [-0.73, -0.21, -0.12, -0.1, -0.02, 0, 0, 0.09, 0.1, 0.2, 1.22], lateral: [-10.83, -1.13, -0.75, -0.44, -0.22, -0.05, 0.1, 0.36, 0.57, 0.87, 5.75], forward: [-1.92, -0.93, -0.7, -0.47, -0.26, -0.07, 0.09, 0.21, 0.43, 0.72, 2.15], speed: [-4.17, -1.53, -0.89, -0.45, -0.2, -0.02, 0.17, 0.39, 0.68, 1.2, 3.22] } };
+/** lateral: 좌우만 (후보 P1). all: 넷 모두 (후보 P4). */
+export type SpreadKind = "lateral" | "all";
+/** 명령줄의 --handoff-spread=lateral|all. */
+export const spreadArg = (argv: string[] = process.argv): SpreadKind | undefined => { const v = argv.find((a) => a.startsWith("--handoff-spread="))?.slice(17); if (v !== undefined && v !== "lateral" && v !== "all") throw new Error(`--handoff-spread는 lateral이나 all: ${v}`); return v; };
+
+/** spread와 seed를 함께 주면 받는 상태를 시드마다 퍼지게 한다. 난수는 엔진의 것과 다른 줄기라 같은 시드의 블록과 태클의 주사위는 그대로다. */
+export interface HandoffOptions { shotgun: boolean; lim: MotionLimits; spread?: SpreadKind; seed?: number }
 /**
  * 스냅에서 핸드오프까지 0.1초 간격의 볼캐리어의 자리. start와 aim은 y가 스크리미지 라인 기준(공격 쪽이 −)인 좌표, ballX는 같은 좌표에서 공의 좌우 자리. 첫 점이 스냅이다.
  * 받는 시각은 0.1초로 반올림하지 않는다: 받는 자리에는 규칙의 시각에 닿고, 그 뒤 다음 0.1초 눈금까지는 받을 때의 속도로 같은 길을 곧게 더 간다 (엔진은 마지막 점에서 넘겨받는다).
  * 백의 깊이나 자리를 조금 옮겨 받는 시각이 눈금을 넘어가도 넘겨받는 자리와 속도가 이어진다 (반올림하면 넘겨받는 때가 0.1초씩 뛰어 결과가 갈렸다. N22).
  */
 export function handoffScript(start: Vec, aim: Vec, ballX: number, opt: HandoffOptions, rule: HandoffRule = DEFAULT_HANDOFF): Vec[] {
-  const st = handoffStateOf(start, aim, ballX, opt.shotgun, rule), T = st.time, n = Math.max(2, Math.ceil(T / 0.1 - 1e-6));
-  const H = handoffSpot(start, aim, st), L = Math.hypot(H.x - start.x, H.y - start.y), prof = speedProfile(L, T, st.speed, opt.lim), out: Vec[] = [];
+  const st = handoffStateOf(start, aim, ballX, opt.shotgun, rule);
+  const H = handoffSpot(start, aim, st);
+  if (!opt.spread || opt.seed === undefined) return straightScript(start, H, st.time, st.speed, opt.lim);
+  const r = rng((opt.seed * 2654435761 + 54321) >>> 0), u = [r(), r(), r(), r()], q = opt.shotgun ? HANDOFF_SPREAD.shotgun : HANDOFF_SPREAD.underCenter, all = opt.spread === "all";
+  H.x += playDirOf(start, aim, ballX) * quantileDraw(q.lateral, u[0]);
+  if (all) H.y = start.y + Math.min(H.y - start.y + quantileDraw(q.forward, u[1]), Math.max(0, -start.y - MIN_HANDOFF_DEPTH));
+  return straightScript(start, H, all ? Math.max(0.3, st.time + quantileDraw(q.time, u[2])) : st.time, all ? Math.min(0.95 * opt.lim.v0, Math.max(0.3, st.speed + quantileDraw(q.speed, u[3]))) : st.speed, opt.lim);
+}
+/** 출발점에서 받는 자리 H까지 곧게, 시각 T에 닿고 마지막 0.1초의 속도가 speed가 되게 간다 (handoffScript의 길. N30의 나눔도 쓴다). */
+export function straightScript(start: Vec, H: Vec, T: number, speed: number, lim: MotionLimits): Vec[] {
+  const n = Math.max(2, Math.ceil(T / 0.1 - 1e-6)), L = Math.hypot(H.x - start.x, H.y - start.y), prof = speedProfile(L, T, speed, lim), out: Vec[] = [];
   const u = L > 1e-9 ? { x: (H.x - start.x) / L, y: (H.y - start.y) / L } : { x: 0, y: 1 };
   for (let k = 0; k <= n; k++) { const t = k * 0.1, d = t < T ? Math.min(L, prof.at(t)) : L + prof.speed * (t - T); out.push({ x: start.x + u.x * d, y: start.y + u.y * d }); }
   return out;

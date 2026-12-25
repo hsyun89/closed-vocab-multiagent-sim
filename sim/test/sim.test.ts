@@ -412,7 +412,7 @@ test("QB 읽기: 예제 작전들의 던지는 시각이 실제 분포(중앙값
 
 // ---- 런 플레이 ----
 import { assignRunBlocks, chooseHeading, DEFAULT_RUN_RULE, simulateRun, stepRunDefender, type RunDefender } from "../src/run.ts";
-import { simulateRunPlay } from "../src/runplay.ts";
+import { runInputOf, simulateRunPlay } from "../src/runplay.ts";
 import { rng } from "../src/protection.ts";
 
 test("런: 볼캐리어는 정면이 막히면 열린 쪽으로 꺾는다", () => {
@@ -550,7 +550,10 @@ test("스킴 블로킹: 모두 man이면 가까운 짝부터 맺는 이전 배�
 test("스킴 블로킹: 좌우를 뒤집은 런 작전은 거울상으로 실행된다 (존, 넓은 존, 풀이 있는 갭)", () => {
   // 자리의 허용 오차는 1e-4야드. 제자리에서 곧게 가속하는 선수는 stepTowardVelocity가 반올림 오차를 1e-5야드까지 키운다 (목표 속도가 지금 속도보다 훨씬 클 때
   // 옆 가속이 방향의 오차를 (목표 속도 ÷ 지금 속도 − 1)배로 되먹인다). 볼캐리어가 0.3~0.5초 서 있다가 떠나는 N22의 스크립트에서 드러났고, 좌우의 차이가 아니다 (야드는 끝자리까지 같다).
-  const opt = { setup, duration: 12, limits }, EPS = 1e-4;
+  // 받는 자리의 퍼짐(N30)은 끄고 견준다: 켜면 스크립트가 끝자리(7e-15야드)에서 달라지고, 위의 되먹임이 그것을 리시버의 자리부터 키워 360런 중 2런의 야드가 0.002야드까지 갈린다. 켠 것은 바로 아래에서 스크립트로 견준다
+  const opt = { setup, duration: 12, limits, handoffSpread: "none" as const }, EPS = 1e-4;
+  for (const name of ["inside_zone", "outside_zone", "power"]) for (let seed = 1; seed <= 50; seed++) { const o = { setup, duration: 12, limits, seed }, a = runInputOf(example(name), example("defense_cover3"), o).input.carrierScript, b = runInputOf(mirrorPlay(example(name)), mirrorPlay(example("defense_cover3")), o).input.carrierScript;
+    assert.ok(a.length === b.length && a.every((p, i) => Math.abs(p.x - setup.ballX + (b[i].x - setup.ballX)) < 1e-12 && Math.abs(p.y - b[i].y) < 1e-12), `퍼짐을 준 스크립트의 거울상: ${name}, 시드 ${seed}`); }
   for (const name of ["inside_zone", "outside_zone", "power"]) for (const def of ["defense_cover3", "defense_cover2", "defense_man_free"]) for (let seed = 1; seed <= 8; seed++) {
     const a = simulateRunPlay(example(name), example(def), { ...opt, seed }), b = simulateRunPlay(mirrorPlay(example(name)), mirrorPlay(example(def)), { ...opt, seed });
     assert.ok(Math.abs(a.gain - b.gain) < 1e-6 && a.ended === b.ended && a.endTime === b.endTime, `${name} 대 ${def}, 시드 ${seed}: ${a.gain.toFixed(3)} 대 ${b.gain.toFixed(3)}`);

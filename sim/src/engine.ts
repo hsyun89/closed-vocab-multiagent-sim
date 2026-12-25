@@ -11,6 +11,7 @@ import { simulateRunPlay, type RunPlayResult } from "./runplay.ts";
 import { simulatePassPlay, type PassPlayOptions, type PassPlayResult } from "./passplay.ts";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, simulateRun, type CarrierPolicy, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
+import type { SpreadKind } from "./handoff.ts";
 
 /** 공의 위치(s의 일부)와 능력치(θ). */
 export interface PlayContext { setup: FieldSetup; limits: Record<string, MotionLimits> }
@@ -34,13 +35,15 @@ export interface RuleEngineOptions extends Pick<PassPlayOptions, "manRule" | "zo
   handoffAccel?: number;
   /** "n21"이면 N21의 핸드오프 스크립트, noAim이면 엔진의 볼캐리어에게 겨냥점을 주지 않는다 (N21의 숫자를 다시 내는 데 쓴다) */
   handoff?: "n21"; noAim?: boolean;
+  /** 받는 상태를 시드마다 퍼지게 한다 (N30: lateral 좌우만(기본값), all 넷 모두, none 끔) */
+  handoffSpread?: SpreadKind;
 }
 /** 지금의 후보: 코치가 읽을 수 있는 규칙에 데이터로 값을 맞춘 엔진. 값을 주지 않으면 코드의 기본값(= params/)을 쓴다. */
 export function ruleEngine(opt: RuleEngineOptions = {}): Engine {
   const runRule = opt.runRule ?? DEFAULT_RUN_RULE, schemeRule = opt.schemeRule ?? DEFAULT_SCHEME_RULE, scheme = opt.schemeBlocking ?? true;
   return {
     name: opt.name ?? "rules",
-    runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy, handoffAccel: opt.handoffAccel, handoff: opt.handoff, noAim: opt.noAim }),
+    runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy, handoffAccel: opt.handoffAccel, handoff: opt.handoff, noAim: opt.noAim, handoffSpread: opt.handoffSpread }),
     passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, manRule: opt.manRule, zoneRule: opt.zoneRule, ballRule: opt.ballRule, qbRule: opt.qbRule, rushRule: opt.rushRule, seed }),
     runFromSnap: (inp, seed) => simulateRun({ ...inp, schemeRule, carrierPolicy: opt.carrierPolicy, blockers: scheme ? inp.blockers : inp.blockers.map((b) => ({ ...b, role: undefined })) }, runRule, 12, seed === undefined ? undefined : rng(seed)),
   };

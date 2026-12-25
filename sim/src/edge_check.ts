@@ -15,6 +15,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Vec } from "./types.ts";
 import { DEFAULT_RUN_RULE, lineEdges, ruleOverrides, type RunRule } from "./run.ts";
+import { spreadArg } from "./handoff.ts";
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const q = (a: number[], f = 0.5) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? +s[Math.min(s.length - 1, Math.floor(f * s.length))].toFixed(2) : NaN; };
@@ -111,7 +112,7 @@ if (process.argv.includes("--cells")) {
   const { ruleEngine } = await import("./engine.ts"), { CONCEPTS, DEFENSE_BUNDLE_V2, buildDefense, runPlayOf } = await import("./bundle.ts"), { jittered } = await import("./cells.ts"), { loadLimits } = await import("./sim.ts");
   const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(fileURLToPath(new URL("../../params/l0_kinematics.json", import.meta.url)));
   const form = (arg("formation") ?? "gun_2x2") as any, names = (arg("concepts") ?? "Power,Counter").split(","), N = +(arg("seeds") ?? 300), base = +(arg("seed-base") ?? 7919);
-  const engine = ruleEngine({ runRule: rule, ...(arg("handoff") === "n21" ? { handoff: "n21" as const } : {}), noAim: process.argv.includes("--no-aim") });
+  const engine = ruleEngine({ runRule: rule, ...(arg("handoff") === "n21" ? { handoff: "n21" as const } : {}), noAim: process.argv.includes("--no-aim"), handoffSpread: spreadArg() });
   const edgeWide = +(arg("edge-wide") ?? 0); // N24 D0b (진단용): 타이트엔드가 없는 쪽의 끝의 수비수를 이만큼 더 바깥에 세운다. 기본 묶음은 바꾸지 않는다
   out.cells = []; out.meta = { formation: form, seeds: N, seed_base: base, handoff: arg("handoff") ?? "handoff.ts", no_aim: process.argv.includes("--no-aim"), edge_wide: edgeWide };
   console.log("| 런 | 수비 | 0야드 이하 | 평균 야드 | 넘는 자리 (25 / 50 / 75%), 겨냥점 | 끝의 수비수 (스냅) | 1.8초의 끝의 수비수 | 블로커의 0.9야드 안 | 볼캐리어까지 | 1.8초의 풀러, 볼캐리어 | 0야드 이하로 끝난 런에서 마지막에 가장 가까운 수비수 |\n|---|---|---|---|---|---|---|---|---|---|---|");

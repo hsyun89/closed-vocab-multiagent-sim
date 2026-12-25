@@ -9,6 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_ENGINE, ruleEngine } from "./engine.ts";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, ruleOverrides } from "./run.ts";
+import { spreadArg } from "./handoff.ts";
 import { localPath, root } from "./realroutes.ts";
 import { hasRunData, loadRunPlays, lossBlk, lossCar, lossDef, olError, rolesOf, SEEDS12, simBlockers, stillError, straightCarrierError, wideZoneFlow, type Split } from "./run_lab.ts";
 import { realismChecks, runRealism, testChecks } from "./checks.ts";
@@ -16,8 +17,8 @@ import { realismChecks, runRealism, testChecks } from "./checks.ts";
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const ONLY = (arg("only") ?? "tests,parts,realism,pass").split(","), UPDATE = process.argv.includes("--update");
 // run.ts의 ruleOverrides의 인자(--edge-contain 등)를 주면 그 규칙의 엔진으로 잰다 (N24, 후보를 견주는 데만). 기록은 쓰지 않는다
-const OVER = ruleOverrides(), ENGINE = Object.keys(OVER).length ? ruleEngine({ runRule: { ...DEFAULT_RUN_RULE, ...OVER } }) : DEFAULT_ENGINE, RULE = { ...DEFAULT_RUN_RULE, ...OVER };
-if (UPDATE && Object.keys(OVER).length) throw new Error("규칙의 진단용 값을 준 채로는 기록을 쓰지 않는다");
+const OVER = ruleOverrides(), SPREAD = spreadArg(), ENGINE = Object.keys(OVER).length || SPREAD ? ruleEngine({ runRule: { ...DEFAULT_RUN_RULE, ...OVER }, handoffSpread: SPREAD }) : DEFAULT_ENGINE, RULE = { ...DEFAULT_RUN_RULE, ...OVER };
+if (UPDATE && (Object.keys(OVER).length || SPREAD)) throw new Error("규칙의 진단용 값을 준 채로는 기록을 쓰지 않는다");
 const FILE = new URL("params/regress.json", root);
 const old: Record<string, any> = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : {};
 const SPLIT = (arg("split") ?? old.split ?? "alternate") as Split;

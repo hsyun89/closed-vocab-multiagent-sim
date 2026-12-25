@@ -25,7 +25,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/aim_check.ts")) {
   const fam = (pl: LabPlay) => (isShotgun(pl) ? "샷건" : "센터 밑"), CONCEPT_NAMES = ["Base", "Inside Zone", "Outside Zone", "Power"];
   const info = (pl: LabPlay) => { const k = conceptOf(pl, wide)!; return { dir: k.dir, concept: k.concept.name, aim: k.dir * aimOf(realScene(pl), k.concept, k.dir).x, real: k.dir * crossingX(pl.car) }; };
   const run = (v: Variant, plays: LabPlay[]) => plays.map((pl, k) => { const inp = inputOf(pl, v, wide)!, d = info(pl).dir, aimX = v.offense === "template" ? d * inp.aim!.x : info(pl).aim;
-    const rs = seeds.map((sd) => simulateRun(inp, rule, 12, rng(sd * 100003 + half.indexOf(pl)))); void k;
+    const rs = seeds.map((sd) => { const s = sd * 100003 + half.indexOf(pl); return simulateRun(v.spread ? inputOf(pl, v, wide, s)! : inp, rule, 12, rng(s)); }); void k;
     return { gain: mean(rs.map((r) => r.gain)), loss: mean(rs.map((r) => (r.gain <= 0 ? 1 : 0))), ten: mean(rs.map((r) => (r.gain >= 10 ? 1 : 0))), cross: rs.map((r) => d * crossingX(r.carrier)), aimX }; });
   const paired = (a: number[], b: number[]) => { const d = a.map((x, i) => x - b[i]), mu = mean(d), sd = Math.sqrt(mean(d.map((x) => (x - mu) ** 2))); return { diff: +mu.toFixed(3), se: +(sd / Math.sqrt(d.length)).toFixed(3) }; };
   const fin = (a: number[]) => a.filter((x) => Number.isFinite(x)), sh = (a: boolean[]) => (a.length ? +(a.filter(Boolean).length / a.length).toFixed(3) : NaN), q2 = (a: number[], f = 0.5) => (a.length ? +quantile(a, f).toFixed(2) : NaN);
@@ -56,7 +56,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/aim_check.ts")) {
     out.sets.push({ title, real, real_cross: realCross, rows });
     return res;
   };
-  report("표시와 수비가 있는 런", inL3, [L0, V3_VARIANTS[0], V2_VARIANTS[0], V3_VARIANTS[2], V3_VARIANTS[1]]);
+  report("표시와 수비가 있는 런", inL3, [L0, V3_VARIANTS[0], V2_VARIANTS[0], V3_VARIANTS[2], V3_VARIANTS[1], V3_VARIANTS[5]]);
   const ladder = report("대형까지 맞는 런", inL4, [L0, V3_VARIANTS[1], V3_VARIANTS[3], V3_VARIANTS[4]]);
   // 사다리의 끝이 칸의 표와 만나는가: 강한 쪽으로 가는 L4b의 런과, 같은 (런, 수비, 대형)의 칸을 같은 비율로 섞은 값
   const l4b = ladder[3].r, strong = inL4.map((pl, i) => ({ pl, i })).filter(({ pl }) => conceptOf(pl, wide)!.dir === templateOf(pl)!.strong);

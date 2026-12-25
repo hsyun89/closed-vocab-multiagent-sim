@@ -17,7 +17,7 @@ import { DEFAULT_RUN_RULE, NO_EDGE, simulateRun, type BlockRole, type RunInput, 
 import { limits, mean, quantile } from "./realroutes.ts";
 import { rng } from "./protection.ts";
 import { HANDOFF_ACCEL, legacyHandoffScript } from "./runplay.ts";
-import { handoffScript, handoffScriptN21 } from "./handoff.ts";
+import { handoffScript, handoffScriptN21, type SpreadKind } from "./handoff.ts";
 import { buildDefense, CONCEPTS, DEFENSE_BUNDLE_V2, formationPlayers, type DefenseSpec, type FormationName, type RunConcept } from "./bundle.ts";
 import { resolveAlignments } from "./field.ts";
 import { matchupOf } from "./matchup.ts";
@@ -63,7 +63,7 @@ export const scriptCarrier = (sc: Scene, c: RunConcept, dir: number, rule: RunRu
 /** N21의 칸의 방식의 볼캐리어 (handoff.ts의 handoffScriptN21). */
 export const scriptCarrierV2 = (sc: Scene, c: RunConcept, dir: number): Vec[] => handoffScriptN21(sc.carrier, aimOf(sc, c, dir), 0);
 /** 지금의 칸의 방식의 볼캐리어 (handoff.ts. N22). */
-export const scriptCarrierV3 = (sc: Scene, c: RunConcept, dir: number): Vec[] => handoffScript(sc.carrier, aimOf(sc, c, dir), 0, { shotgun: sc.shotgun, lim: limits.S });
+export const scriptCarrierV3 = (sc: Scene, c: RunConcept, dir: number, spread?: SpreadKind, seed?: number): Vec[] => handoffScript(sc.carrier, aimOf(sc, c, dir), 0, { shotgun: sc.shotgun, lim: limits.S, spread, seed });
 /** 실제 핸드오프 때의 속도(중앙값 4.54 yd/s)를 내는 가속 계수. 실제 런의 속도에서만 골랐다 (그때 간 거리는 3.2야드, 실제 3.1). */
 export const REAL_SPEED_ACCEL = 0.61;
 const arcOf = (path: Vec[]) => path.reduce<number[]>((s, p, i) => (i ? [...s, s[i - 1] + Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y)] : [0]), []);
@@ -112,7 +112,7 @@ export function ruleDefense(spec: DefenseSpec, sc: Scene): { pos: Vec; position:
 }
 
 /** aim: 엔진의 볼캐리어에게 틀의 겨냥점을 주는가 (N22). */
-export interface Variant { name: string; carrier: "real" | "script" | "script_fast" | "script_v2" | "script_v3" | "path_real_speed_script" | "path_script_speed_real"; roles: "label" | "concept"; defense: "real" | "rule"; offense: "real" | "template"; aim?: boolean }
+export interface Variant { name: string; carrier: "real" | "script" | "script_fast" | "script_v2" | "script_v3" | "path_real_speed_script" | "path_script_speed_real"; roles: "label" | "concept"; defense: "real" | "rule"; offense: "real" | "template"; aim?: boolean; spread?: SpreadKind }
 export const VARIANTS: Variant[] = [
   { name: "L0 실제 그대로", carrier: "real", roles: "label", defense: "real", offense: "real" },
   { name: "A 볼캐리어만 칸의 방식", carrier: "script", roles: "label", defense: "real", offense: "real" },
@@ -144,15 +144,16 @@ export const V3_VARIANTS: Variant[] = [
   { name: "Bn0 볼캐리어만 고친 스크립트 (겨냥점 없음)", carrier: "script_v3", roles: "label", defense: "real", offense: "real" },
   { name: "L3b 볼캐리어(고친 스크립트 + 겨냥점), 역할, 수비", carrier: "script_v3", roles: "concept", defense: "rule", offense: "real", aim: true },
   { name: "L4b 넷 모두 (고친 스크립트 + 겨냥점)", carrier: "script_v3", roles: "concept", defense: "rule", offense: "template", aim: true },
+  { name: "Bs 볼캐리어만 지금의 스크립트(받는 좌우의 퍼짐) + 겨냥점", carrier: "script_v3", roles: "label", defense: "real", offense: "real", aim: true, spread: "lateral" }, // N30
 ];
-/** 이 런을 이 방식으로 바꿔 끼운 입력. 만들 수 없으면(표시가 없음, 맞는 수비나 대형이 없음) null. */
-export function inputOf(pl: LabPlay, v: Variant, wide: number): RunInput | null {
+/** 이 런을 이 방식으로 바꿔 끼운 입력. seed는 spread가 있는 방식에서만 쓴다 (받는 자리를 시드마다 뽑음). 만들 수 없으면(표시가 없음, 맞는 수비나 대형이 없음) null. */
+export function inputOf(pl: LabPlay, v: Variant, wide: number, seed?: number): RunInput | null {
   const k = conceptOf(pl, wide); if (!k) return null;
   const tpl = v.offense === "template" ? templateOf(pl) : null; if (v.offense === "template" && !tpl) return null;
   const sc = tpl ? templateScene(tpl, -pl.s.left) : realScene(pl);
   const spec = v.defense === "rule" ? specOf(pl) : null; if (v.defense === "rule" && !spec) return null;
   const roles = v.roles === "concept" ? conceptRoles(sc, k.concept, k.dir) : rolesOf(pl, { scheme: true, wide });
-  const carrierScript = v.carrier === "real" ? pl.car.slice(0, pl.s.handoff + 1) : v.carrier === "script" ? scriptCarrier(sc, k.concept, k.dir) : v.carrier === "script_fast" ? scriptCarrier(sc, k.concept, k.dir, DEFAULT_RUN_RULE, REAL_SPEED_ACCEL) : v.carrier === "script_v2" ? scriptCarrierV2(sc, k.concept, k.dir) : v.carrier === "script_v3" ? scriptCarrierV3(sc, k.concept, k.dir) : hybridCarrier(pl, sc, k.concept, k.dir, v.carrier);
+  const carrierScript = v.carrier === "real" ? pl.car.slice(0, pl.s.handoff + 1) : v.carrier === "script" ? scriptCarrier(sc, k.concept, k.dir) : v.carrier === "script_fast" ? scriptCarrier(sc, k.concept, k.dir, DEFAULT_RUN_RULE, REAL_SPEED_ACCEL) : v.carrier === "script_v2" ? scriptCarrierV2(sc, k.concept, k.dir) : v.carrier === "script_v3" ? scriptCarrierV3(sc, k.concept, k.dir, v.spread, seed) : hybridCarrier(pl, sc, k.concept, k.dir, v.carrier);
   return { carrierScript, carrierLim: limits.S,
     blockers: sc.off.map((s, i) => ({ pos: s.p, lim: limOf(s.pos), role: roles[i] })),
     defenders: spec ? ruleDefense(spec, sc).map((d) => ({ pos: d.pos, lim: limOf(d.position), cls: clsOf(d.position) })) : pl.def.map((d) => ({ pos: d.p[0], lim: d.lim, cls: d.cls })),

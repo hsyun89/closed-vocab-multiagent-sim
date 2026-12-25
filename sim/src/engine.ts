@@ -39,13 +39,15 @@ export interface RuleEngineOptions extends Pick<PassPlayOptions, "manRule" | "zo
   handoffSpread?: SpreadKind;
   /** 스냅 때 22명이 그린 자리에서 흔들려 서는 표준편차 (N31의 후보 A. 손으로 그린 런만) */
   snapSpread?: SnapSpread;
+  /** N36의 대조군 U: 겨냥점과 좌우로 가장 가까운 앞줄의 수비수 한 명을 어느 블로커도 맡지 못하게 한다 (손으로 그린 런만) */
+  leaveAim?: boolean;
 }
 /** 지금의 후보: 코치가 읽을 수 있는 규칙에 데이터로 값을 맞춘 엔진. 값을 주지 않으면 코드의 기본값(= params/)을 쓴다. */
 export function ruleEngine(opt: RuleEngineOptions = {}): Engine {
   const runRule = opt.runRule ?? DEFAULT_RUN_RULE, schemeRule = opt.schemeRule ?? DEFAULT_SCHEME_RULE, scheme = opt.schemeBlocking ?? true;
   return {
     name: opt.name ?? "rules",
-    runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy, handoffAccel: opt.handoffAccel, handoff: opt.handoff, noAim: opt.noAim, handoffSpread: opt.handoffSpread, snapSpread: opt.snapSpread }),
+    runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy, handoffAccel: opt.handoffAccel, handoff: opt.handoff, noAim: opt.noAim, handoffSpread: opt.handoffSpread, snapSpread: opt.snapSpread, leaveAim: opt.leaveAim }),
     passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, manRule: opt.manRule, zoneRule: opt.zoneRule, ballRule: opt.ballRule, qbRule: opt.qbRule, rushRule: opt.rushRule, seed }),
     runFromSnap: (inp, seed) => simulateRun({ ...inp, schemeRule, carrierPolicy: opt.carrierPolicy, blockers: scheme ? inp.blockers : inp.blockers.map((b) => ({ ...b, role: undefined })) }, runRule, 12, seed === undefined ? undefined : rng(seed)),
   };

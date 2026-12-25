@@ -20,15 +20,15 @@
   },
   "R5": {
    "pass": false,
-   "measured": "스크리미지 라인을 넘은 런 중 센터 반대쪽으로 넘은 비율: Inside Zone 10%, Power 11%"
+   "measured": "스크리미지 라인을 넘은 런 중 센터 반대쪽으로 넘은 비율: Inside Zone 1%, Power 1%"
   },
   "R6": {
    "pass": true,
-   "measured": "2.0초까지 이어진 플레이 970개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
+   "measured": "2.0초까지 이어진 플레이 966개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
   },
   "R7": {
    "pass": true,
-   "measured": "RE에 가장 가까운 블로커가 LG인 시드 94%"
+   "measured": "RE에 가장 가까운 블로커가 LG인 시드 98%"
   },
   "R8": {
    "pass": true,
@@ -36,15 +36,15 @@
   },
   "R9": {
    "pass": false,
-   "measured": "평균 야드가 -0.1야드 줄어듦"
+   "measured": "평균 야드가 0.0야드 줄어듦"
   },
   "R10": {
    "pass": true,
-   "measured": "평균 3.8야드, 10야드 이상 9%"
+   "measured": "평균 3.4야드, 10야드 이상 8%"
   },
   "R11": {
    "pass": false,
-   "measured": "평균 야드가 -0.2야드 줄어듦"
+   "measured": "평균 야드가 -0.1야드 줄어듦"
   },
   "P1": {
    "pass": true,
@@ -112,20 +112,24 @@
   },
   "X1": {
    "pass": true,
-   "measured": "0야드 이하: Cover 3 16%, Cover 2 12%, Cover 1 15%"
+   "measured": "0야드 이하: Cover 3 20%, Cover 2 16%, Cover 1 18%"
   },
   "X2": {
    "pass": true,
-   "measured": "0야드 이하: Cover 3 13%, Cover 2 18%, Cover 1 17%"
+   "measured": "0야드 이하: Cover 3 14%, Cover 2 20%, Cover 1 20%"
   },
   "X3": {
    "pass": true,
-   "measured": "0야드 이하: Cover 3 21%, Cover 2 11%, Cover 1 11%"
+   "measured": "0야드 이하: Cover 3 24%, Cover 2 14%, Cover 1 14%"
+  },
+  "X4": {
+   "pass": false,
+   "measured": "그림에 따른 평균 야드의 표준편차 0.82야드, 0야드 이하 3.6%p"
   }
  },
  "tests_passed": {
   "intent": "16 / 27",
-  "post_hoc": "3 / 3"
+  "post_hoc": "3 / 4"
  },
  "parts": {
   "n_held_out": 1789,

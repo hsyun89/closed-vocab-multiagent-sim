@@ -1,7 +1,7 @@
 // 런 플레이(L1/L2): 볼캐리어의 진로 선택, 런 블로킹, 수비수의 추격, 태클.
 // 값은 run_fit.ts가 실제 핸드오프 런(2017 시즌)에 맞춘 것이고 params/run_play.json과 같아야 한다.
 import type { Vec } from "./types.ts";
-import type { MotionLimits } from "./kinematics.ts";
+import { hyp, type MotionLimits } from "./kinematics.ts";
 import { stepTowardVelocity } from "./coverage.ts";
 
 export type DefClass = "front" | "lb" | "back";
@@ -34,9 +34,11 @@ export interface RunRule {
   edgeSpeed?: number;    // N27 후보 K2: edgeGo가 지난 끝의 추격 속도 상한(최고 속도에 대한 비율). 볼캐리어가 라인을 넘은 뒤의 상한은 그대로
   chaseThrough?: boolean; // N28 후보(겨냥): 목표 속도가 4 × 남은 거리에 걸리는 동안(붙음과 버팀이 아닐 때) 볼캐리어의 속도를 더한다. 크기는 상한에서 자른다. 없으면 끔
   edgeClasses?: DefClass[]; // 진단용 (N24, 결과를 본 뒤): 주면 N24의 거는 조건에 "수비수의 종류가 이 안"을 더한다. 없으면 종류를 보지 않는다 (미리 적은 정의)
+  turnStep?: number;     // 진단용 (N31): 볼캐리어가 고르는 방향의 간격(도). 없으면 10
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
   shedRate: number;      // 붙어 있는 1초마다 블로커를 벗겨 낼 확률 비율(1/초)
+  chip?: number;         // N32의 후보 C: 붙은 거리(1.5 × contact) 안에 자기를 맡은 블로커가 없으면 붙어 있는 시간을 이 배로 센다 (스쳐 간 블로커는 더 빨리 벗는다). 없으면 1과 같다
   blockCarry: number;    // 붙어 있는 수비수가 블로커의 움직임에 끌려가는 정도 (0이면 제자리, 1이면 블로커와 같은 속도)
   // 블로커: 맡은 수비수와 볼캐리어 사이를 지킨다
   standoff: number;      // 수비수 앞 이만큼에 선다(야드)
@@ -57,11 +59,14 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined, edgeOne: argv.includes("--edge-one") || undefined,
     edgeGo: num("edge-go"), edgeFollow: argv.includes("--edge-follow") || undefined, edgeSpeed: num("edge-speed"),
     engagedSpeed: num("engaged-speed"), chaseThrough: argv.includes("--chase-through") || undefined, chaseSpeed: num("chase-speed"), // N28
+    chip: num("chip"), shedRate: num("shed-rate"), // N32
     pursuitSpeed: arg("pursuit-speed") ? Object.fromEntries((["front", "lb", "back"] as const).map((c, i) => [c, +arg("pursuit-speed")!.split(",")[i]])) as Record<DefClass, number> : undefined,
     edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
   return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
 }
+/** 명령줄로 바꾸는 스킴의 규칙 (N35). --kick: 끝의 수비수를 풀러에게 비워 둔다 (K). --kick=help: K2, --kick=k3: K3 */
+export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => (argv.includes("--kick=k3") ? { kick: -1, kickHelp: "idle", pull2Past: true } : argv.includes("--kick=help") ? { kick: 0.5, kickHelp: "inside" } : argv.includes("--kick") ? { kick: 0.5 } : {});
 export const DEFAULT_RUN_RULE: RunRule = {
   look: 2, sigma: 2.5, wThreat: 2, wInertia: 4.5, wBlocked: 0.4, carrierAccel: 0.2, carrierSpeed: 0.6,
   readDelay: {"front":0.4,"lb":0.5,"back":1.1}, leadGain: {"front":1.6,"lb":1.6,"back":1.6}, pursuitSpeed: {"front":0.5,"lb":0.6,"back":0.4}, chaseSpeed: 0.7,
@@ -97,8 +102,10 @@ export function lineEdges(blockers: Vec[], defenders: Vec[]): { left: number; ri
   const pick = (end: number, sg: number) => { let best = -1, bx = -Infinity; defenders.forEach((d, j) => { const u = sg * (d.x - end); if (d.y <= EDGE_SNAP_DEPTH && u >= -EDGE_LINE.inside && u <= EDGE_LINE.outside && u > bx) { bx = u; best = j; } }); return best; };
   return { left: pick(line[0], -1), right: pick(line[line.length - 1], 1) };
 }
-const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: Vec, b: Vec) => hyp(a.x - b.x, a.y - b.y);
 const TURNS = Array.from({ length: 13 }, (_, i) => ((i - 6) * 10 * Math.PI) / 180); // 지금 달리는 방향 기준 -60도 ~ +60도
+const turnsBy = new Map<number, number[]>(); // N31: 간격을 바꾼 것
+const turnsOf = (step?: number): number[] => { if (step === undefined) return TURNS; let t = turnsBy.get(step); if (!t) { const n = Math.round(60 / step); turnsBy.set(step, (t = Array.from({ length: 2 * n + 1 }, (_, i) => ((i - n) * step * Math.PI) / 180))); } return t; };
 
 /**
  * 볼캐리어가 고를 방향. 지금 달리는 방향에서 좌우 60도 안의 후보마다 "전진 + 방향 유지 - 수비수의 위협"을 매긴다. x는 좌우, y는 공격 방향.
@@ -106,7 +113,7 @@ const TURNS = Array.from({ length: 13 }, (_, i) => ((i - 6) * 10 * Math.PI) / 18
  * 겨냥점이 look보다 가까우면 look만큼 앞에 있는 것으로 본다 (바로 옆의 점을 향해 옆으로 꺾지 않게). 겨냥점의 깊이를 지나면 aim이 없을 때와 같다.
  */
 export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule, xMin = -Infinity, xMax = Infinity, aim?: Vec): Vec {
-  const speed = Math.hypot(c.vel.x, c.vel.y), tau = rule.look / Math.max(speed, 3);
+  const speed = hyp(c.vel.x, c.vel.y), tau = rule.look / Math.max(speed, 3);
   const h0 = speed > 0.5 ? Math.atan2(c.vel.x, c.vel.y) : 0;
   let best = { x: Math.sin(h0), y: Math.cos(h0) }, bestScore = -Infinity;
   // 겨냥점의 항 (N22). 겨냥점의 깊이에 닿기 전에만 쓴다. 전진의 항은 그대로 두고, 겨냥점의 줄 위에서는 0이 되는 항을 더한다
@@ -116,16 +123,14 @@ export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule,
     const a = aim!;
     if (kind === "lane") return dir.y + w * dir.x * Math.max(-1, Math.min(1, (a.x - c.pos.x) / rule.look));
     if (kind === "miss") return dir.y - w * Math.min(rule.aimCap ?? DEFAULT_AIM_CAP, Math.max(0, Math.abs(c.pos.x + (dir.x / Math.max(dir.y, 0.2)) * (a.y - c.pos.y) - a.x) - (rule.aimHole ?? DEFAULT_AIM_HOLE)) / rule.look);
-    const ax = a.x - c.pos.x, ay = Math.max(a.y - c.pos.y, rule.look), n = Math.hypot(ax, ay); // "line": 미리 적었다가 버린 식. 전진 대신 겨냥점으로 가는 곧은 방향
+    const ax = a.x - c.pos.x, ay = Math.max(a.y - c.pos.y, rule.look), n = hyp(ax, ay); // "line": 미리 적었다가 버린 식. 전진 대신 겨냥점으로 가는 곧은 방향
     return (w * (dir.x * ax + dir.y * ay)) / n;
   };
-  for (const a of TURNS) {
+  const ahead = defenders.map((d) => ({ x: d.pos.x + d.vel.x * tau, y: d.pos.y + d.vel.y * tau })), weight = defenders.map((d) => rule.wThreat * (d.engaged ? rule.wBlocked : 1)); // 방향마다 같으므로 한 번만
+  for (const a of turnsOf(rule.turnStep)) {
     const dir = { x: Math.sin(h0 + a), y: Math.cos(h0 + a) }, p = { x: c.pos.x + dir.x * rule.look, y: c.pos.y + dir.y * rule.look };
     let score = forward(dir) + rule.wInertia * Math.cos(a);
-    for (const d of defenders) {
-      const q = { x: d.pos.x + d.vel.x * tau, y: d.pos.y + d.vel.y * tau };
-      score -= rule.wThreat * (d.engaged ? rule.wBlocked : 1) * Math.exp(-dist(p, q) / rule.sigma);
-    }
+    for (let i = 0; i < ahead.length; i++) score -= weight[i] * Math.exp(-dist(p, ahead[i]) / rule.sigma);
     if (p.x < xMin + 1 || p.x > xMax - 1) score -= 2;
     if (score > bestScore) { bestScore = score; best = dir; }
   }
@@ -138,7 +143,7 @@ export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule,
  */
 export type CarrierPolicy = (c: Mover, defenders: RunDefender[], blockers: Vec[], xMin: number, xMax: number) => number;
 export function turned(c: Mover, turn: number): Vec {
-  const h = Math.hypot(c.vel.x, c.vel.y) > 0.5 ? Math.atan2(c.vel.x, c.vel.y) : 0;
+  const h = hyp(c.vel.x, c.vel.y) > 0.5 ? Math.atan2(c.vel.x, c.vel.y) : 0;
   return { x: Math.sin(h + turn), y: Math.cos(h + turn) };
 }
 
@@ -148,18 +153,18 @@ export function stepCarrier(c: Mover, defenders: RunDefender[], rule: RunRule, d
   const sp = c.lim.vMax * rule.carrierSpeed * drag;
   const next = stepTowardVelocity(c.pos, c.vel, { x: dir.x * sp, y: dir.y * sp }, c.lim, rule.carrierAccel, dt);
   c.pos = next.pos; c.vel = next.vel;
-  const s = Math.hypot(c.vel.x, c.vel.y);
+  const s = hyp(c.vel.x, c.vel.y);
   if (drag < 1 && s > sp) c.vel = { x: (c.vel.x * sp) / s, y: (c.vel.y * sp) / s };
 }
 
-/** 수비수 한 명을 dt만큼 움직인다. blockers는 공격의 블로커 위치들. 한 번 블로커와 붙으면 벗겨 내거나 블로커가 멀어질 때까지 붙어 있다. */
-export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, blockers: Vec[], rule: RunRule, dt: number, blockerVel?: Vec[]): void {
+/** 수비수 한 명을 dt만큼 움직인다. blockers는 공격의 블로커 위치들. 한 번 블로커와 붙으면 벗겨 내거나 블로커가 멀어질 때까지 붙어 있다. shedPace: 벗기까지의 시간을 세는 빠르기 (N32의 chip). */
+export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, blockers: Vec[], rule: RunRule, dt: number, blockerVel?: Vec[], shedPace = 1): void {
   if (d.snapY === undefined) d.snapY = d.pos.y; // 처음 부를 때의 자리가 스냅의 자리다 (N24의 거는 조건 (가)에만 쓴다)
   let near = Infinity, nb = -1;
   blockers.forEach((b, i) => { const s = dist(b, d.pos); if (s < near) { near = s; nb = i; } });
   d.engaged = !d.free && near < (d.engaged ? 1.5 * rule.contact : rule.contact);
   if (d.engaged) {
-    d.engagedTime = (d.engagedTime ?? 0) + dt;
+    d.engagedTime = (d.engagedTime ?? 0) + dt * shedPace;
     if (d.shedAfter !== undefined && d.engagedTime >= d.shedAfter) { d.free = true; d.engaged = false; }
   }
   if (t < rule.readDelay[d.cls]) { const n = stepTowardVelocity(d.pos, d.vel, { x: 0, y: 0 }, d.lim, 1, dt); d.pos = n.pos; d.vel = n.vel; d.why = "read"; return; }
@@ -173,25 +178,25 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
     if ((rule.edgeOne ? d.edge === true : snapY <= EDGE_SNAP_DEPTH) && (!rule.edgeClasses || rule.edgeClasses.includes(d.cls)) && !d.engaged && carrier.pos.y < 0 && sg * carrier.vel.x > 0 && (rule.edgeGo === undefined || t < rule.edgeGo)) {
       if (rule.edgeContain !== undefined) aim.x = sg > 0 ? Math.max(aim.x, carrier.pos.x + rule.edgeContain) : Math.min(aim.x, carrier.pos.x - rule.edgeContain); // 후보 C: 바깥을 지킨다
       if (rule.edgeStandoff !== undefined) { // 후보 D: 볼캐리어에서 자기 쪽으로 r야드 떨어진 점을 겨냥한다
-        const ux = d.pos.x - carrier.pos.x, uy = d.pos.y - carrier.pos.y, g = Math.hypot(ux, uy) || 1e-9;
+        const ux = d.pos.x - carrier.pos.x, uy = d.pos.y - carrier.pos.y, g = hyp(ux, uy) || 1e-9;
         const r = d.standoff ?? rule.edgeStandoff; // N26 후보 S: 끝마다 뽑은 거리
         if (g <= r) { if (rule.edgeFollow) follow = true; else hold = true; } else { aim.x = carrier.pos.x + (r * ux) / g; aim.y = carrier.pos.y + (r * uy) / g; }
       }
     }
   }
-  const dx = aim.x - d.pos.x, dy = aim.y - d.pos.y, dd = Math.hypot(dx, dy) || 1e-9;
+  const dx = aim.x - d.pos.x, dy = aim.y - d.pos.y, dd = hyp(dx, dy) || 1e-9;
   const goSpeed = rule.edgeSpeed !== undefined && d.edge === true && rule.edgeGo !== undefined && t >= rule.edgeGo ? rule.edgeSpeed : undefined; // N27 K2
   const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, rule.pursuitSpeed[d.cls]) : goSpeed ?? rule.pursuitSpeed[d.cls]), sp = hold ? 0 : Math.min(cap, 4 * dd);
-  const cs = Math.hypot(carrier.vel.x, carrier.vel.y), fk = cs > cap ? cap / cs : 1; // N27 K1: 볼캐리어의 속도 (상한은 같음)
+  const cs = hyp(carrier.vel.x, carrier.vel.y), fk = cs > cap ? cap / cs : 1; // N27 K1: 볼캐리어의 속도 (상한은 같음)
   let want = follow ? { x: carrier.vel.x * fk, y: carrier.vel.y * fk } : { x: (dx / dd) * sp, y: (dy / dd) * sp };
   if (rule.chaseThrough && !d.engaged && !hold && !follow && 4 * dd < cap) { // N28: 움직이는 점을 쫓는 몫을 더한다
     want = { x: 4 * dx + carrier.vel.x, y: 4 * dy + carrier.vel.y };
-    const w = Math.hypot(want.x, want.y); if (w > cap) want = { x: (want.x * cap) / w, y: (want.y * cap) / w };
+    const w = hyp(want.x, want.y); if (w > cap) want = { x: (want.x * cap) / w, y: (want.y * cap) / w };
   }
   const n = stepTowardVelocity(d.pos, d.vel, want, d.lim, 1, dt);
   d.pos = n.pos; d.vel = n.vel;
-  const s = Math.hypot(d.vel.x, d.vel.y);
-  d.why = d.engaged ? "engaged" : hold || follow ? "hold" : s < Math.hypot(want.x, want.y) - 0.25 ? "accel" : 4 * dd < cap ? (4 * gap >= cap ? "lead" : "near") : "cap";
+  const s = hyp(d.vel.x, d.vel.y);
+  d.why = d.engaged ? "engaged" : hold || follow ? "hold" : s < hyp(want.x, want.y) - 0.25 ? "accel" : 4 * dd < cap ? (4 * gap >= cap ? "lead" : "near") : "cap";
   if (d.engaged && s > cap) d.vel = { x: (d.vel.x * cap) / s, y: (d.vel.y * cap) / s };
   // 붙어 있는 수비수는 블로커가 가는 쪽으로 밀린다
   if (d.engaged && blockerVel && rule.blockCarry > 0 && nb >= 0) d.pos = { x: d.pos.x + blockerVel[nb].x * rule.blockCarry * dt, y: d.pos.y + blockerVel[nb].y * rule.blockCarry * dt };
@@ -199,10 +204,10 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
 
 /** 블로커 한 명을 dt만큼 움직인다: 맡은 수비수와 볼캐리어 사이, 수비수 앞 standoff 지점으로. */
 export function stepRunBlocker(b: Mover, target: Vec, carrier: Vec, rule: RunRule, dt: number): void {
-  const ux = carrier.x - target.x, uy = carrier.y - target.y, u = Math.hypot(ux, uy) || 1e-9;
+  const ux = carrier.x - target.x, uy = carrier.y - target.y, u = hyp(ux, uy) || 1e-9;
   const spot = { x: target.x + (ux / u) * rule.standoff, y: target.y + (uy / u) * rule.standoff };
   let want = { x: rule.blockGain * (spot.x - b.pos.x), y: rule.blockGain * (spot.y - b.pos.y) };
-  const w = Math.hypot(want.x, want.y);
+  const w = hyp(want.x, want.y);
   if (w > b.lim.vMax) want = { x: (want.x * b.lim.vMax) / w, y: (want.y * b.lim.vMax) / w };
   const n = stepTowardVelocity(b.pos, b.vel, want, b.lim, 1, dt);
   b.pos = n.pos; b.vel = n.vel;
@@ -240,6 +245,9 @@ export interface SchemeRule {
   pullSpeed: number;     // 풀: 달리는 속도 (최고 속도에 곱하는 값)
   pullMeet: number;      // 풀: 가는 길에 이 거리 안으로 들어온, 아무도 맡지 않은 수비수를 막는다(야드)
   hingeFlow: number;     // 갭: 백사이드 태클이 맡을 수비수가 없을 때 안쪽으로 닫는 속도(yd/s)
+  kick?: number;         // 갭 (N35): 주면 풀하는 가드가 플레이 쪽 끝의 수비수를 제 몫으로 잡아 두고 다른 블로커는 그 수비수를 고르지 않는다. 값은 끝의 수비수가 맨 끝의 라인맨보다 안쪽에 서도 되는 거리(야드. 음수면 그만큼 바깥에 서 있어야 한다). 없으면 잡아 두지 않는다
+  kickHelp?: "inside" | "idle"; // 갭 (N35): kick과 함께, 맡을 수비수가 없는 플레이 쪽 라인맨은 안쪽의 가장 가까운 1단계 수비수를 이웃과 함께 막는다. inside(K2)면 바깥의 2단계로 오르지도 않는다
+  pull2Past?: boolean;   // Counter (N35의 K3): 두 번째 풀러는 센터의 자리를 지나기 전에는 만나는 수비수를 막지 않고 지나간다
   shared?: boolean;      // 구조의 스위치 (N14b). true면 종류마다 차례로 고르지 않고 모든 종류가 한 배정 문제를 함께 푼다 (assignShared)
 }
 // 값은 scheme_fit.ts가 실제 런(2017 시즌, 라인맨 5명)의 절반에 맞춘 것이고 params/run_scheme.json과 같아야 한다.
@@ -251,9 +259,9 @@ export const DEFAULT_SCHEME_RULE: SchemeRule = {
  *  pull2Inside: 두 번째 풀러는 첫 풀러보다 이만큼 안쪽에서 올라간다(야드). pull2Delay: 두 번째 풀러가 떠날 때까지(초).
  *  leadDepth: 리드가 향하는 자리는 구멍에서 스크리미지 라인을 이만큼 넘은 곳(야드). leadMeet: 가는 길에 이 거리 안으로 들어온 수비수를 막는다(야드). leadSide: 리드가 맡을 라인배커는 구멍에서 좌우로 이 거리 안(야드). */
 export const KIND_CONST = { pull2Inside: 2.5, pull2Delay: 0.3, leadDepth: 1, leadMeet: 2.5, leadSide: 4 };
-export interface BlockState { role: BlockRole; home: Vec; target: number; pullTo?: number; arrived?: boolean; reserved?: number } // reserved: 함께 푸는 배정이 풀러에게 맡긴 수비수 (가서 만난다)
+export interface BlockState { role: BlockRole; home: Vec; target: number; pullTo?: number; arrived?: boolean; reserved?: number; meetFrom?: number } // reserved: 함께 푸는 배정이 풀러에게 맡긴 수비수 (가서 만난다)
 /** 다른 블로커가 맡은(또는 맡기로 한) 수비수인가. */
-export const claimedBy = (plan: BlockState[], i: number) => (q: number) => plan.some((s, m) => m !== i && (s.target === q || s.reserved === q));
+export const claimedBy = (plan: BlockState[], i: number) => (q: number) => { for (let m = 0; m < plan.length; m++) if (m !== i && (plan[m].target === q || plan[m].reserved === q)) return true; return false; };
 
 /**
  * 블로커마다 맡을 수비수를 정한다. 스킴이 있는 라인맨이 먼저 규칙대로 고르고, 나머지(man)는 남은 수비수 중 가까운 짝부터 맺는다.
@@ -274,15 +282,26 @@ export function assignSchemeBlocks(blockers: { pos: Vec; role: BlockRole }[], de
     return best >= 0;
   };
   const line = blockers.map((b, i) => i).filter((i) => blockers[i].role.scheme !== "man").sort((a, b) => (blockers[b].role.slot ?? 0) - (blockers[a].role.slot ?? 0)); // 플레이 쪽부터
+  const first = sr.kick === undefined ? undefined : line.find((i) => blockers[i].role.pull && blockers[i].role.kind !== "pull2");
+  if (first !== undefined) { // 킥아웃할 끝의 수비수는 풀러의 몫 (N35). 라인의 안쪽에 선 수비수는 내려 막을 몫이라 비워 두지 않는다
+    const dir = blockers[first].role.dir, e = lineEdges(blockers.map((b) => b.pos), defenders.map((d) => d.pos))[dir > 0 ? "right" : "left"], outer = Math.max(...line.filter((i) => !blockers[i].role.pull).map((i) => blockers[i].pos.x * dir));
+    if (e >= 0 && defenders[e].pos.x * dir >= outer - sr.kick!) { st[first].reserved = e; taken.add(e); }
+  }
   for (const i of line) {
     const r = blockers[i].role;
     if (r.pull) { // 플레이 쪽 맨 끝의 라인맨을 지나서 올라간다
       const edge = Math.max(...line.filter((m) => !blockers[m].role.pull).map((m) => blockers[m].pos.x * r.dir), blockers[i].pos.x * r.dir);
-      st[i].pullTo = (edge + sr.pullPast - (r.kind === "pull2" ? KIND_CONST.pull2Inside : 0)) * r.dir; continue;
+      st[i].pullTo = (edge + sr.pullPast - (r.kind === "pull2" ? KIND_CONST.pull2Inside : 0)) * r.dir;
+      if (sr.pull2Past && r.kind === "pull2") st[i].meetFrom = blockers[line.find((m) => blockers[m].role.slot === 2) ?? i].pos.x;
+      continue;
     }
     if (r.scheme === "zone") pick(i, (o, depth) => o >= -sr.zoneBack && o <= sr.zoneFront && depth <= sr.lineDepth);
     else if (r.slot === 0) pick(i, (o, depth) => o >= -2.5 && o <= 2.5 && depth <= sr.lineDepth); // 백사이드 태클: 자기 앞과 양옆
-    else pick(i, (o, depth) => o >= -sr.downWin && o <= 0.5 && depth <= sr.lineDepth) || pick(i, (o, depth) => o >= -sr.downWin - 1 && o <= 2 && depth <= 7); // 내려 막을 수비수가 없으면 2단계로 오른다
+    else {
+      const help = sr.kickHelp && first !== undefined && (r.slot ?? 0) >= 3;
+      if (pick(i, (o, depth) => o >= -sr.downWin && o <= 0.5 && depth <= sr.lineDepth) || pick(i, (o, depth) => o >= -sr.downWin - 1 && o <= (help && sr.kickHelp === "inside" ? 0.5 : 2) && depth <= 7) || !help) continue; // 내려 막을 수비수가 없으면 2단계로 오른다
+      let bd = Infinity; defenders.forEach((d, j) => { const s = dist(d.pos, blockers[i].pos); if (j !== st[first].reserved && d.pos.y <= sr.lineDepth && (d.pos.x - blockers[i].pos.x) * r.dir <= 0.5 && s < bd) { bd = s; st[i].target = j; } }); // 안쪽을 함께 막는다
+    }
   }
   // 앞이 빈 존 라인맨은 2단계에서 가장 가까운 수비수
   for (const i of line) if (st[i].target < 0 && blockers[i].role.scheme === "zone") pick(i, (o, depth) => o >= -1 && o <= sr.zoneFront + 1.5 && depth <= 7);
@@ -291,7 +310,7 @@ export function assignSchemeBlocks(blockers: { pos: Vec; role: BlockRole }[], de
   blockers.forEach((b, i) => { if (b.role.kind !== "lead") return; const hx = (st[i].pullTo = b.role.aimX ?? b.pos.x); let bd = Infinity;
     defenders.forEach((d, j) => { const s = dist(d.pos, { x: hx, y: KIND_CONST.leadDepth }); if (!taken.has(j) && d.cls === "lb" && Math.abs(d.pos.x - hx) <= KIND_CONST.leadSide && s < bd) { bd = s; st[i].reserved = j; } });
     if (st[i].reserved !== undefined) taken.add(st[i].reserved!); });
-  const pairs = rest.flatMap((i) => defenders.map((d, j) => ({ i, j, s: dist(blockers[i].pos, d.pos) }))).filter((p) => p.s <= maxReach && !(blockers[p.i].role.noFront && defenders[p.j].cls === "front")).sort((a, b) => a.s - b.s);
+  const pairs = rest.flatMap((i) => defenders.map((d, j) => ({ i, j, s: dist(blockers[i].pos, d.pos) }))).filter((p) => p.s <= maxReach && !(blockers[p.i].role.noFront && defenders[p.j].cls === "front") && !(first !== undefined && st[first].reserved === p.j)).sort((a, b) => a.s - b.s);
   for (const p of pairs) if (st[p.i].target < 0 && !taken.has(p.j)) { st[p.i].target = p.j; taken.add(p.j); }
   for (const p of pairs) if (st[p.i].target < 0) st[p.i].target = p.j;
   return st;
@@ -360,7 +379,7 @@ export function assignShared(blockers: Blk[], defenders: { pos: Vec; cls: DefCla
 /** spot으로 간다. lead는 spot이 움직이는 속도: 더해 주지 않으면 움직이는 자리를 항상 뒤에서 쫓게 된다. */
 const moveTo = (b: Mover, spot: Vec, gain: number, dt: number, cap = 1, lead: Vec = { x: 0, y: 0 }) => {
   let want = { x: lead.x + gain * (spot.x - b.pos.x), y: lead.y + gain * (spot.y - b.pos.y) };
-  const w = Math.hypot(want.x, want.y), vm = b.lim.vMax * cap;
+  const w = hyp(want.x, want.y), vm = b.lim.vMax * cap;
   if (w > vm) want = { x: (want.x * vm) / w, y: (want.y * vm) / w };
   const n = stepTowardVelocity(b.pos, b.vel, want, b.lim, 1, dt);
   b.pos = n.pos; b.vel = n.vel;
@@ -390,7 +409,7 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
     if (r.kind === "pull2" && t < KIND_CONST.pull2Delay) return; // 두 번째 풀러는 첫 풀러가 지나간 뒤에 떠난다
     const goal = { x: st.pullTo!, y: st.home.y - sr.pullDepth };
     const res = st.reserved ?? -1; // 함께 푸는 배정이 맡긴 수비수가 있으면 그 수비수만 만난다
-    const near = (b.pos.x - st.home.x) * r.dir > 1 ? (res >= 0 ? (dist(defenders[res], b.pos) < sr.pullMeet ? res : -1) : nearestFree((o, depth) => o > -0.5 && depth > -3, sr.pullMeet)) : -1; // 뒤로 뚫고 들어온 수비수도 만나면 막는다
+    const near = (b.pos.x - st.home.x) * r.dir > 1 && (st.meetFrom === undefined || (b.pos.x - st.meetFrom) * r.dir > 0) ? (res >= 0 ? (dist(defenders[res], b.pos) < sr.pullMeet ? res : -1) : nearestFree((o, depth) => o > -0.5 && depth > -3, sr.pullMeet)) : -1; // 뒤로 뚫고 들어온 수비수도 만나면 막는다
     if (near >= 0) { st.target = near; stepRunBlocker(b, defenders[near], carrier, rule, dt); return; }
     if ((b.pos.x - goal.x) * r.dir >= -0.3) st.arrived = true;
     if (st.arrived) { // 올라가며 가장 가까운, 아무도 맡지 않은 수비수를 찾는다
@@ -403,7 +422,7 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
   if (r.scheme === "zone") {
     const flow = t > sr.zoneStep ? r.dir * (r.wide ? sr.zoneFlow.wide : sr.zoneFlow.narrow) : 0, xf = st.home.x + r.dir * (r.wide ? sr.zoneFlow.wide : sr.zoneFlow.narrow) * Math.max(0, t - sr.zoneStep);
     if (tgt) {
-      const ux = carrier.x - tgt.x, uy = carrier.y - tgt.y, u = Math.hypot(ux, uy) || 1e-9;
+      const ux = carrier.x - tgt.x, uy = carrier.y - tgt.y, u = hyp(ux, uy) || 1e-9;
       moveTo(b, { x: (1 - sr.zoneTrack) * (tgt.x + (ux / u) * rule.standoff) + sr.zoneTrack * xf, y: tgt.y + (uy / u) * rule.standoff }, rule.blockGain, dt, 1, { x: sr.zoneTrack * flow, y: 0 }); return;
     }
     const show = t > sr.zoneStep ? nearestFree((o, depth) => o >= -1 && o <= 3 && depth >= -0.5 && depth <= 3, 3.5) : -1;
@@ -423,12 +442,14 @@ export interface RunInput {
   schemeRule?: SchemeRule;
   aim?: Vec;              // 작전의 겨냥점 (스크리미지 라인 기준 좌표). 주면 볼캐리어가 공을 받은 뒤 겨냥점의 깊이에 닿기 전까지 그쪽을 향한다 (N22). 실제 스냅을 돌리는 길은 주지 않는다
   carrierPolicy?: CarrierPolicy; // 볼캐리어의 방향 고르기를 바꿔 끼운다 (없으면 chooseHeading)
+  planFrom?: { blockers: Vec[]; defenders: Vec[] }; // 진단용 (N31): 스냅 때의 결정(누가 누구를 맡는가, 누가 라인의 끝인가)을 이 자리로 정한다. 움직임은 진짜 자리에서 시작한다
   fixedTargets?: number[]; // 진단용: 블로커마다 맡을 수비수를 정해 준다 (-1은 아무도 맡지 않고 제자리). 주면 스킴의 움직임 없이 모두 그 수비수만 따라가 막는다
 }
 export interface RunOutcome {
   carrier: Vec[]; blockers: Vec[][]; defenders: Vec[][];   // 0.1초 간격 궤적
   contactTime?: number; contactY?: number;                 // 첫 접촉
   endTime: number; gain: number; ended: "tackle" | "out_of_bounds" | "touchdown" | "time";
+  engaged?: { mine: number; brush: number };               // 첫 접촉까지 붙어 있던 시간(초, 수비수의 합). 맡은 블로커가 거리 안에 있던 것과 없던 것. rule.chip을 준 때만 (N32)
 }
 
 /** 스냅부터 태클까지 런 플레이를 실행한다. random이 없으면 블로커는 끝까지 버티고, 접촉한 시간이 1/tackleRate초 쌓이면 쓰러진다. */
@@ -438,9 +459,10 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   const bs: Mover[] = inp.blockers.map((b) => ({ pos: { ...b.pos }, vel: { x: 0, y: 0 }, lim: b.lim }));
   const ds: RunDefender[] = inp.defenders.map((d) => ({ pos: { ...d.pos }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls,
     shedAfter: random && rule.shedRate > 0 ? -Math.log(1 - random()) / rule.shedRate : undefined }));
-  if (rule.edgeOne) { const e = lineEdges(inp.blockers.map((b) => b.pos), inp.defenders.map((d) => d.pos)); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, random ? random() : 0.5); } } // N25, N26 S
+  if (rule.edgeOne) { const e = lineEdges(inp.planFrom?.blockers ?? inp.blockers.map((b) => b.pos), inp.planFrom?.defenders ?? inp.defenders.map((d) => d.pos)); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, random ? random() : 0.5); } } // N25, N26 S
   const sr = inp.schemeRule ?? DEFAULT_SCHEME_RULE;
-  const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d) => ({ pos: d.pos, cls: d.cls })), sr);
+  const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: inp.planFrom?.blockers[i] ?? b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d, i) => ({ pos: inp.planFrom?.defenders[i] ?? d.pos, cls: d.cls })), sr);
+  if (inp.planFrom) plan.forEach((st, i) => { st.home = { ...bs[i].pos }; });
   const out: RunOutcome = { carrier: [{ ...c.pos }], blockers: bs.map((b) => [{ ...b.pos }]), defenders: ds.map((d) => [{ ...d.pos }]), endTime: duration, gain: 0, ended: "time" };
   let touching = 0, touched = 0, policyDir: Vec | undefined;
   const finish = (t: number, how: RunOutcome["ended"]) => { out.endTime = +t.toFixed(2); out.ended = how; out.gain = c.pos.y; return out; };
@@ -457,6 +479,9 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
       const bpos = bs.map((b) => b.pos);
       const bvel = bs.map((b) => b.vel);
       if (rule.engageAssignedOnly) ds.forEach((d, q) => { const mine = plan.map((st, i) => (st.target === q ? i : -1)).filter((i) => i >= 0); stepRunDefender(d, t, c, mine.map((i) => bpos[i]), rule, dt, mine.map((i) => bvel[i])); });
+      else if (rule.chip !== undefined) ds.forEach((d, q) => { // N32
+        const mine = plan.some((st, i) => st.target === q && dist(bpos[i], d.pos) < 1.5 * rule.contact); stepRunDefender(d, t, c, bpos, rule, dt, bvel, mine ? 1 : rule.chip);
+        if (d.engaged && out.contactTime === undefined) (out.engaged ??= { mine: 0, brush: 0 })[mine ? "mine" : "brush"] += dt; });
       else for (const d of ds) stepRunDefender(d, t, c, bpos, rule, dt, bvel);
       const dpos = ds.map((d) => d.pos);
       bs.forEach((b, i) => stepSchemeBlocker(b, plan[i], t, dpos, claimedBy(plan, i), c.pos, rule, sr, dt));

@@ -18,7 +18,8 @@ export const PARTS: Part[] = [REAL("L0", false), REAL("L0a", true), part("Bn", "
   part("시각 빼기", "rooo"), part("좌우 빼기", "oroo"), part("깊이 빼기", "ooro"), part("속도 빼기", "ooor"),
   part("좌우 섞음", "rmrr"), part("자리 섞음", "rmmr"), part("넷 섞음", "mmmm"),
   part("Bn (겨냥점 없음)", "rrrr", false), part("자리만 (겨냥점 없음)", "roor", false), part("넷 모두 (겨냥점 없음)", "oooo", false),
-  { ...part("P1", "rrrr"), spread: "lateral" }, { ...part("P4", "rrrr"), spread: "all" }]; // 후보: handoff.ts의 분포에서 시드마다 뽑음
+  { ...part("P1", "rrrr"), spread: "n30" }, { ...part("P4", "rrrr"), spread: "n30_all" }, { ...part("T", "rrrr"), spread: "lateral" }]; // P1과 P4는 N30의 표, T는 N31에서 끝을 고친 표 (지금의 기본값)
+// // 후보: handoff.ts의 분포에서 시드마다 뽑음
 interface Row { name: string; seeds: number; g: number[]; fam: string[]; concept: string[]; real: number[]; gain: number[][]; late: boolean[][] } // 런마다, 시드마다. late: 핸드오프 뒤 0.8초 넘게 이어졌는가 (실제 표본의 조건)
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 

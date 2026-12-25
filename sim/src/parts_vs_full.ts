@@ -5,16 +5,19 @@
 // "지금"은 N28까지의 기본값이다 (N29가 W를 기본값으로 넣은 뒤에도 같은 숫자를 내려고 NO_EDGE를 건다)
 // 재기:   node src/parts_vs_full.ts [--shard=0/3] [--seeds=4] [--only=이름,이름] --out=파일          (맞추는 절반)
 //         --held-half: 남긴 절반에서 지금의 규칙과 W만 (고른 뒤에 한 번만)
+//         --now --only=지금,"N32 C": 지금의 기본값(N29 뒤)과 N32의 후보 C
 // 합치기: node src/parts_vs_full.ts --merge=파일,파일,…   순위 상관(J1), 짝지은 표준오차와 조건 ①′(J2)을 낸다. 표준오차는 경기 단위 부트스트랩 1,000번 (시드 20261222)
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
 import { DEFAULT_RUN_RULE, NO_EDGE, simulateRun, type DefClass, type RunRule } from "./run.ts";
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-const B: RunRule = Object.fromEntries(Object.entries({ ...DEFAULT_RUN_RULE, ...NO_EDGE }).filter(([, v]) => v !== undefined)) as unknown as RunRule, mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+const NOW = process.argv.includes("--now"); // N32: N29 뒤의 기본값에서 견준다
+const B: RunRule = Object.fromEntries(Object.entries({ ...DEFAULT_RUN_RULE, ...(NOW ? {} : NO_EDGE) }).filter(([, v]) => v !== undefined)) as unknown as RunRule, mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 const W: Partial<RunRule> = { edgeStandoff: 3.83, edgeOne: true, edgeGo: 1.7 };
 export const VARIANTS: { name: string; kind: "base" | "cand" | "shake"; over: Partial<RunRule> }[] = [
   { name: "지금", kind: "base", over: {} },
+  ...(NOW ? [{ name: "N32 C", kind: "cand" as const, over: { chip: 2.315, shedRate: 0.1212 } }] : []),
   ...([["N23 B", { frontHold: 0.24 }], ["N24 C", { edgeContain: 2.94 }], ["N24 D", { edgeStandoff: 3.83 }], ["N25 C1", { edgeContain: 2.94, edgeOne: true }], ["N25 D1", { edgeStandoff: 3.83, edgeOne: true }], ["W", W],
     ["N26 S", { edgeStandoff: 3.83, edgeOne: true, edgeStandoffQ: [0.44, 2.2, 2.47, 2.87, 3.37, 3.83, 4.2, 4.7, 5.48, 6.57, 12.95] }], ["N27 K1", { ...W, edgeFollow: true }], ["N27 K2", { ...W, edgeSpeed: 0.358 }], ["N28 F1", { engagedSpeed: 0.384 }], ["N28 P1", { ...W, engagedSpeed: 0.384 }]] as [string, Partial<RunRule>][]).map(([name, over]) => ({ name, kind: "cand" as const, over })),
   ...([["readDelay", 0.1], ["leadGain", 0.2], ["pursuitSpeed", 0.1]] as const).flatMap(([k, d]) => (["front", "lb", "back"] as DefClass[]).flatMap((c) => [1, -1].map((sg) => ({ name: `${k}.${c} ${sg > 0 ? "+" : "−"}`, kind: "shake" as const, over: { [k]: { ...B[k], [c]: +(B[k][c] + sg * d).toFixed(3) } } as Partial<RunRule> })))),
@@ -48,7 +51,7 @@ if (arg("merge")) {
   const HELD = process.argv.includes("--held-half"), all = loadRunPlays("game"), wide = wideZoneFlow(all.filter((p) => !p.heldOut)), half = all.filter((p) => p.heldOut === HELD), l3 = GV.find((v) => v.name.startsWith("L3"))!;
   const runs = half.map((pl, i) => ({ pl, i })).filter(({ pl }) => inputOf(pl, l3, wide)), inputs = runs.map(({ pl }) => inputOf(pl, GV[0], wide)!), nSeed = +(arg("seeds") ?? 4);
   const [si, sn] = (arg("shard") ?? "0/1").split("/").map(Number), only = arg("only")?.split(",");
-  const list = HELD ? VARIANTS.filter((v) => v.kind === "base" || v.name === "W") : VARIANTS.filter((v, k) => (only ? only.includes(v.name) : k % sn === si));
+  const list = HELD ? VARIANTS.filter((v) => v.kind === "base" || v.name === (NOW ? "N32 C" : "W")) : VARIANTS.filter((v, k) => (only ? only.includes(v.name) : k % sn === si));
   const err = (sim: Vec[], real: Vec[], from: number, to: number) => { let s = 0; for (let k = from; k <= to; k++) s += dist(sim[Math.min(k, sim.length - 1)], real[k]); return s / (to - from + 1); };
   const real_gain = mean(runs.map(({ pl }) => pl.s.gain)), real_loss = mean(runs.map(({ pl }) => (pl.s.gain <= 0 ? 1 : 0))), rows: Row[] = [];
   for (const v of list) {

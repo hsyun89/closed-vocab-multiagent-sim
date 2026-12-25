@@ -35,19 +35,19 @@
    "id": "R5",
    "title": "Inside Zone에는 컷백이 있고 Power에는 드물다",
    "pass": false,
-   "measured": "스크리미지 라인을 넘은 런 중 센터 반대쪽으로 넘은 비율: Inside Zone 10%, Power 11%"
+   "measured": "스크리미지 라인을 넘은 런 중 센터 반대쪽으로 넘은 비율: Inside Zone 1%, Power 1%"
   },
   {
    "id": "R6",
    "title": "Power에서 반대쪽 가드가 풀한다",
    "pass": true,
-   "measured": "2.0초까지 이어진 플레이 970개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
+   "measured": "2.0초까지 이어진 플레이 966개 중 LG가 공보다 2야드 이상 오른쪽인 비율 100%"
   },
   {
    "id": "R7",
    "title": "Power에서 풀한 가드가 엔드를 킥아웃한다",
    "pass": true,
-   "measured": "RE에 가장 가까운 블로커가 LG인 시드 94%"
+   "measured": "RE에 가장 가까운 블로커가 LG인 시드 98%"
   },
   {
    "id": "R8",
@@ -59,19 +59,19 @@
    "id": "R9",
    "title": "박스에 수비수를 더 넣으면 덜 나간다",
    "pass": false,
-   "measured": "평균 야드가 -0.1야드 줄어듦"
+   "measured": "평균 야드가 0.0야드 줄어듦"
   },
   {
    "id": "R10",
    "title": "Inside Zone 대 Cover 1은 보통의 런",
    "pass": true,
-   "measured": "평균 3.8야드, 10야드 이상 9%"
+   "measured": "평균 3.4야드, 10야드 이상 8%"
   },
   {
    "id": "R11",
    "title": "블록 임무를 지운 가드는 막지 않는다",
    "pass": false,
-   "measured": "평균 야드가 -0.2야드 줄어듦"
+   "measured": "평균 야드가 -0.1야드 줄어듦"
   },
   {
    "id": "P1",
@@ -172,25 +172,31 @@
  ],
  "post_hoc": {
   "passed": 3,
-  "total": 3,
+  "total": 4,
   "tests": [
    {
     "id": "X1",
     "title": "Inside Zone: 백필드에서 지나치게 자주 잡히지 않는다",
     "pass": true,
-    "measured": "0야드 이하: Cover 3 16%, Cover 2 12%, Cover 1 15%"
+    "measured": "0야드 이하: Cover 3 20%, Cover 2 16%, Cover 1 18%"
    },
    {
     "id": "X2",
     "title": "Outside Zone: 백필드에서 지나치게 자주 잡히지 않는다",
     "pass": true,
-    "measured": "0야드 이하: Cover 3 13%, Cover 2 18%, Cover 1 17%"
+    "measured": "0야드 이하: Cover 3 14%, Cover 2 20%, Cover 1 20%"
    },
    {
     "id": "X3",
     "title": "Power: 백필드에서 지나치게 자주 잡히지 않는다",
     "pass": true,
-    "measured": "0야드 이하: Cover 3 21%, Cover 2 11%, Cover 1 11%"
+    "measured": "0야드 이하: Cover 3 24%, Cover 2 14%, Cover 1 14%"
+   },
+   {
+    "id": "X4",
+    "title": "같은 뜻으로 다시 그린 그림은 비슷한 야드를 낸다",
+    "pass": false,
+    "measured": "그림에 따른 평균 야드의 표준편차 0.82야드, 0야드 이하 3.6%p"
    }
   ]
  }

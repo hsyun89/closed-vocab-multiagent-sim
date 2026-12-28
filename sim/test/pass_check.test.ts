@@ -43,6 +43,6 @@ test("패스의 22명 검사: 읽은 작전이 스키마에 맞고, 스냅의 �
   assert.deepEqual(["D5", "D6", "D7", "D8", "D9", "D10", "D11"].map((s) => covers.get(s)), ["L1", "R1", "L2", "R2", "B1", "deep_half_left", "deep_half_right"]);
   // 바깥으로 꺾는 루트는 왼쪽과 오른쪽에서 같은 말(바깥 +)이 되고, 꺾는 루트가 곧은 루트보다, 백은 마지막에 읽힌다
   const br = (s: string) => (man.offense.assignments.find((a) => a.slot === s)!.task as any).shape.breaks;
-  assert.deepEqual(br("O7").map((b: any) => Math.round(b.directionDeg)), [0, 90]); assert.deepEqual(br("O8").map((b: any) => Math.round(b.directionDeg)), [0, 90]);
+  assert.deepEqual(br("O7").map((b: any) => Math.round(b.directionDeg) + 0), [0, 90]); assert.deepEqual(br("O8").map((b: any) => Math.round(b.directionDeg) + 0), [0, 90]);
   const order = readOrder(man, "break", 1); assert.equal(order[4], "O10"); assert.deepEqual(order.slice(0, 2).sort(), ["O7", "O8"]);
 });

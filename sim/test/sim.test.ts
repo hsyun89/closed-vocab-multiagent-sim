@@ -14,8 +14,9 @@ import { simulatePassPlay } from "../src/passplay.ts";
 import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES } from "../src/zone.ts";
 import { breakOnBall, DEFAULT_BALL_RULE } from "../src/ballreact.ts";
 import { loadPlay, playErrors } from "../src/validate.ts";
+import { DEFAULT_AFTER_CATCH, simulateAfterCatch } from "../src/aftercatch.ts";
 import { opponentCodes } from "../src/defense.ts";
-import { assignBlockers, DEFAULT_RUSH_RULE, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
+import { assignBlockers, DEFAULT_RUSH_RULE, rng, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
 
 import { intentTests, mirrorPlay, runIntentTests } from "../src/intent.ts";
 
@@ -667,4 +668,21 @@ test("비워 두기(N36의 대조군 U): 겨냥점 앞의 앞줄 수비수 한 �
   assert.equal(inp(false).leave, undefined); assert.ok(j >= 0 && i.defenders[j].pos.y <= 3);
   for (const shared of [false, true]) { const plan = (leave?: number) => assignSchemeBlocks(i.blockers.map((b) => ({ pos: b.pos, role: b.role! })), i.defenders.map((d) => ({ pos: d.pos, cls: d.cls })), { ...DEFAULT_SCHEME_RULE, shared }, 12, leave).map((s) => [s.target, s.reserved]).flat();
     assert.ok(plan().includes(j)); assert.ok(!plan(j).includes(j)); }
+});
+
+test("잡은 뒤 (N39): 기본값은 params/after_catch.json과 같고, 성공한 패스만 얻은 야드가 있고, 켜고 꺼도 도착까지는 같다", () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL("params/after_catch.json", root), "utf8")).rule, DEFAULT_AFTER_CATCH);
+  const def = loadPlay(new URL("examples/defense_cover3.json", root).pathname.replace(/^\/(\w:)/, "$1")), opt = { setup, duration: 6, limits };
+  for (let seed = 1; seed <= 20; seed++) {
+    const a = simulatePassPlay(smash, def, { ...opt, seed }), b = simulatePassPlay(smash, def, { ...opt, seed, afterCatchRule: false });
+    assert.equal(a.afterCatch !== undefined, a.pass?.result === "complete"); assert.equal(b.afterCatch, undefined);
+    assert.deepEqual({ ...a, afterCatch: undefined }, b);
+    if (a.afterCatch) { const target = a.players.find((p) => p.slot === a.pass!.target)!, y = target.frames[Math.round(a.pass!.arriveTime / 0.1)].pos.y - setup.losY; assert.ok(Math.abs(a.afterCatch.gain - (y + a.afterCatch.yards)) < 1e-9); }
+  }
+});
+test("잡은 뒤 (N39): 수비수가 없으면 골라인까지 가고, 바로 곁에 둘이 있으면 얼마 못 간다", () => {
+  const body = (x: number, y: number) => ({ pos: { x, y }, vel: { x: 0, y: 0 }, lim: limits.CB }), carrier = { ...body(20, 10), lim: limits.WR }, scene = { carrier, mates: [], xMin: 0, xMax: 53.3, goalY: 40 };
+  const free = simulateAfterCatch({ ...scene, defenders: [] }, DEFAULT_AFTER_CATCH, rng(1)); assert.equal(free.ended, "touchdown"); assert.ok(free.yards >= 30);
+  const near = Array.from({ length: 50 }, (_, i) => simulateAfterCatch({ ...scene, defenders: [{ ...body(20, 11), cls: "back" as const }, { ...body(21, 10), cls: "back" as const }] }, DEFAULT_AFTER_CATCH, rng(i + 1)).yards);
+  assert.ok(near.reduce((s, x) => s + x, 0) / 50 < 4);
 });

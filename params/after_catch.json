@@ -1,0 +1,6 @@
+{
+ "note": "잡은 뒤의 달리기 (sim/src/aftercatch.ts, 연구 그래프의 N39). 2017 시즌의 성공한 패스에서 sim/src/aftercatch_fit.ts가 맞추는 절반(경기 단위)에 맞춘 값이다. catchDelay는 맞추지 않고 잰 중앙값. 나머지 규칙과 값은 run_play.json과 같다.",
+ "rule": { "catchDelay": 0.2, "carrierSpeed": 0.7, "chaseSpeed": 0.85, "tackleRate": 1.1 },
+ "n_fit": 1598,
+ "fit_half": { "real_mean": 5.31, "sim_mean": 5.6, "real_p10_p25_p50_p75_p90": [-0.57, 0.81, 3.54, 7.64, 13.37], "sim_p10_p25_p50_p75_p90": [0.12, 1.2, 3.81, 7.83, 13.35], "rank_corr": 0.628 }
+}

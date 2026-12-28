@@ -87,6 +87,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   }
   // 공이 slot에게 i번째 프레임에 던져진다면: 도착 프레임, 도착점, 공에 반응한 수비수들의 궤적, 도착 순간의 거리
   const ballRule = opt.ballRule ?? DEFAULT_BALL_RULE;
+  const outOfField = (p: Vec) => !!qbRule.fieldCheck && (p.x <= 0 || p.x >= NFL_FIELD.width || (opt.goalY !== undefined && p.y >= opt.goalY + 10));
   const project = (slot: string, i: number) => {
     const rec = trace(slot).frames, from = qb.frames[i].pos;
     let j = Math.min(n - 1, i + 1);
@@ -96,7 +97,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
       const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos;
       return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, aim, j - i, opt.limits[POSITION_GROUP[d.position]], ballRule, (k) => d.frames[Math.min(n - 1, i + k)].pos);
     });
-    return { j, aim, paths, separation: Math.min(Infinity, ...paths.map((p) => dist(p[p.length - 1], aim))) };
+    return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...paths.map((p) => dist(p[p.length - 1], aim))) };
   };
   const separation = (slot: string, i: number) => Math.min(...defenders.map((d) => dist(d.frames[i].pos, trace(slot).frames[i].pos)));
 
@@ -132,6 +133,9 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   const readyTime = new Map(task.progression.map((slot) => { const b = breakTime(trace(slot).frames.map((f) => f.pos)); return [slot, b === undefined ? 0 : b + qbRule.releaseAfterBreak] as const; }));
 
   // 읽기와 패스
+  // QB가 보는 예상 거리의 오차 (readNoise). 리시버마다 플레이 동안 같은 값이고, 난수의 줄기를 따로 쓴다
+  const misread = new Map<string, number>();
+  if (qbRule.readNoise && opt.seed !== undefined) { const u = rng((opt.seed ^ 0x9e3779b9) >>> 0); for (const slot of task.progression) misread.set(slot, qbRule.readNoise * Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u())); }
   const reads: { t: number; looking: string }[] = [];
   let pass: PassOutcome | undefined;
   const ball: Frame[] = [];
@@ -140,12 +144,18 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     const near = nearestRusher(i);
     if (!pass && !sack && near.d < rushRule.pressureRadius && pressureTime === undefined) pressureTime = t;
     if (!pass && !sack && near.d < rushRule.sackRadius) sack = { t, by: near.slot };
-    const view = (slot: string, k: number) => (qbRule.anticipate ? project(slot, k).separation : separation(slot, k));
+    /** 지금 던진다면 QB가 예상하는 거리와 성공률. 도착점이 경기장 밖이면 열리지 않은 것(-1, 0)이다 */
+    const view = (slot: string, k: number): { separation: number; pComplete?: number } => {
+      const to = qbRule.anticipate || qbRule.fieldCheck || qbRule.pOpen !== undefined ? project(slot, k) : undefined;
+      if (to?.out) return { separation: -1, pComplete: 0 };
+      const s = (qbRule.anticipate ? to!.separation : separation(slot, k)) + (misread.get(slot) ?? 0);
+      return { separation: s, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
+    };
     if (!pass && !sack) {
-      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, separation: view(slot, i), readyTime: readyTime.get(slot) })), qbRule);
+      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule);
       // 압박을 받으면 읽기를 멈추고, pressureRelease 뒤에 그때 가장 열린 리시버에게 던진다
       if (!dec.throwTo && pressureTime !== undefined && t >= pressureTime + qbRule.pressureRelease - 1e-9) {
-        const best = task.progression.map((slot) => ({ slot, s: view(slot, i) })).sort((a, b) => b.s - a.s)[0];
+        const best = task.progression.map((slot) => ({ slot, ...view(slot, i) })).sort((a, b) => (qbRule.pOpen === undefined ? b.separation - a.separation : b.pComplete! - a.pComplete!))[0];
         dec = { throwTo: best.slot, looking: best.slot, reason: "pressure" as never };
       }
       if (t >= setTime && (reads.length === 0 || reads[reads.length - 1].looking !== dec.looking)) reads.push({ t, looking: dec.looking });
@@ -153,7 +163,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
         // QB는 루트를 알고 있으므로, 공이 도착할 때 리시버가 있을 곳으로 던진다
         const rec = trace(dec.throwTo).frames, from = qb.frames[i].pos;
         const sepThrow = separation(dec.throwTo, i);
-        const { j, aim, paths, separation: predicted } = project(dec.throwTo, i);
+        const { j, aim, paths, out, separation: predicted } = project(dec.throwTo, i);
         // 공이 뜨면 수비수는 잠깐 뒤 도착점으로 달리고, 공이 도착한 뒤에는 리시버를 쫓는다
         defenders.forEach((d, m) => {
           const lim = opt.limits[POSITION_GROUP[d.position]], path = paths[m];
@@ -168,10 +178,10 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
             d.frames[f] = { t: d.frames[f].t, pos: { ...p }, speed: Math.hypot(v.x, v.y) };
           }
         });
-        const sepArr = separation(dec.throwTo, j), catchable = j < n - 1 || dist(rec[j].pos, aim) <= qbRule.catchRadius;
+        const sepArr = separation(dec.throwTo, j), catchable = !out && (j < n - 1 || dist(rec[j].pos, aim) <= qbRule.catchRadius), air = dist(from, aim);
         pass = { target: dec.throwTo, reason: dec.reason as PassOutcome["reason"], throwTime: t, arriveTime: +(j * DT).toFixed(3), aim, airYards: dist(from, aim),
           separationAtThrow: sepThrow, separationAtArrival: sepArr, predictedSeparation: predicted, catchable,
-          completionProbability: catchable ? completionProbability(sepArr, qbRule) : 0, interceptionProbability: interceptionProbability(sepArr, qbRule) };
+          completionProbability: catchable ? completionProbability(sepArr, qbRule, air) : 0, interceptionProbability: out ? 0 : interceptionProbability(sepArr, qbRule, air) };
         if (random) { const u = random(); pass.result = u < pass.interceptionProbability ? "intercepted" : u < pass.interceptionProbability + pass.completionProbability ? "complete" : "incomplete"; }
       }
     }
@@ -190,7 +200,6 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
       xMin: 0, xMax: NFL_FIELD.width, goalY: opt.goalY === undefined ? undefined : opt.goalY - los }, opt.afterCatchRule ?? DEFAULT_AFTER_CATCH, rng((opt.seed! ^ 0x5bd1e995) >>> 0)); // 난수의 줄기를 따로 써서 도착까지의 결과를 바꾸지 않는다
     const goal = opt.goalY === undefined ? Infinity : opt.goalY - los;
     afterCatch = { ...r, gain: Math.min(goal, trace(target).frames[j].pos.y - los + r.yards) };
-  
   }
   return { ...base, defenders, rushers, ball, setTime, pass, reads, pressureTime, sack, beaten, afterCatch };
 }

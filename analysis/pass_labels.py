@@ -3,6 +3,7 @@
 2021 시즌(data/derived/pass_dropbacks.json)에는 PFF의 역할과 커버리지가 있다. 맞추는 절반의 경기에서 궤적만 보고 이 표시를 맞히는 법을 배우고, 남긴 절반의 표시로 얼마나 맞는지 잰 뒤, 2017 시즌에 붙인다.
 엔진은 쓰지 않는다. 궤적은 스냅부터 min(2초, 던진 때)까지만 본다 (결과가 새어 들지 않게).
   python -I analysis/pass_labels.py          2021로 배우고 재기만
+  python -I analysis/pass_labels.py cross    2021의 맞추는 절반에 붙인 표시 (data/derived/pass_dropbacks_2021_labels.json. PFF의 표시로 잰 값과 견준다)
   python -I analysis/pass_labels.py write    2017의 드롭백을 뽑아 data/derived/pass_dropbacks_2017.json (저장소에 넣지 않는다)
 """
 import collections, glob, json, re, sys
@@ -111,6 +112,18 @@ if __name__ == "__main__":
     for i, c in enumerate(CLASSES): print(f"  {c:14s}", [int(((y == i) & (k == j)).sum()) for j in range(len(CLASSES))])
     m = k > 0; fam = np.array([0, 1, 1, 2, 2, 2])
     print(f"어휘에 든다고 붙인 것 {m.mean():.3f} (실제 {(y > 0).mean():.3f}). 그 가운데 종류가 맞은 것 {(y[m] == k[m]).mean():.3f}, 지역과 대인이 맞은 것 {(fam[y[m]] == fam[k[m]]).mean():.3f}, 어휘 밖인데 든 것 {(y[m] == 0).mean():.3f}")
+
+    if "cross" in sys.argv:  # 표시를 붙이는 잘못이 엔진의 값을 얼마나 바꾸는지 보려고, 2021의 맞추는 절반을 다시 둘로 나눠 서로 배운 것으로 붙인다
+        F = sorted(fit); out = []
+        for half in (0, 1):
+            r2, c2 = learn([d for d in D if d["g"] in fit and F.index(d["g"]) % 2 != half])
+            ds = [d for d in D if d["g"] in fit and F.index(d["g"]) % 2 == half]; rr = [r2(d) for d in ds]; pr = c2(ds, rr)
+            for d, (a, c), k_ in zip(ds, rr, decide(pr, [len(c) for _, c in rr])):
+                e = json.loads(json.dumps(d)); ra, rc = {v["id"] for v in a}, {v["id"] for v in c}
+                for v in e["offense"]: v["role"] = "Pass Route" if v["id"] in ra else "Pass Block"
+                for v in e["defense"]: v["role"] = "Coverage" if v["id"] in rc else "Pass Rush"
+                e["pa"], (e["type"], e["cov"]) = 0, CLASSES[k_].split(" ") if k_ else ("Other", "Other"); out.append(e)
+        json.dump(out, open("data/derived/pass_dropbacks_2021_labels.json", "w")); print("2021의 맞추는 절반에 붙임:", len(out), "어휘에 든 것", sum(d["type"] != "Other" for d in out))
 
     if "write" in sys.argv:
         import pyarrow.csv as pc

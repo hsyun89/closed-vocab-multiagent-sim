@@ -4,7 +4,7 @@
   "run": 1000,
   "pass": 400
  },
- "passed": 16,
+ "passed": 18,
  "total": 27,
  "tests": [
   {
@@ -142,14 +142,14 @@
   {
    "id": "Y1",
    "title": "Slant는 Hitch보다 잡은 뒤 더 나간다",
-   "pass": false,
-   "measured": "잡은 뒤의 전진이 없음 (기능 없음)"
+   "pass": true,
+   "measured": "잡은 뒤 전진: Slant 2.1야드, Hitch 0.7야드"
   },
   {
    "id": "Y2",
    "title": "Flat은 얕게 잡아도 야드가 난다",
-   "pass": false,
-   "measured": "잡은 뒤의 전진이 없음 (기능 없음)"
+   "pass": true,
+   "measured": "성공한 Flat의 얻은 야드 평균 12.3야드"
   },
   {
    "id": "D1",

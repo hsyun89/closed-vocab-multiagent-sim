@@ -91,12 +91,12 @@
    "measured": "Hitch의 도착 때 거리가 (던진 Hitch 없음) 줄고, Hitch 비율이 72%p 줄어듦"
   },
   "Y1": {
-   "pass": false,
-   "measured": "잡은 뒤의 전진이 없음 (기능 없음)"
+   "pass": true,
+   "measured": "잡은 뒤 전진: Slant 2.1야드, Hitch 0.7야드"
   },
   "Y2": {
-   "pass": false,
-   "measured": "잡은 뒤의 전진이 없음 (기능 없음)"
+   "pass": true,
+   "measured": "성공한 Flat의 얻은 야드 평균 12.3야드"
   },
   "D1": {
    "pass": false,
@@ -128,7 +128,7 @@
   }
  },
  "tests_passed": {
-  "intent": "16 / 27",
+  "intent": "18 / 27",
   "post_hoc": "3 / 4"
  },
  "parts": {

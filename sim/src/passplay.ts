@@ -1,4 +1,4 @@
-// 패스 플레이 한 번을 스냅부터 공 도착까지 실행한다: 공격 작전과 수비 작전(둘 다 schema/play.schema.json 형식)을 받는다.
+// 패스 플레이 한 번을 스냅부터 공 도착까지, 성공한 패스는 잡은 뒤의 끝까지(aftercatch.ts, N39) 실행한다: 공격 작전과 수비 작전(둘 다 schema/play.schema.json 형식)을 받는다.
 // seed가 없으면 결정론적이고, 있으면 블로커가 뚫리는 일과 패스의 결과가 그 시드대로 정해진다.
 import type { PassTask, Play, Vec } from "./types.ts";
 import { followPath, POSITION_GROUP, simulate, type Frame, type PlayerTrace, type SimOptions, type SimResult } from "./sim.ts";
@@ -9,6 +9,9 @@ import { stepTowardVelocity } from "./coverage.ts";
 import { resolveDefense } from "./defense.ts";
 import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, type DropKind, type QbRule } from "./qb.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type Blocker, type RushClass, type RushRule, type Rusher } from "./protection.ts";
+import { DEFAULT_AFTER_CATCH, simulateAfterCatch, type AfterCatchOutcome, type AfterCatchRule, type Body } from "./aftercatch.ts";
+import type { DefClass } from "./run.ts";
+import { NFL_FIELD } from "./field.ts";
 
 export interface PassOutcome {
   target: string; reason: "open" | "last_read" | "pressure";
@@ -23,9 +26,13 @@ export interface PassPlayResult extends SimResult {
   sack?: { t: number; by: string };      // 던지기 전에 러셔가 QB에 닿음
   beaten: string[];                      // 블로커를 벗겨 낸 러셔
   reads: { t: number; looking: string }[];
+  /** 성공한 패스의 잡은 뒤 (N39). seed가 있을 때만. yards는 도착한 자리부터의 전진, gain은 스크리미지 라인부터 얻은 야드. 위의 궤적들(players, defenders, rushers)은 도착 뒤에도 예전 그대로이고, 잡은 뒤의 궤적은 여기에만 있다 (좌표는 스크리미지 라인이 y = 0). */
+  afterCatch?: AfterCatchOutcome & { gain: number };
 }
 /** seed를 주면 러셔가 블로커를 벗겨 내는 일이 그 시드대로 일어난다. 없으면 블로커가 끝까지 버틴다. */
-export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; ballRule?: BallRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number }
+export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; ballRule?: BallRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number;
+  afterCatchRule?: AfterCatchRule | false; // false면 잡은 뒤를 돌리지 않는다
+  goalY?: number }                         // 골라인 (필드 좌표). 없으면 터치다운이 없다
 
 const DT = 0.1;
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -175,5 +182,15 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     }
     ball.push({ t, pos: { ...pos }, speed: i ? dist(pos, ball[i - 1].pos) / DT : 0 });
   }
-  return { ...base, defenders, rushers, ball, setTime, pass, reads, pressureTime, sack, beaten };
+  let afterCatch: PassPlayResult["afterCatch"];
+  if (pass?.result === "complete" && opt.afterCatchRule !== false) {
+    const j = Math.round(pass.arriveTime / DT), los = opt.setup.losY, target = pass.target, defCls = (pos: string): DefClass => { const g = POSITION_GROUP[pos]; return g === "DL" || g === "EDGE" ? "front" : g === "LB" ? "lb" : "back"; };
+    const body = (p: PlayerTrace): Body => { const a = p.frames[j - 1].pos, b = p.frames[j].pos; return { pos: { x: b.x, y: b.y - los }, vel: { x: (b.x - a.x) / DT, y: (b.y - a.y) / DT }, lim: limOf(p.position) }; };
+    const r = simulateAfterCatch({ carrier: body(trace(target)), mates: base.players.filter((p) => p.slot !== target && p.slot !== qb.slot).map(body), defenders: [...defenders, ...rushers].map((p) => ({ ...body(p), cls: defCls(p.position) })),
+      xMin: 0, xMax: NFL_FIELD.width, goalY: opt.goalY === undefined ? undefined : opt.goalY - los }, opt.afterCatchRule ?? DEFAULT_AFTER_CATCH, rng((opt.seed! ^ 0x5bd1e995) >>> 0)); // 난수의 줄기를 따로 써서 도착까지의 결과를 바꾸지 않는다
+    const goal = opt.goalY === undefined ? Infinity : opt.goalY - los;
+    afterCatch = { ...r, gain: Math.min(goal, trace(target).frames[j].pos.y - los + r.yards) };
+  
+  }
+  return { ...base, defenders, rushers, ball, setTime, pass, reads, pressureTime, sack, beaten, afterCatch };
 }

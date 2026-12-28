@@ -14,18 +14,18 @@ import { rng } from "./protection.ts";
 import type { SpreadKind } from "./handoff.ts";
 
 /** 공의 위치(s의 일부)와 능력치(θ). */
-export interface PlayContext { setup: FieldSetup; limits: Record<string, MotionLimits> }
+export interface PlayContext { setup: FieldSetup; limits: Record<string, MotionLimits>; goalY?: number } // goalY: 골라인 (필드 좌표. 패스 쪽의 잡은 뒤만 쓴다)
 export interface Engine {
   name: string;
   /** carry 임무가 있는 공격 작전을 수비 작전과 함께 스냅부터 태클까지. */
   runPlay(offense: Play, defense: Play, ctx: PlayContext, seed?: number): RunPlayResult;
-  /** pass 임무가 있는 공격 작전을 수비 작전과 함께 스냅부터 공 도착까지. */
+  /** pass 임무가 있는 공격 작전을 수비 작전과 함께 스냅부터 공 도착까지 (성공한 패스는 끝까지. N39). */
   passPlay(offense: Play, defense: Play, ctx: PlayContext, seed?: number): PassPlayResult;
   /** 실제 플레이의 스냅 위치에서 런을 실행한다 (s를 직접 준다). 실제 데이터와 비교하는 지표가 쓴다. */
   runFromSnap(inp: RunInput, seed?: number): RunOutcome;
 }
 
-export interface RuleEngineOptions extends Pick<PassPlayOptions, "manRule" | "zoneRule" | "ballRule" | "qbRule" | "rushRule"> {
+export interface RuleEngineOptions extends Pick<PassPlayOptions, "manRule" | "zoneRule" | "ballRule" | "qbRule" | "rushRule" | "afterCatchRule"> {
   name?: string; runRule?: RunRule; schemeRule?: SchemeRule;
   /** false면 블록의 스킴을 읽지 않고 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진). */
   schemeBlocking?: boolean;
@@ -48,7 +48,7 @@ export function ruleEngine(opt: RuleEngineOptions = {}): Engine {
   return {
     name: opt.name ?? "rules",
     runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy, handoffAccel: opt.handoffAccel, handoff: opt.handoff, noAim: opt.noAim, handoffSpread: opt.handoffSpread, snapSpread: opt.snapSpread, leaveAim: opt.leaveAim }),
-    passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, manRule: opt.manRule, zoneRule: opt.zoneRule, ballRule: opt.ballRule, qbRule: opt.qbRule, rushRule: opt.rushRule, seed }),
+    passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, manRule: opt.manRule, zoneRule: opt.zoneRule, ballRule: opt.ballRule, qbRule: opt.qbRule, rushRule: opt.rushRule, afterCatchRule: opt.afterCatchRule, seed }),
     runFromSnap: (inp, seed) => simulateRun({ ...inp, schemeRule, carrierPolicy: opt.carrierPolicy, blockers: scheme ? inp.blockers : inp.blockers.map((b) => ({ ...b, role: undefined })) }, runRule, 12, seed === undefined ? undefined : rng(seed)),
   };
 }

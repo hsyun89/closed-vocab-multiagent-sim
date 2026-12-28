@@ -16,7 +16,7 @@ import { breakOnBall, DEFAULT_BALL_RULE } from "../src/ballreact.ts";
 import { loadPlay, playErrors } from "../src/validate.ts";
 import { DEFAULT_AFTER_CATCH, simulateAfterCatch } from "../src/aftercatch.ts";
 import { opponentCodes } from "../src/defense.ts";
-import { assignBlockers, DEFAULT_RUSH_RULE, rng, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
+import { assignBlockers, DEFAULT_RUSH_RULE, stepRush, type Blocker, type Rusher } from "../src/protection.ts";
 
 import { intentTests, mirrorPlay, runIntentTests } from "../src/intent.ts";
 

@@ -110,6 +110,16 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     const guess = qbRule.foresee === "drift" ? defenders.map((d) => { const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos; return { x: p.x + (p.x - q.x) * (j - i), y: p.y + (p.y - q.y) * (j - i) }; }) : paths.map((p) => p[p.length - 1]);
     return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...guess.map((p) => dist(p, aim))) };
   };
+  /** 수비수의 반응이 QB가 내다본 것과 다르게 되는 몫 (reactScatter). 난수의 줄기를 따로 쓴다 */
+  const scatter = (foreseen: Vec[][], aim: Vec, i: number, j: number): Vec[][] => {
+    const u = rng((opt.seed! ^ 0x3c6ef372) >>> 0), s = qbRule.reactScatter! * (j - i) * DT;
+    return defenders.map((d, m) => scatterPath(d.frames.map((f) => f.pos), POSITION_GROUP[d.position], foreseen[m], aim, i, j, s, u));
+  };
+  const scatterPath = (frames: Vec[], group: string, foreseen: Vec[], aim: Vec, i: number, j: number, s: number, u: () => number): Vec[] => {
+    const r = s * Math.sqrt(-2 * Math.log(1 - u())), a = 2 * Math.PI * u(), p = frames[i], q = frames[Math.max(0, i - 1)];
+    if (dist(p, aim) > ballRule.breakRange) return foreseen;
+    return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, { x: aim.x + r * Math.cos(a), y: aim.y + r * Math.sin(a) }, j - i, opt.limits[group], { ...ballRule, breakRange: Infinity }, (k) => frames[Math.min(n - 1, i + k)]);
+  };
   const separation = (slot: string, i: number) => Math.min(...defenders.map((d) => dist(d.frames[i].pos, trace(slot).frames[i].pos)));
 
   // 패스 러시와 프로텍션: 블록 임무(pass_pro)를 받은 선수가 러셔를 한 명씩 맡는다
@@ -156,11 +166,11 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     if (!pass && !sack && near.d < rushRule.pressureRadius && pressureTime === undefined) pressureTime = t;
     if (!pass && !sack && near.d < rushRule.sackRadius) sack = { t, by: near.slot };
     /** 지금 던진다면 QB가 예상하는 거리와 성공률. 도착점이 경기장 밖이면 열리지 않은 것(-1, 0)이다 */
-    const view = (slot: string, k: number): { separation: number; pComplete?: number } => {
+    const view = (slot: string, k: number): { separation: number; pComplete?: number; depth?: number } => {
       const to = qbRule.anticipate || qbRule.fieldCheck || qbRule.pOpen !== undefined ? project(slot, k) : undefined;
       if (to?.out) return { separation: -1, pComplete: 0 };
       const s = (qbRule.anticipate ? to!.separation : separation(slot, k)) + (misread.get(slot) ?? 0);
-      return { separation: s, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
+      return { separation: s, depth: to && to.aim.y - opt.setup.losY, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
     };
     if (!pass && !sack) {
       let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule);
@@ -174,7 +184,8 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
         // QB는 루트를 알고 있으므로, 공이 도착할 때 리시버가 있을 곳으로 던진다
         const rec = trace(dec.throwTo).frames, from = qb.frames[i].pos;
         const sepThrow = separation(dec.throwTo, i);
-        const { j, aim, paths, out, separation: predicted } = project(dec.throwTo, i);
+        const { j, aim, paths: foreseen, out, separation: predicted } = project(dec.throwTo, i);
+        const paths = qbRule.reactScatter && opt.seed !== undefined ? scatter(foreseen, aim, i, j) : foreseen;
         // 공이 뜨면 수비수는 잠깐 뒤 도착점으로 달리고, 공이 도착한 뒤에는 리시버를 쫓는다
         defenders.forEach((d, m) => {
           const lim = opt.limits[POSITION_GROUP[d.position]], path = paths[m];

@@ -26,6 +26,10 @@ export interface QbRule {
   readNoise?: number;
   /** "drift": QB가 도착 때의 거리를 셀 때 수비수가 지금의 속도 그대로 간다고 본다 (공을 보고 달려들 것을 모름. N43의 E2). 없으면 반응까지 계산한다 */
   foresee?: "drift";
+  /** 있으면 열렸다고 보는 거리가 도착점의 깊이에 따라 바뀐다: OPEN_DEPTHS[0]까지 openSeparation, OPEN_DEPTHS[1]부터 openDeep, 사이는 곧은 선 (N44의 F1) */
+  openDeep?: number;
+  /** 공을 보고 달리는 수비수마다 겨누는 곳이 도착점에서 가로세로 저마다 이 값 × 비행 시간(초)의 표준편차만큼 빗나간다. QB는 모른다. 시드가 있을 때만 (N44의 F2) */
+  reactScatter?: number;
   pressureRelease: number; // 압박을 느낀 뒤 공을 던지기까지 걸리는 시간(초). sackRadius와 함께, 색 비율이 실제와 비슷해지도록 고른 값
 }
 
@@ -111,9 +115,12 @@ export function breakTime(path: Vec[]): number | undefined {
   return undefined;
 }
 
+export const OPEN_DEPTHS = [5, 20] as const;
+/** 이 깊이에서 열렸다고 보는 거리 */
+export const openNeed = (rule: QbRule, depth = 0) => (rule.openDeep === undefined ? rule.openSeparation : rule.openSeparation + (rule.openDeep - rule.openSeparation) * Math.min(1, Math.max(0, (depth - OPEN_DEPTHS[0]) / (OPEN_DEPTHS[1] - OPEN_DEPTHS[0]))));
 /** readyTime: 이 시각 전에는 그 리시버에게 던지지 않는다 (꺾은 뒤 releaseAfterBreak). 꺾임이 없는 루트는 0. */
 /** pComplete: QB가 예상하는 성공률 (rule.pOpen이 있을 때 separation 대신 쓴다) */
-export interface ReadView { slot: string; separation: number; readyTime?: number; pComplete?: number }
+export interface ReadView { slot: string; separation: number; /** 도착점의 깊이 (openDeep이 있을 때 쓴다) */ depth?: number; readyTime?: number; pComplete?: number }
 export interface ReadDecision { throwTo?: string; looking: string; reason: "open" | "last_read" | "waiting" }
 
 /**
@@ -123,7 +130,7 @@ export interface ReadDecision { throwTo?: string; looking: string; reason: "open
  */
 export function decideRead(t: number, setTime: number, progression: string[], views: ReadView[], rule: QbRule = DEFAULT_QB_RULE): ReadDecision {
   if (t < setTime) return { looking: progression[0], reason: "waiting" };
-  const byP = rule.pOpen !== undefined, isOpen = (v: ReadView) => (byP ? (v.pComplete ?? 0) >= rule.pOpen! : v.separation >= rule.openSeparation);
+  const byP = rule.pOpen !== undefined, isOpen = (v: ReadView) => (byP ? (v.pComplete ?? 0) >= rule.pOpen! : v.separation >= openNeed(rule, v.depth));
   let start = setTime;
   for (const slot of progression) {
     const view = views.find((v) => v.slot === slot), from = Math.max(start, view?.readyTime ?? 0), end = from + rule.readDwell;

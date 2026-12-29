@@ -3,7 +3,7 @@
 import type { PassTask, Play, Vec } from "./types.ts";
 import { followPath, POSITION_GROUP, simulate, type Frame, type PlayerTrace, type SimOptions, type SimResult } from "./sim.ts";
 import { coverReceiver, DEFAULT_MAN_RULE, type ManRule } from "./coverage.ts";
-import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRule } from "./zone.ts";
+import { DEFAULT_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zone.ts";
 import { breakOnBall, DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
 import { stepTowardVelocity } from "./coverage.ts";
 import { resolveDefense } from "./defense.ts";
@@ -32,6 +32,7 @@ export interface PassPlayResult extends SimResult {
 /** seed를 주면 러셔가 블로커를 벗겨 내는 일이 그 시드대로 일어난다. 없으면 블로커가 끝까지 버틴다. */
 export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; ballRule?: BallRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number;
   afterCatchRule?: AfterCatchRule | false; // false면 잡은 뒤를 돌리지 않는다
+  inBounds?: number; // 루트를 뛰는 선수를 사이드라인과 엔드라인에서 이만큼 안쪽에 둔다 (야드. N41). 없으면 밖으로도 나간다
   goalY?: number }                         // 골라인 (필드 좌표). 없으면 터치다운이 없다
 
 const DT = 0.1;
@@ -46,6 +47,14 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     if (!p) throw new Error(`작전에 없는 선수: ${slot}`);
     return p;
   };
+
+  if (opt.inBounds !== undefined) {
+    const m = opt.inBounds, top = opt.goalY === undefined ? Infinity : opt.goalY + 10 - m, runs = new Set(play.assignments.filter((a) => a.task.kind === "route").map((a) => a.slot));
+    for (const p of base.players) if (runs.has(p.slot)) p.frames = p.frames.map((f, i, all) => {
+      const cut = (q: Vec): Vec => ({ x: Math.min(NFL_FIELD.width - m, Math.max(m, q.x)), y: Math.min(top, q.y) }), pos = cut(f.pos);
+      return pos.x === f.pos.x && pos.y === f.pos.y ? f : { ...f, pos, speed: i ? dist(pos, cut(all[i - 1].pos)) / DT : f.speed };
+    });
+  }
 
   // QB 드롭백: 곧장 뒤로 물러나 멈춘다
   const qbAssign = play.assignments.find((a) => a.task.kind === "pass");
@@ -80,11 +89,12 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   // 지역 수비수: 자기 구역으로 내려가며 구역에 들어온 리시버에 반응한다
   const recs = play.assignments.filter((a) => a.task.kind === "route").map((a) => trace(a.slot).frames.map((f) => f.pos));
   const origin = { x: opt.setup.ballX, y: opt.setup.losY };
-  for (const d of D.zone) {
+  const zoneRoles = D.zone.map((d) => {
     const role = ZONE_ROLES[d.coverage]?.[d.role];
     if (!role) throw new Error(`${d.coverage}에 없는 구역: ${d.role}`);
-    defenders.push(toTrace(d.slot, d.position, d.role, playZone(recs, d.start, role, origin, limOf(d.position), opt.zoneRule ?? DEFAULT_ZONE_RULE)));
-  }
+    return { start: d.start, role, lim: limOf(d.position) };
+  });
+  playZoneTeam(recs, zoneRoles, origin, opt.zoneRule ?? DEFAULT_ZONE_RULE).forEach((path, i) => defenders.push(toTrace(D.zone[i].slot, D.zone[i].position, D.zone[i].role, path)));
   // 공이 slot에게 i번째 프레임에 던져진다면: 도착 프레임, 도착점, 공에 반응한 수비수들의 궤적, 도착 순간의 거리
   const ballRule = opt.ballRule ?? DEFAULT_BALL_RULE;
   const outOfField = (p: Vec) => !!qbRule.fieldCheck && (p.x <= 0 || p.x >= NFL_FIELD.width || (opt.goalY !== undefined && p.y >= opt.goalY + 10));

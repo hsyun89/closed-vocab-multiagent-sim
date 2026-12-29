@@ -74,7 +74,7 @@ def label_of(d):
     return CLASSES.index(c) if not d["pa"] and c in CLASSES and (d["type"] == "Man" or n == 7) else 0
 
 
-def learn(train):
+def learn(train, with_prob=False):
     X, Y, XD, YD = [], [], [], []
     for d in train:
         K = min(20, d["throw"])
@@ -90,7 +90,10 @@ def learn(train):
     XP = [play_x(d, *roles(d), min(20, d["throw"])) for d in train]
     cov = softmax_fit(np.array(XP, float), np.array([label_of(d) for d in train]), len(CLASSES))
     def coverage(ds, rs): return cov(np.array([play_x(d, r, c, min(20, d["throw"])) for d, (r, c) in zip(ds, rs)], float))
-    return roles, coverage
+    def prob(d):  # 수비수마다 커버리지일 확률 (pass_2018.py가 쓴다)
+        K = min(20, d["throw"])
+        return de(np.array([role_x(p, d["qb"], K) + [p["pos"] in ("DE", "DT", "NT"), p["pos"] in ("CB", "FS", "SS", "DB")] for p in d["defense"]], float))[:, 1]
+    return (roles, coverage, prob) if with_prob else (roles, coverage)
 
 
 def decide(prob, n_cover):

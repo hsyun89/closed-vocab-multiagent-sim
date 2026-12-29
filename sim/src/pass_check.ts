@@ -1,6 +1,6 @@
 // 패스 플레이의 22명 검사 (연구 그래프의 N39, 2부). 실제 드롭백(2021 시즌, analysis/pass_plays.py가 뽑은 것)의 스냅 자리와
 // 궤적에서 읽은 임무를 작전(Play)으로 적어 엔진에 넣고, 스냅부터 끝까지 돌린 결과를 같은 플레이의 실제와 견준다 (T1~T11).
-// 사용법: node src/pass_check.ts [--seeds=4] [--order=break|random|deep] [--route-extra=5] [--out=저장소 밖의 파일]   맞추는 절반
+// 사용법: node src/pass_check.ts [--seeds=4] [--order=break|random|deep] [--route-extra=5 | --route-to=arrive] [--out=저장소 밖의 파일]   맞추는 절반
 //         node src/pass_check.ts --held                                                       남긴 절반 (N39에서 한 번 열었음)
 //         node src/pass_check.ts --season=2017                                                 2017 시즌 (N40의 판정. 한 번만)
 //         --qb=n39 | base | pOpen,readDwell,readNoise    QB 규칙을 바꿔 잰다 (N40의 후보. base는 결과의 표와 경기장만)
@@ -73,8 +73,10 @@ export function matchPairs(cost: number[][]): number[] {
   return go(0, 0, 0).pick;
 }
 
-/** routeExtra: 루트를 읽을 때 던진 뒤 몇 프레임까지 볼지 (진단용. 0이 검사의 정의) */
-export function buildCase(d: Dropback, routeExtra = 0): PassCase {
+/** 루트를 읽는 끝: 던진 뒤 몇 프레임까지 볼지 (0이 N39의 정의), 또는 "arrive"면 공이 도착할 때까지 (색과 도착의 이벤트가 없는 패스는 1초 뒤까지. N42의 자) */
+export type RouteEnd = number | "arrive";
+export const routeArg = (s: string | undefined): RouteEnd => (s === "arrive" ? s : +(s ?? 0));
+export function buildCase(d: Dropback, routeExtra: RouteEnd = 0): PassCase {
   const ballX = -d.left, setup = { ballX, losY: LOS }, field = (p: RealPlayer): Vec[] => p.path.map(([down, right]) => ({ x: ballX + right, y: LOS + down }));
   const who: PassCase["who"] = new Map(), T = d.throw;
   const players = (list: { slot: string; position: string; path: Vec[] }[]) => list.map((p) => ({ slot: p.slot, position: p.position, align: { anchor: "ball" as const, dx: p.path[0].x - ballX, dy: p.path[0].y - LOS } }));
@@ -88,7 +90,7 @@ export function buildCase(d: Dropback, routeExtra = 0): PassCase {
   for (const p of off) {
     who.set(p.slot, { group: p.runs ? "route" : "block", path: p.path });
     if (!p.runs) { tasks.push({ slot: p.slot, task: { kind: "block", scheme: "pass_pro_man" } }); continue; }
-    const r = readRoute(p.path.slice(0, T + 1 + routeExtra), p.path[0].x >= ballX ? 1 : -1);
+    const r = readRoute(p.path.slice(0, 1 + (routeExtra === "arrive" ? d.arrive ?? T + 10 : T + routeExtra)), p.path[0].x >= ballX ? 1 : -1);
     tasks.push({ slot: p.slot, task: { kind: "route", depthReference: "alignment", shape: { stem: { depth: 0 }, breaks: r.breaks }, ...(r.delay ? { delay: r.delay } : {}) } });
     routes.push({ slot: p.slot, back: p.position === "RB" || p.position === "FB", breakAt: Infinity, depth: r.depth });
   }
@@ -199,7 +201,7 @@ function print(name: string, run: Run, cases: PassCase[]) {
 }
 
 /** file을 주면 그 자료 모두를 쓴다 (남긴 절반이 없다). */
-export function loadDropbacks(routeExtra = 0, file = "data/derived/pass_dropbacks.json"): { cases: PassCase[]; held: boolean[]; total: number[] } {
+export function loadDropbacks(routeExtra: RouteEnd = 0, file = "data/derived/pass_dropbacks.json"): { cases: PassCase[]; held: boolean[]; total: number[] } {
   const raw: Dropback[] = JSON.parse(readFileSync(localPath(file), "utf8")), games = [...new Set(raw.map((d) => d.g))].sort((a, b) => a - b), held = new Set(games.filter((_, i) => i % 2 === 1));
   const use = raw.filter(inVocabulary);
   return { cases: use.map((d) => buildCase(d, routeExtra)), held: use.map((d) => held.has(d.g)), total: [raw.filter((d) => !held.has(d.g)).length, raw.filter((d) => held.has(d.g)).length] };
@@ -207,7 +209,7 @@ export function loadDropbacks(routeExtra = 0, file = "data/derived/pass_dropback
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/pass_check.ts")) {
   const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), wantHeld = process.argv.includes("--held"), t0 = Date.now();
-  const season = arg("season"), all = loadDropbacks(+(arg("route-extra") ?? 0), season || arg("file") ? arg("file") ?? `data/derived/pass_dropbacks_${season}.json` : undefined), step = +(arg("step") ?? 1), qb = arg("qb"), whole = season !== undefined, cases = all.cases.filter((_, i) => whole || all.held[i] === wantHeld).filter((_, i) => i % step === 0), seeds = Array.from({ length: +(arg("seeds") ?? 4) }, (_, i) => i + 1);
+  const season = arg("season"), all = loadDropbacks(routeArg(arg("route-to") ?? arg("route-extra")), season || arg("file") ? arg("file") ?? `data/derived/pass_dropbacks_${season}.json` : undefined), step = +(arg("step") ?? 1), qb = arg("qb"), whole = season !== undefined, cases = all.cases.filter((_, i) => whole || all.held[i] === wantHeld).filter((_, i) => i % step === 0), seeds = Array.from({ length: +(arg("seeds") ?? 4) }, (_, i) => i + 1);
   console.log(`어휘가 덮는 드롭백: ${cases.length}/${whole ? all.total[0] + all.total[1] : all.total[+wantHeld]}`);
   const rule = qbArg(), engine = rule ? ruleEngine({ qbRule: rule }) : DEFAULT_ENGINE;
   const run = check(cases, seeds, (arg("order") ?? "break") as ReadOrder, engine);

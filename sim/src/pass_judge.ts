@@ -1,9 +1,9 @@
 // 여러 엔진을 같은 드롭백에서 돌려 실제와의 차를 견준다 (N41의 판정). T1, T3~T7, T9의 차를 문턱으로 나눈 값의 평균과, 야드의 차의 부트스트랩.
-// 사용법: node src/pass_judge.ts --data=<data/derived의 파일 이름들, 쉼표로> --engine=n39|q0|r|'{"readDelay":...}' [--seeds=1,2,3,4] [--fit21] [--step=1] --out=<저장소 밖의 파일>
+// 사용법: node src/pass_judge.ts --data=<data/derived의 파일 이름들, 쉼표로> --engine=n39|q0|r|'{"readDelay":...}' [--seeds=1,2,3,4] [--fit21] [--route-to=arrive] [--step=1] --out=<저장소 밖의 파일>
 //         node src/pass_judge.ts --compare=<파일들>     위의 결과 파일을 견준다 (첫 파일이 기준선)
 import { readFileSync, writeFileSync } from "node:fs";
 import { engineOf } from "./passengine.ts";
-import { check, judge, loadDropbacks, type PlayRow, type Run } from "./pass_check.ts";
+import { check, judge, loadDropbacks, routeArg, type PlayRow, type Run } from "./pass_check.ts";
 import { mean } from "./realroutes.ts";
 import { rng } from "./protection.ts";
 
@@ -33,7 +33,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/pass_judge.ts")) {
     console.log(`\n부트스트랩 1,000번에서 마지막(${runs[runs.length - 1].name.slice(0, 40)})의 야드의 차가 더 작은 비율: ${runs.slice(0, -1).map((r, i) => `${r.name.slice(0, 20)}보다 ${(wins[i] / 10).toFixed(1)}%`).join(", ")}`);
   } else {
     const seeds = (arg("seeds") ?? "1,2,3,4").split(",").map(Number), step = +(arg("step") ?? 1), name = arg("engine")!;
-    const cases = arg("data")!.split(",").flatMap((f) => { const a = loadDropbacks(0, `data/derived/${f}.json`); return a.cases.filter((_, i) => !process.argv.includes("--fit21") || !a.held[i]); }).filter((_, i) => i % step === 0);
+    const cases = arg("data")!.split(",").flatMap((f) => { const a = loadDropbacks(routeArg(arg("route-to")), `data/derived/${f}.json`); return a.cases.filter((_, i) => !process.argv.includes("--fit21") || !a.held[i]); }).filter((_, i) => i % step === 0);
     const r = check(cases, seeds, "break", engineOf(name));
     writeFileSync(arg("out")!, JSON.stringify({ name, seeds, real: r.real, sim: r.sim, err: r.err, plays: cases.map((c) => ({ g: c.real.g, p: c.real.p, type: c.real.type, cov: c.real.cov })) } satisfies Saved));
   }

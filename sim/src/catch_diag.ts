@@ -1,8 +1,8 @@
 // 잡는 순간의 모습을 실제와 엔진에서 견준다 (N41의 결과를 본 뒤의 진단). 던진 곳의 깊이마다, 공이 도착한 순간의
 // 리시버의 속도(앞으로, 전체)와 가까운 수비수 셋까지의 거리, 리시버보다 앞(골라인 쪽)에 있는 수비수의 수.
-// 사용법: node src/catch_diag.ts [--data=pass_dropbacks_2017] [--type=Zone] [--engine=r] [--seeds=1] [--route-extra=10]
+// 사용법: node src/catch_diag.ts [--data=pass_dropbacks_2017] [--type=Zone | Man | all] [--engine=r] [--seeds=1] [--route-to=arrive | --route-extra=10]
 import { engineOf } from "./passengine.ts";
-import { loadDropbacks, LOS, readOrder } from "./pass_check.ts";
+import { loadDropbacks, LOS, readOrder, routeArg } from "./pass_check.ts";
 import { limits, mean, quantile } from "./realroutes.ts";
 import type { Vec } from "./types.ts";
 
@@ -15,8 +15,8 @@ const look = (rec: Vec[], ds: Vec[][], A: number, yac: number, air: number): Loo
   return { depth: p.y - LOS, vy: (p.y - q.y) / 0.1, speed: dist(p, q) / 0.1, d: near.slice(0, 3), ahead: ds.filter((d) => d[A].y > p.y).length, yac, air };
 };
 const real: Look[] = [], sim: Look[] = [];
-loadDropbacks(+(arg("route-extra") ?? 0), `data/derived/${file}.json`).cases.forEach((c, i) => {
-  if (c.real.type !== type) return;
+loadDropbacks(routeArg(arg("route-to") ?? arg("route-extra")), `data/derived/${file}.json`).cases.forEach((c, i) => {
+  if (type !== "all" && c.real.type !== type) return;
   const d = c.real, A = d.arrive, cover = [...c.who].filter(([, w]) => w.group === "zone" || w.group === "man");
   if (d.res === "C" && A != null && d.target != null) { const k = d.offense.findIndex((p) => p.id === d.target), rec = c.who.get(`O${k + 1}`)!.path; if (rec[A]) real.push(look(rec, cover.map(([, w]) => w.path), A, d.yards - (rec[A].y - LOS), (A - d.throw) / 10)); }
   for (const sd of seeds) {

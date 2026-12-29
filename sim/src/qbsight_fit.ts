@@ -55,6 +55,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/qbsight_fit.ts")) {
     for (const o of [1, 1.5, 2, 2.5]) for (const s of [0.5, 1, 1.5, 2, 3]) grid.push(`e1:${s},${o}`);
     for (const o of [1, 1.5, 2, 2.5, 3, 3.5]) grid.push(`e2:${o}`);
     for (const o of [1.5, 2, 2.5, 3]) for (const s of [0.5, 1, 1.5, 2]) grid.push(`e3:${s},${o}`);
+    if (arg("grid")?.includes(":")) grid.splice(0, grid.length, ...arg("grid")!.split(";"));
     if (arg("grid") === "n44") { const x = +arg("scatter")!; grid.length = 0; grid.push("r", `f2:${x}`); for (const o of [1.5, 2, 2.5, 3]) for (const d of [0.4, 0.7, 1, 1.3]) grid.push(`f1:${o},${d}`, `f3:${o},${d},${x}`); }
     grid.forEach((name, i) => { if (i % m !== k) return; const { l } = one(quick, name, [101]); console.log(`${l.L.toFixed(3)}\t${name}\t${text(l)}`); });
   }

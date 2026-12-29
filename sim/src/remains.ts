@@ -35,9 +35,9 @@ export function split(real: Table, sim: Table): Record<(typeof KEYS)[number] | "
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/remains.ts")) {
   const engine = engineOf(arg("engine") ?? "q0"), seeds = (arg("seeds") ?? "1,2,3,4").split(",").map(Number), rows: { type: string; real?: Throw; sim?: Throw; rule?: Throw }[] = [];
   loadDropbacks(routeArg(arg("route-to") ?? "arrive"), `data/derived/${file}.json`).cases.forEach((c, i) => {
-    const d = c.real, A = d.arrive, rec = d.target == null ? undefined : c.who.get(`O${d.offense.findIndex((p) => p.id === d.target) + 1}`)?.path, type = d.type;
+    const d = c.real, gained = d.res === "C" ? d.gain ?? d.yards : d.yards, A = d.arrive, rec = d.target == null ? undefined : c.who.get(`O${d.offense.findIndex((p) => p.id === d.target) + 1}`)?.path, type = d.type;
     const at = A != null && d.res !== "S" ? rec?.[A] : undefined, y = at && at.y - LOS, ok = d.res === "C";
-    rows.push({ type, real: y === undefined ? { band: -1, ok: false, depth: 0, yac: 0, yards: d.yards } : { band: bandOf(y), ok, depth: y, yac: ok ? d.yards - y : 0, yards: d.yards } });
+    rows.push({ type, real: y === undefined ? { band: -1, ok: false, depth: 0, yac: 0, yards: gained } : { band: bandOf(y), ok, depth: y, yac: ok ? gained - y : 0, yards: gained } });
     if (ok && y !== undefined && A! > 0) {
       const body = (path: Vec[], pos: string): Body | undefined => path[A!] && path[A! - 1] ? { pos: { x: path[A!].x, y: path[A!].y - LOS }, vel: { x: (path[A!].x - path[A! - 1].x) / 0.1, y: (path[A!].y - path[A! - 1].y) / 0.1 }, lim: limits[POSITION_GROUP[pos as keyof typeof POSITION_GROUP] ?? "WR"] } : undefined;
       const real_ = (k: string) => (k[0] === "O" ? d.offense : k[0] === "D" ? d.defense : [])[+k.slice(1) - 1]?.id ?? 0, poses = [...c.who].filter(([k]) => real_(k) > -100), me = `O${d.offense.findIndex((p) => p.id === d.target) + 1}`, posOf = (s: string) => (s[0] === "O" ? d.offense[+s.slice(1) - 1]?.pos : d.defense[+s.slice(1) - 1]?.pos) ?? "WR";

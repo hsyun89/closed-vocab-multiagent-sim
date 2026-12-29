@@ -17,7 +17,7 @@ import { limits, localPath, mean, quantile, TYPICAL_ONSET } from "./realroutes.t
 import { spearman } from "./aftercatch_fit.ts";
 
 interface RealPlayer { id: number; pos: string; lined: string; role: string; path: [number, number][] } // path는 [다운필드, 오른쪽], 0.1초 간격
-export interface Dropback { g: number; p: number; res: "C" | "I" | "IN" | "S"; yards: number; pa: number; cov: string; type: string; arrive?: number | null; target?: number | null; air?: number | null; to_goal: number; left: number; right: number; throw: number; qb: RealPlayer; offense: RealPlayer[]; defense: RealPlayer[] }
+export interface Dropback { g: number; p: number; res: "C" | "I" | "IN" | "S"; yards: number; /** 잡은 선수가 플레이가 끝날 때 있던 자리 (N43. 엔진과 같은 셈). 없으면 공식 기록 yards를 쓴다 */ gain?: number | null; pa: number; cov: string; type: string; arrive?: number | null; target?: number | null; air?: number | null; to_goal: number; left: number; right: number; throw: number; qb: RealPlayer; offense: RealPlayer[]; defense: RealPlayer[] }
 export type ReadOrder = "break" | "random" | "deep";
 export type Group = "qb" | "route" | "block" | "rush" | "man" | "zone";
 const GROUPS: Group[] = ["qb", "route", "block", "rush", "man", "zone"];
@@ -142,7 +142,7 @@ function common(path: (slot: string) => Vec[], c: PassCase, end: number): Pick<P
 }
 const realRow = (c: PassCase): PlayRow => {
   const d = c.real;
-  return { sack: d.res === "S", result: d.res, yards: d.res === "C" || d.res === "S" ? d.yards : 0, endFrame: d.throw, ...common((s) => c.who.get(s)!.path, c, d.throw) };
+  return { sack: d.res === "S", result: d.res, yards: d.res === "C" ? d.gain ?? d.yards : d.res === "S" ? d.yards : 0, endFrame: d.throw, ...common((s) => c.who.get(s)!.path, c, d.throw) };
 };
 export function simRow(c: PassCase, r: PassPlayResult): PlayRow & { path: (slot: string) => Vec[] } {
   const all = new Map([...r.players, ...r.defenders, ...r.rushers].map((p) => [p.slot, p.frames.map((f) => f.pos)])), path = (s: string) => all.get(s)!;

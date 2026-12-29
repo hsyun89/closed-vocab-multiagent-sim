@@ -46,3 +46,11 @@ test("패스의 22명 검사: 읽은 작전이 스키마에 맞고, 스냅의 �
   assert.deepEqual(br("O7").map((b: any) => Math.round(b.directionDeg) + 0), [0, 90]); assert.deepEqual(br("O8").map((b: any) => Math.round(b.directionDeg) + 0), [0, 90]);
   const order = readOrder(man, "break", 1); assert.equal(order[4], "O10"); assert.deepEqual(order.slice(0, 2).sort(), ["O7", "O8"]);
 });
+test("패스의 22명 검사: 루트를 도착까지 읽으면(--route-to=arrive) 던진 뒤에 꺾는 루트가 꺾인 채로 들어간다 (N42)", () => {
+  // 던질 때(2초)까지는 곧장 달리고 그 뒤에 멈추는 컴백. 도착은 3초
+  const T = 20, d = make("Zone", "Cover-3"), stop = Array.from({ length: N + 5 }, (_, i) => [0.7 * Math.min(i, T + 1), 20]);
+  const c = { ...d, throw: T, arrive: N, offense: d.offense.map((p: any, k: number) => (k === 6 ? { ...p, path: stop } : p)) };
+  const end = (e: 0 | "arrive", x = c) => { const r = DEFAULT_ENGINE, k = buildCase(x, e), f = r.passPlay(k.offense, k.defense, { setup: { ballX: k.ballX, losY: 30 }, limits }, 3).players.find((p) => p.slot === "O7")!.frames; return f[45].pos.y - 30; };
+  assert.ok(end(0) > 25, `던질 때까지만 읽으면 끝없이 달린다 (${end(0)})`);
+  assert.ok(end("arrive") < 18, `도착까지 읽으면 멈춘다 (${end("arrive")})`);
+});

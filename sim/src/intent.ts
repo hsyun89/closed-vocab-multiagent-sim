@@ -9,6 +9,7 @@ import type { RunPlayResult } from "./runplay.ts";
 import { DEFAULT_ENGINE, ruleEngine, type Engine } from "./engine.ts";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, ruleOverrides, schemeOverrides } from "./run.ts";
 import { spreadArg } from "./handoff.ts";
+import { qbArg } from "./qb.ts";
 import { snapArg } from "./runplay.ts";
 import { loadPlay } from "./validate.ts";
 import { rng } from "./protection.ts";
@@ -274,8 +275,8 @@ export function runAllTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919, on
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
   // --handoff=n21 --no-aim: N21의 스크립트와 겨냥점을 모르는 볼캐리어로 돌려 본다. --w-aim=2: 겨냥점 쪽 무게를 바꿔 본다 (N22의 견주는 측정. 기록은 쓰지 않는다)
-  const SHARED = process.argv.includes("--shared"), N21 = process.argv.includes("--handoff=n21"), NO_AIM = process.argv.includes("--no-aim"), OVER = ruleOverrides(), KICK = Object.keys(schemeOverrides()).length > 0, variant = N21 || NO_AIM || spreadArg() !== undefined || snapArg() !== undefined || Object.keys(OVER).length > 0 || SHARED || KICK; // --shared: 한 번에 푸는 배정 (N33). --aim-cap, --aim-hole, --front-hold도 같은 길 (N23)
-  const { intent: res, postHoc } = runAllTests(variant ? ruleEngine({ handoff: N21 ? "n21" : undefined, noAim: NO_AIM, handoffSpread: spreadArg(), snapSpread: snapArg(), ...(SHARED || KICK ? { schemeRule: { ...DEFAULT_SCHEME_RULE, shared: SHARED, ...schemeOverrides() } } : {}), ...(Object.keys(OVER).length ? { runRule: { ...DEFAULT_RUN_RULE, ...OVER } } : {}) }) : DEFAULT_ENGINE), passed = res.filter((r) => r.pass).length, passedX = postHoc.filter((r) => r.pass).length;
+  const SHARED = process.argv.includes("--shared"), N21 = process.argv.includes("--handoff=n21"), NO_AIM = process.argv.includes("--no-aim"), OVER = ruleOverrides(), KICK = Object.keys(schemeOverrides()).length > 0, QB = qbArg(), ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(","), variant = QB !== undefined || ONLY !== undefined || N21 || NO_AIM || spreadArg() !== undefined || snapArg() !== undefined || Object.keys(OVER).length > 0 || SHARED || KICK; // --qb=…: 쿼터백의 규칙 (N40, qb.ts의 qbArg), --only=P,Y,D: 이 글자로 시작하는 번호만. --shared: 한 번에 푸는 배정 (N33). --aim-cap, --aim-hole, --front-hold도 같은 길 (N23)
+  const { intent: res, postHoc } = runAllTests(variant ? ruleEngine({ handoff: N21 ? "n21" : undefined, noAim: NO_AIM, qbRule: QB, handoffSpread: spreadArg(), snapSpread: snapArg(), ...(SHARED || KICK ? { schemeRule: { ...DEFAULT_SCHEME_RULE, shared: SHARED, ...schemeOverrides() } } : {}), ...(Object.keys(OVER).length ? { runRule: { ...DEFAULT_RUN_RULE, ...OVER } } : {}) }) : DEFAULT_ENGINE, 7919, ONLY && ((id) => ONLY.some((x) => id === x || (x.length === 1 && id.startsWith(x))))), passed = res.filter((r) => r.pass).length, passedX = postHoc.filter((r) => r.pass).length;
   const table = (rows: TestResult[]) => { console.log("| 번호 | 시험 | 결과 | 잰 값 |\n|---|---|---|---|"); for (const r of rows) console.log(`| ${r.id} | ${r.title} | ${r.pass ? "통과" : "**실패**"} | ${r.measured} |`); };
   const lines = (rows: TestResult[]) => { for (const r of rows) console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.id.padEnd(4)} ${r.title}  →  ${r.measured}`); };
   const md = process.argv.includes("--md");

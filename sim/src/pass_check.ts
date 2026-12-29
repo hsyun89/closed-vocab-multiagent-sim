@@ -1,14 +1,16 @@
 // 패스 플레이의 22명 검사 (연구 그래프의 N39, 2부). 실제 드롭백(2021 시즌, analysis/pass_plays.py가 뽑은 것)의 스냅 자리와
 // 궤적에서 읽은 임무를 작전(Play)으로 적어 엔진에 넣고, 스냅부터 끝까지 돌린 결과를 같은 플레이의 실제와 견준다 (T1~T11).
 // 사용법: node src/pass_check.ts [--seeds=4] [--order=break|random|deep] [--route-extra=5] [--out=저장소 밖의 파일]   맞추는 절반
-//         node src/pass_check.ts --held                                                       남긴 절반 (한 번만)
+//         node src/pass_check.ts --held                                                       남긴 절반 (N39에서 한 번 열었음)
+//         node src/pass_check.ts --season=2017                                                 2017 시즌 (N40의 판정. 한 번만)
+//         --qb=n39 | base | pOpen,readDwell,readNoise    QB 규칙을 바꿔 잰다 (N40의 후보. base는 결과의 표와 경기장만)
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Play, RouteBreak, Task, Vec } from "./types.ts";
 import type { PassPlayResult } from "./passplay.ts";
-import { DEFAULT_ENGINE, type Engine } from "./engine.ts";
+import { DEFAULT_ENGINE, ruleEngine, type Engine } from "./engine.ts";
 import { opponentCodes } from "./defense.ts";
 import { simulate } from "./sim.ts";
-import { breakTime, DEFAULT_QB_RULE, type DropKind } from "./qb.ts";
+import { breakTime, DEFAULT_QB_RULE, qbArg, type DropKind } from "./qb.ts";
 import { rng } from "./protection.ts";
 import { rdp } from "./rdp.ts";
 import { limits, localPath, mean, quantile, TYPICAL_ONSET } from "./realroutes.ts";
@@ -128,7 +130,7 @@ export function readOrder(c: PassCase, order: ReadOrder, seed: number): string[]
   return r.map((x) => x.slot);
 }
 
-interface PlayRow { sack: boolean; result: "C" | "I" | "IN" | "S"; yards: number; endFrame: number; pressured: boolean; open: { d: number; zone: boolean }[]; sepArrival?: number; prob?: number; reason?: string; air?: number }
+export interface PlayRow { sack: boolean; result: "C" | "I" | "IN" | "S"; yards: number; endFrame: number; pressured: boolean; open: { d: number; zone: boolean }[]; sepArrival?: number; prob?: number; reason?: string; air?: number }
 /** 던지는(색이 나는) 순간까지의 궤적으로 재는 것. 실제와 엔진에 같은 함수를 쓴다. */
 function common(path: (slot: string) => Vec[], c: PassCase, end: number): Pick<PlayRow, "pressured" | "open"> {
   const of = (...g: Group[]) => [...c.who].filter(([, w]) => g.includes(w.group)).map(([s]) => path(s)), qb = path("QB"), cover = of("man", "zone");
@@ -187,6 +189,8 @@ function print(name: string, run: Run, cases: PassCase[]) {
   const flat = run.sim.flat(), thrown = flat.filter((r) => !r.sack), stats = JSON.parse(readFileSync(localPath("params/ball_reaction_stats.json"), "utf8")), ref = stats.result_by_separation_at_arrival as { from: number; to: number; n: number; completion: number }[], N = ref.reduce((s, b) => s + b.n, 0);
   console.log(`  던진 까닭 ${["open", "last_read", "pressure", "never"].map((k) => `${k} ${pct(share(thrown, (r) => r.reason === k))}%`).join(", ")}   표의 성공 확률의 평균 ${pct(mean(thrown.map((r) => r.prob ?? 0)))}%, 2018 시즌의 실제 도착 거리로는 ${pct(ref.reduce((s, b) => s + b.n * b.completion, 0) / N)}%`);
   console.log(`  도착 때의 거리의 분포 (구간의 아래: 2018 실제 / 엔진 %) ${ref.map((b) => `${b.from}: ${pct(b.n / N)}/${pct(share(thrown, (r) => r.sepArrival! >= b.from && r.sepArrival! < b.to))}`).join("  ")}`);
+  const press = (rows: PlayRow[], p: boolean) => pct(share(rows.filter((r) => !r.sack && r.pressured === p), (r) => r.result === "C"));
+  console.log(`  압박을 받은 패스의 성공률 실제 ${press(run.real, true)} 엔진 ${press(flat, true)}, 아닌 것 실제 ${press(run.real, false)} 엔진 ${press(flat, false)}`);
   console.log(`  던진 곳의 깊이 (엔진) ${f2(qs(thrown.filter((r) => r.air !== undefined).map((r) => r.air!), Q5))}   성공한 패스의 평균 야드 실제 ${R.gainMean.toFixed(2)} 엔진 ${S.gainMean.toFixed(2)}`);
   for (const [k, f] of [["Zone Cover-3", (c) => c.real.cov === "Cover-3"], ["Zone Cover-2", (c) => c.real.cov === "Cover-2"], ["Man Cover-1", (c) => c.real.cov === "Cover-1"], ["Man Cover-0", (c) => c.real.cov === "Cover-0"], ["2-Man", (c) => c.real.cov === "2-Man"], ["지역 모두", (c) => c.real.type === "Zone"], ["대인 모두", (c) => c.real.type === "Man"]] as [string, (c: PassCase) => boolean][]) {
     const idx = cases.map((c, i) => (f(c) ? i : -1)).filter((i) => i >= 0), a: Summary = summary(idx.map((i) => run.real[i])), b = summary(idx.flatMap((i) => run.sim[i]));
@@ -194,18 +198,20 @@ function print(name: string, run: Run, cases: PassCase[]) {
   }
 }
 
-export function loadDropbacks(routeExtra = 0): { cases: PassCase[]; held: boolean[]; total: number[] } {
-  const raw: Dropback[] = JSON.parse(readFileSync(localPath("data/derived/pass_dropbacks.json"), "utf8")), games = [...new Set(raw.map((d) => d.g))].sort((a, b) => a - b), held = new Set(games.filter((_, i) => i % 2 === 1));
+/** file을 주면 그 자료 모두를 쓴다 (남긴 절반이 없다). */
+export function loadDropbacks(routeExtra = 0, file = "data/derived/pass_dropbacks.json"): { cases: PassCase[]; held: boolean[]; total: number[] } {
+  const raw: Dropback[] = JSON.parse(readFileSync(localPath(file), "utf8")), games = [...new Set(raw.map((d) => d.g))].sort((a, b) => a - b), held = new Set(games.filter((_, i) => i % 2 === 1));
   const use = raw.filter(inVocabulary);
   return { cases: use.map((d) => buildCase(d, routeExtra)), held: use.map((d) => held.has(d.g)), total: [raw.filter((d) => !held.has(d.g)).length, raw.filter((d) => held.has(d.g)).length] };
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/pass_check.ts")) {
   const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), wantHeld = process.argv.includes("--held"), t0 = Date.now();
-  const all = loadDropbacks(+(arg("route-extra") ?? 0)), step = +(arg("step") ?? 1), cases = all.cases.filter((_, i) => all.held[i] === wantHeld).filter((_, i) => i % step === 0), seeds = Array.from({ length: +(arg("seeds") ?? 4) }, (_, i) => i + 1);
-  console.log(`어휘가 덮는 드롭백: ${cases.length}/${all.total[+wantHeld]} (${pct(cases.length / all.total[+wantHeld])}%)`);
-  const run = check(cases, seeds, (arg("order") ?? "break") as ReadOrder);
-  print(wantHeld ? "남긴 절반" : "맞추는 절반", run, cases);
+  const season = arg("season"), all = loadDropbacks(+(arg("route-extra") ?? 0), season || arg("file") ? arg("file") ?? `data/derived/pass_dropbacks_${season}.json` : undefined), step = +(arg("step") ?? 1), qb = arg("qb"), whole = season !== undefined, cases = all.cases.filter((_, i) => whole || all.held[i] === wantHeld).filter((_, i) => i % step === 0), seeds = Array.from({ length: +(arg("seeds") ?? 4) }, (_, i) => i + 1);
+  console.log(`어휘가 덮는 드롭백: ${cases.length}/${whole ? all.total[0] + all.total[1] : all.total[+wantHeld]}`);
+  const rule = qbArg(), engine = rule ? ruleEngine({ qbRule: rule }) : DEFAULT_ENGINE;
+  const run = check(cases, seeds, (arg("order") ?? "break") as ReadOrder, engine);
+  print(`${whole ? `${season} 시즌` : wantHeld ? "남긴 절반" : "맞추는 절반"}${qb ? `, QB ${qb}` : ""}`, run, cases);
   if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ real: run.real, sim: run.sim, err: run.err, plays: cases.map((c) => ({ g: c.real.g, p: c.real.p, cov: c.real.cov, type: c.real.type })) }));
   console.log(`${((Date.now() - t0) / 1000).toFixed(0)}초`);
 }

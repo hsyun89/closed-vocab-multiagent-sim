@@ -17,7 +17,7 @@ import { limits, localPath, mean, quantile, TYPICAL_ONSET } from "./realroutes.t
 import { spearman } from "./aftercatch_fit.ts";
 
 interface RealPlayer { id: number; pos: string; lined: string; role: string; path: [number, number][] } // path는 [다운필드, 오른쪽], 0.1초 간격
-interface Dropback { g: number; p: number; res: "C" | "I" | "IN" | "S"; yards: number; pa: number; cov: string; type: string; to_goal: number; left: number; right: number; throw: number; qb: RealPlayer; offense: RealPlayer[]; defense: RealPlayer[] }
+export interface Dropback { g: number; p: number; res: "C" | "I" | "IN" | "S"; yards: number; pa: number; cov: string; type: string; arrive?: number | null; target?: number | null; air?: number | null; to_goal: number; left: number; right: number; throw: number; qb: RealPlayer; offense: RealPlayer[]; defense: RealPlayer[] }
 export type ReadOrder = "break" | "random" | "deep";
 export type Group = "qb" | "route" | "block" | "rush" | "man" | "zone";
 const GROUPS: Group[] = ["qb", "route", "block", "rush", "man", "zone"];
@@ -29,7 +29,7 @@ export interface PassCase {
   routes: { slot: string; back: boolean; breakAt: number; depth: number }[];
 }
 
-const LOS = 50; // 필드 좌표에서 스크리미지 라인을 두는 자리. 골라인은 goalY로 따로 준다
+export const LOS = 50; // 필드 좌표에서 스크리미지 라인을 두는 자리. 골라인은 goalY로 따로 준다
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 /** 엔진의 포지션 표에 없는 표시를 가까운 포지션으로 옮긴다 (가정). */
 const DEF_POSITION: Record<string, string> = { DB: "CB", LB: "ILB", S: "FS", RB: "CB", G: "DT" };
@@ -159,6 +159,7 @@ function summary(rows: PlayRow[]) {
 }
 type Summary = ReturnType<typeof summary>;
 
+export type Run = ReturnType<typeof check>;
 export function check(cases: PassCase[], seeds: number[], order: ReadOrder = "break", engine: Engine = DEFAULT_ENGINE) {
   const err = Object.fromEntries(GROUPS.map((g) => [g, { sim: 0, still: 0, n: 0 }])) as Record<Group, { sim: number; still: number; n: number }>;
   const real = cases.map(realRow);
@@ -170,7 +171,6 @@ export function check(cases: PassCase[], seeds: number[], order: ReadOrder = "br
   }));
   return { real, sim, err, order, seeds: seeds.length };
 }
-type Run = ReturnType<typeof check>;
 export function judge(run: Run) {
   const R = summary(run.real), S = summary(run.sim.flat()), within = (a: number[], b: number[], tol: number) => a.every((x, i) => Math.abs(x - b[i]) <= tol + 1e-9);
   const ratio = Object.fromEntries(GROUPS.map((g) => [g, run.err[g].sim / run.err[g].still])) as Record<Group, number>, rank = spearman(run.real.map((r) => r.yards), run.sim.map((rs) => mean(rs.map((r) => r.yards))));

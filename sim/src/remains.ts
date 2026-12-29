@@ -1,6 +1,7 @@
 // 드롭백마다의 야드의 초과(엔진 − 실제)를 넷으로 나눈다 (N42): 어느 깊이로 던지는가(몫), 성공률, 잡은 깊이, 잡은 뒤.
 // 깊이의 칸은 도착점. 네 가지를 바꾸는 24가지 차례의 평균(샤플리 값)이라 넷과 나머지의 합이 초과와 같다.
 // 잡은 뒤는 다시 둘로: 실제의 도착 때 자리와 속도에서 이은 것(규칙), 그 나머지(엔진이 만든 도착의 모습).
+// 2018 시즌의 채워 넣은 라인(id ≤ −100)은 도착 때의 자리가 없으므로 (스냅의 자리에 서 있음) "규칙"을 잴 때 뺀다.
 // 사용법: node src/remains.ts [--data=pass_dropbacks_2018_fit] [--engine=q0] [--seeds=1,2,3,4] [--route-to=arrive]
 import { DEFAULT_AFTER_CATCH, simulateAfterCatch, type Body } from "./aftercatch.ts";
 import { engineOf } from "./passengine.ts";
@@ -39,7 +40,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/remains.ts")) {
     rows.push({ type, real: y === undefined ? { band: -1, ok: false, depth: 0, yac: 0, yards: d.yards } : { band: bandOf(y), ok, depth: y, yac: ok ? d.yards - y : 0, yards: d.yards } });
     if (ok && y !== undefined && A! > 0) {
       const body = (path: Vec[], pos: string): Body | undefined => path[A!] && path[A! - 1] ? { pos: { x: path[A!].x, y: path[A!].y - LOS }, vel: { x: (path[A!].x - path[A! - 1].x) / 0.1, y: (path[A!].y - path[A! - 1].y) / 0.1 }, lim: limits[POSITION_GROUP[pos as keyof typeof POSITION_GROUP] ?? "WR"] } : undefined;
-      const poses = [...c.who], me = `O${d.offense.findIndex((p) => p.id === d.target) + 1}`, posOf = (s: string) => (s[0] === "O" ? d.offense[+s.slice(1) - 1]?.pos : d.defense[+s.slice(1) - 1]?.pos) ?? "WR";
+      const real_ = (k: string) => (k[0] === "O" ? d.offense : k[0] === "D" ? d.defense : [])[+k.slice(1) - 1]?.id ?? 0, poses = [...c.who].filter(([k]) => real_(k) > -100), me = `O${d.offense.findIndex((p) => p.id === d.target) + 1}`, posOf = (s: string) => (s[0] === "O" ? d.offense[+s.slice(1) - 1]?.pos : d.defense[+s.slice(1) - 1]?.pos) ?? "WR";
       const carrier = body(rec!, posOf(me)), mates = poses.filter(([s]) => s[0] === "O" && s !== me).map(([s, w]) => body(w.path, posOf(s))).filter((b): b is Body => !!b);
       const defenders = poses.filter(([s]) => s[0] === "D").map(([s, w]) => { const b = body(w.path, posOf(s)); return b && { ...b, cls: (w.group === "rush" ? "front" : ["LB", "ILB", "OLB", "MLB"].includes(posOf(s)) ? "lb" : "back") as "front" | "lb" | "back" }; }).filter((b) => !!b);
       if (carrier) for (const sd of seeds) { const r = simulateAfterCatch({ carrier, mates, defenders, xMin: 0, xMax: 160 / 3, goalY: c.goalY === undefined ? undefined : c.goalY - LOS }, DEFAULT_AFTER_CATCH, rng(sd * 7919 + i)); rows.push({ type, rule: { band: bandOf(y), ok: true, depth: y, yac: r.yards, yards: y + r.yards } }); }

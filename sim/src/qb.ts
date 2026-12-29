@@ -24,6 +24,8 @@ export interface QbRule {
   pOpen?: number;
   /** QB가 보는 예상 거리가 리시버마다 이 표준편차(야드)만큼 틀린다. 시드가 있을 때만 (N40의 Q2) */
   readNoise?: number;
+  /** "drift": QB가 도착 때의 거리를 셀 때 수비수가 지금의 속도 그대로 간다고 본다 (공을 보고 달려들 것을 모름. N43의 E2). 없으면 반응까지 계산한다 */
+  foresee?: "drift";
   pressureRelease: number; // 압박을 느낀 뒤 공을 던지기까지 걸리는 시간(초). sackRadius와 함께, 색 비율이 실제와 비슷해지도록 고른 값
 }
 

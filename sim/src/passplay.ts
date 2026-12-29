@@ -107,7 +107,8 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
       const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos;
       return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, aim, j - i, opt.limits[POSITION_GROUP[d.position]], ballRule, (k) => d.frames[Math.min(n - 1, i + k)].pos);
     });
-    return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...paths.map((p) => dist(p[p.length - 1], aim))) };
+    const guess = qbRule.foresee === "drift" ? defenders.map((d) => { const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos; return { x: p.x + (p.x - q.x) * (j - i), y: p.y + (p.y - q.y) * (j - i) }; }) : paths.map((p) => p[p.length - 1]);
+    return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...guess.map((p) => dist(p, aim))) };
   };
   const separation = (slot: string, i: number) => Math.min(...defenders.map((d) => dist(d.frames[i].pos, trace(slot).frames[i].pos)));
 

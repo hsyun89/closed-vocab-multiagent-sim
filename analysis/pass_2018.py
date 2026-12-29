@@ -91,6 +91,9 @@ def one_week(week):
         m = NAME.search(desc or ""); hit = [i for i in O if m and info[i][2][0] == m[1][0] and m[2].lower() in info[i][2].lower()]
         d["target"] = hit[0] if len(hit) == 1 else None
         d["air"] = round(float(tr[hit[0]][d["arrive"], 0] - z[0]), 2) if d["target"] and d["arrive"] is not None else None
+        # 잡은 선수가 플레이가 끝난 이벤트 때 있던 자리 (N43. 엔진의 야드와 같은 셈: 몸의 자리, 골라인까지)
+        fe = first(["tackle", "out_of_bounds", "touchdown", "fumble"], fa) if fa is not None else None
+        d["gain"] = min(d["to_goal"], round(float(tr[d["target"]][fe - f0, 0] - z[0]), 2)) if res == "C" and d["target"] and fe is not None else None
         out.append(d)
     return out, skip, len(P)
 

@@ -1,4 +1,4 @@
-"""실제의 QB가 고른 타깃을 조건부 로짓으로 설명한다 (N43의 진단). 반응까지 계산한 거리와 지금 속도로 간다고 본 거리 가운데 어느 쪽이 잘 맞는가.
+"""실제의 QB가 고른 타깃을 조건부 로짓으로 설명한다 (N43의 진단). 도착 때의 거리를 어떻게 셈한 것이 잘 맞는가 (반응까지 계산, 지금 속도로, 제자리에, 짧게만).
 
 입력: data/derived/qb_sight.json (sim/src/qbsight_diag.ts). 값은 던진 패스마다의 로그 가능도의 평균 (경기의 반으로 맞추고 나머지 반에서 잼)이고, 섞은 비율 w의 줄은 같은 자료에서 맞추고 잰 것이다.
 끝에 타깃의 도착 때의 거리가 계산과 얼마나 다른지, 계산한 거리마다 타깃이 되는 비율을 낸다.
@@ -30,7 +30,7 @@ for suf,name in (('','실제 궤적의 도착점'),('2','지금 속도로 늘인
         A=[p for p in P if p['f']==yr]; gs=sorted({p['g'] for p in A}); a=[p for p in A if gs.index(p['g'])%2==0]; b=[p for p in A if gs.index(p['g'])%2]
         if yr==18: pass
         res={}
-        for n,c in (('깊이만',base),('+반응',base+[R]),('+지금 속도',base+[Dr]),('+던질 때의 거리',base+[N]),('+반응+지금 속도',base+[R,Dr])):
+        for n,c in (('깊이만',base),('+반응',base+[R]),('+지금 속도',base+[Dr]),('+던질 때의 거리',base+[N]),*((n_,base+[lambda p,k=k_:f(g(k+suf)(p))]) for n_,k_ in (('+제자리','st'),('+0.5초','s5'),('+비행의 절반','hf'))),('+반응+지금 속도',base+[R,Dr])):
             w=fit(c,a); res[n]=ll(w,c,b)
         print(yr,len(A),{k:round(v,4) for k,v in res.items()})
     # 섞은 비율 w: s=(1-w)*dr+w*re

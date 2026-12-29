@@ -2,19 +2,11 @@
 // 사용법: node src/pass_judge.ts --data=<data/derived의 파일 이름들, 쉼표로> --engine=n39|q0|r|'{"readDelay":...}' [--seeds=1,2,3,4] [--fit21] [--step=1] --out=<저장소 밖의 파일>
 //         node src/pass_judge.ts --compare=<파일들>     위의 결과 파일을 견준다 (첫 파일이 기준선)
 import { readFileSync, writeFileSync } from "node:fs";
-import { ruleEngine, type Engine } from "./engine.ts";
+import { engineOf } from "./passengine.ts";
 import { check, judge, loadDropbacks, type PlayRow, type Run } from "./pass_check.ts";
-import { N39_QB_RULE, qbCandidate } from "./qb.ts";
-import { DEFAULT_ZONE_RULE } from "./zone.ts";
 import { mean } from "./realroutes.ts";
 import { rng } from "./protection.ts";
 
-/** n39: N39의 엔진. q0: N40의 표와 경기장. r: 거기에 경기장 안의 루트. 그 밖에는 지역 수비의 값(JSON)을 r 위에 얹는다. */
-export function engineOf(name: string): Engine {
-  if (name === "n39") return ruleEngine({ qbRule: N39_QB_RULE });
-  if (name === "q0") return ruleEngine({ qbRule: qbCandidate() });
-  return ruleEngine({ qbRule: qbCandidate(), inBounds: 1, ...(name === "r" ? {} : { zoneRule: { ...DEFAULT_ZONE_RULE, ...JSON.parse(name) } }) });
-}
 const TOL = { T1: 0.03, T2: 0.02, T3: 0.01, T4: 0.5, T5: 1.5, T6: 0.02, T7: 0.3, T8: 0.05, T9: 0.5 } as const;
 /** 검사마다 실제와의 차 ÷ 문턱. 분위수가 여럿이면 가장 큰 것. */
 export function scaled(run: Pick<Run, "real" | "sim">): Record<keyof typeof TOL, number> {

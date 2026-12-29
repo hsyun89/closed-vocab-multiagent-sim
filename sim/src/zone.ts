@@ -39,22 +39,40 @@ export interface ZoneRule {
   deepWidth: number;        // 딥 수비수가 좌우 이 거리 안의 리시버를 자기 구역의 위협으로 본다(야드)
   deepCushion: number;      // 딥 수비수는 구역 안 가장 깊은 리시버보다 이만큼 더 깊이 선다(야드)
   deepWeight: number;       // 딥 수비수가 그 리시버 쪽으로 좌우를 옮기는 비율 (0~1)
+  // 가라앉기 (N41의 Z2). sinkWeight가 없으면 쓰지 않는다
+  sinkWidth?: number;       // 언더니스 수비수가 좌우 이 거리 안에서 자기 자리보다 깊이 간 리시버를 본다(야드)
+  sinkWeight?: number;      // 자리의 깊이를 그 리시버 쪽으로 옮기는 비율 (0~1)
+  sinkMax?: number;         // 여기까지만 내려간다 (스크리미지 라인에서의 깊이, 야드)
+  // 짝짓기 (N41의 Z3). matchRate가 없으면 쓰지 않는다
+  matchFrom?: number;       // 스냅 뒤 이때부터 가까운 리시버를 한 명씩 겹치지 않게 맡는다(초)
+  matchRate?: number;       // 맡은 리시버 쪽으로 자리를 옮기는 비율이 1초마다 자라는 양
+  matchTop?: number;        // 그 비율의 끝 (0~1)
 }
 
 export const DEFAULT_ZONE_RULE: ZoneRule = { readDelay: 0.6, perceptionDelay: 0.15, gain: 1.5, dropSpeed: 8, anchorToStart: 0.75, matchRadius: 7, matchWeight: 0.4, deepWidth: 6, deepCushion: 6.5, deepWeight: 0.3 };
 
-export interface ZoneDefender { pos: Vec; vel: Vec; role: ZoneRole; home: Vec }
+export interface ZoneDefender { pos: Vec; vel: Vec; role: ZoneRole; home: Vec; losY: number }
+/** 같은 편 지역 수비수들의 자리. 짝짓기에서 누가 누구를 맡는지 모두가 같은 답을 내도록 함께 본다. */
+export interface ZoneTeam { homes: { home: Vec; deep: boolean }[]; me: number }
+
+/** 자리에서 가까운 짝부터 차례로 한 명씩. 앞뒤의 거리는 반만 센다 (깊이 가는 리시버를 놓지 않게). 돌려주는 값은 me가 맡은 리시버. */
+function matched(team: ZoneTeam, recs: Vec[], rule: ZoneRule): Vec | undefined {
+  const pairs = team.homes.flatMap((h, i) => recs.map((r, k) => ({ i, k, c: Math.hypot(r.x - h.home.x, (r.y - h.home.y) / 2), ok: h.deep ? Math.abs(r.x - h.home.x) <= rule.deepWidth && r.y > h.home.y - 10 : true }))).filter((p) => p.ok && (team.homes[p.i].deep || p.c <= rule.matchRadius)).sort((a, b) => a.c - b.c || a.i - b.i || a.k - b.k);
+  const def = new Set<number>(), rec = new Set<number>();
+  for (const p of pairs) { if (def.has(p.i) || rec.has(p.k)) continue; if (p.i === team.me) return recs[p.k]; def.add(p.i); rec.add(p.k); }
+  return undefined;
+}
 
 /** origin은 스냅 때 공의 위치(x)와 스크리미지 라인(y)이다. */
 export function initZoneDefender(start: Vec, role: ZoneRole, origin: Vec, rule: ZoneRule = DEFAULT_ZONE_RULE): ZoneDefender {
   const abs = { x: origin.x + role.landmark.x, y: origin.y + role.landmark.depth };
   const rel = { x: start.x + (role.landmark.x - role.start.x), y: start.y + (role.landmark.depth - role.start.depth) };
   const a = rule.anchorToStart;
-  return { pos: { ...start }, vel: { x: 0, y: 0 }, role, home: { x: a * rel.x + (1 - a) * abs.x, y: a * rel.y + (1 - a) * abs.y } };
+  return { pos: { ...start }, vel: { x: 0, y: 0 }, role, home: { x: a * rel.x + (1 - a) * abs.x, y: a * rel.y + (1 - a) * abs.y }, losY: origin.y };
 }
 
 /** 지역 수비수를 dt만큼 움직인다. seen은 perceptionDelay 전의 리시버들이다. */
-export function stepZoneDefender(d: ZoneDefender, t: number, seen: Observed[], lim: MotionLimits, rule: ZoneRule, dt: number): void {
+export function stepZoneDefender(d: ZoneDefender, t: number, seen: Observed[], lim: MotionLimits, rule: ZoneRule, dt: number, team?: ZoneTeam): void {
   if (t < rule.readDelay) return;
   const T = rule.perceptionDelay;
   const recs = seen.map((r) => ({ x: r.pos.x + r.vel.x * T, y: r.pos.y + r.vel.y * T }));
@@ -67,6 +85,16 @@ export function stepZoneDefender(d: ZoneDefender, t: number, seen: Observed[], l
     const near = recs.map((r) => ({ r, s: Math.hypot(r.x - d.home.x, r.y - d.home.y) })).filter((o) => o.s <= rule.matchRadius).sort((a, b) => a.s - b.s)[0];
     if (near) target = { x: d.home.x + rule.matchWeight * (near.r.x - d.home.x), y: d.home.y + rule.matchWeight * (near.r.y - d.home.y) };
   }
+  if (!d.role.deep && rule.sinkWeight) {
+    const under = recs.filter((r) => Math.abs(r.x - d.home.x) <= rule.sinkWidth! && r.y > d.home.y).sort((a, b) => b.y - a.y)[0];
+    if (under) target.y = Math.max(target.y, d.home.y + rule.sinkWeight * (Math.min(under.y, d.losY + rule.sinkMax!) - d.home.y));
+  }
+  if (rule.matchRate && team && t >= rule.matchFrom!) {
+    const r = matched(team, recs, rule), base = d.role.deep ? rule.deepWeight : rule.matchWeight, w = Math.max(base, Math.min(rule.matchTop!, base + rule.matchRate * (t - rule.matchFrom!)));
+    if (r && d.role.deep) target = { x: d.home.x + w * (r.x - d.home.x), y: Math.max(d.home.y, r.y + rule.deepCushion * (1 - (base < 1 ? (w - base) / (1 - base) : 0))) };
+    else if (r) target = { x: d.home.x + w * (r.x - d.home.x), y: d.home.y + w * (r.y - d.home.y) };
+    else target = { ...d.home };
+  }
   let want = { x: rule.gain * (target.x - d.pos.x), y: rule.gain * (target.y - d.pos.y) };
   const w = Math.hypot(want.x, want.y), cap = Math.min(rule.dropSpeed, lim.vMax);
   if (w > cap) want = { x: (want.x * cap) / w, y: (want.y * cap) / w };
@@ -75,7 +103,7 @@ export function stepZoneDefender(d: ZoneDefender, t: number, seen: Observed[], l
 }
 
 /** 리시버들의 궤적(0.1초 간격)이 주어졌을 때 지역 수비수 한 명의 궤적을 같은 간격으로 만든다. */
-export function playZone(receivers: Vec[][], start: Vec, role: ZoneRole, origin: Vec, lim: MotionLimits, rule: ZoneRule = DEFAULT_ZONE_RULE, dt = 0.02): Vec[] {
+export function playZone(receivers: Vec[][], start: Vec, role: ZoneRole, origin: Vec, lim: MotionLimits, rule: ZoneRule = DEFAULT_ZONE_RULE, dt = 0.02, team?: ZoneTeam): Vec[] {
   const n = receivers[0].length, sub = Math.round(0.1 / dt);
   const at = (rec: Vec[], t: number): Observed => {
     const u = Math.min(Math.max(t / 0.1, 0), n - 1), i = Math.min(Math.floor(u), n - 2), f = u - i;
@@ -87,9 +115,15 @@ export function playZone(receivers: Vec[][], start: Vec, role: ZoneRole, origin:
   for (let k = 1; k < n; k++) {
     for (let j = 0; j < sub; j++) {
       const t = (k - 1) * 0.1 + j * dt;
-      stepZoneDefender(d, t, receivers.map((r) => at(r, t - rule.perceptionDelay)), lim, rule, dt);
+      stepZoneDefender(d, t, receivers.map((r) => at(r, t - rule.perceptionDelay)), lim, rule, dt, team);
     }
     out.push({ ...d.pos });
   }
   return out;
+}
+
+/** 지역 수비수 모두의 궤적. 짝짓기(matchRate)를 쓰는 규칙은 서로의 자리를 함께 본다. */
+export function playZoneTeam(receivers: Vec[][], defenders: { start: Vec; role: ZoneRole; lim: MotionLimits }[], origin: Vec, rule: ZoneRule = DEFAULT_ZONE_RULE): Vec[][] {
+  const homes = defenders.map((d) => ({ home: initZoneDefender(d.start, d.role, origin, rule).home, deep: d.role.deep }));
+  return defenders.map((d, me) => playZone(receivers, d.start, d.role, origin, d.lim, rule, 0.02, { homes, me }));
 }

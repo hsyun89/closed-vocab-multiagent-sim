@@ -3,7 +3,7 @@
 import type { PassTask, Play, Vec } from "./types.ts";
 import { followPath, POSITION_GROUP, simulate, type Frame, type PlayerTrace, type SimOptions, type SimResult } from "./sim.ts";
 import { coverReceiver, DEFAULT_MAN_RULE, type ManRule } from "./coverage.ts";
-import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRule } from "./zone.ts";
+import { DEFAULT_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zone.ts";
 import { breakOnBall, DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
 import { stepTowardVelocity } from "./coverage.ts";
 import { resolveDefense } from "./defense.ts";
@@ -89,11 +89,12 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   // 지역 수비수: 자기 구역으로 내려가며 구역에 들어온 리시버에 반응한다
   const recs = play.assignments.filter((a) => a.task.kind === "route").map((a) => trace(a.slot).frames.map((f) => f.pos));
   const origin = { x: opt.setup.ballX, y: opt.setup.losY };
-  for (const d of D.zone) {
+  const zoneRoles = D.zone.map((d) => {
     const role = ZONE_ROLES[d.coverage]?.[d.role];
     if (!role) throw new Error(`${d.coverage}에 없는 구역: ${d.role}`);
-    defenders.push(toTrace(d.slot, d.position, d.role, playZone(recs, d.start, role, origin, limOf(d.position), opt.zoneRule ?? DEFAULT_ZONE_RULE)));
-  }
+    return { start: d.start, role, lim: limOf(d.position) };
+  });
+  playZoneTeam(recs, zoneRoles, origin, opt.zoneRule ?? DEFAULT_ZONE_RULE).forEach((path, i) => defenders.push(toTrace(D.zone[i].slot, D.zone[i].position, D.zone[i].role, path)));
   // 공이 slot에게 i번째 프레임에 던져진다면: 도착 프레임, 도착점, 공에 반응한 수비수들의 궤적, 도착 순간의 거리
   const ballRule = opt.ballRule ?? DEFAULT_BALL_RULE;
   const outOfField = (p: Vec) => !!qbRule.fieldCheck && (p.x <= 0 || p.x >= NFL_FIELD.width || (opt.goalY !== undefined && p.y >= opt.goalY + 10));

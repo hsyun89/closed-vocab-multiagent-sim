@@ -10,22 +10,23 @@ import { rng } from "./protection.ts";
 import { limits, mean, quantile } from "./realroutes.ts";
 import { POSITION_GROUP } from "./sim.ts";
 import type { Task, Vec } from "./types.ts";
-import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRule } from "./zone.ts";
+import { DEFAULT_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zone.ts";
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 export const BINS: [string, number, number][] = [["0~10", 0, 10], ["10~20", 10, 20], ["20~", 20, 99]];
 export interface Seen { depth: number; real: number; sim: number; behind: boolean }
 /** 던질 때까지 지역 수비수를 규칙으로 움직인다. 리시버마다의 거리와 수비수마다의 자리의 오차. */
 export function atThrow(c: PassCase, rule: ZoneRule): { seen: Seen[]; err: number[]; bias: { deep: boolean; dy: number }[] } {
-  const T = c.real.throw, recs = c.routes.map((r) => c.who.get(r.slot)!.path.slice(0, T + 1)), pos = new Map(c.defense.formation.players.map((p) => [p.slot, p.position])), origin = { x: c.ballX, y: LOS };
-  const real: Vec[] = [], sim: Vec[] = [], err: number[] = [], bias: { deep: boolean; dy: number }[] = [];
-  for (const a of c.defense.assignments) {
-    const t = a.task as Task; if (t.kind !== "cover_zone") continue;
-    const path = c.who.get(a.slot)!.path, role = ZONE_ROLES[(t as { coverage: string }).coverage][(t as { zone: string }).zone], s = playZone(recs, path[0], role, origin, limits[POSITION_GROUP[pos.get(a.slot)!]], rule);
-    real.push(path[T]); sim.push(s[T]); err.push(mean(s.slice(1).map((p, i) => dist(p, path[i + 1])))); bias.push({ deep: role.deep, dy: s[T].y - path[T].y });
-  }
+  const z = zoneScene(c), T = c.real.throw, sim = playZoneTeam(z.recs, z.defs, z.origin, rule);
   const near = (d: Vec[], r: Vec) => d.reduce((m, q) => (dist(q, r) < dist(m, r) ? q : m));
-  return { err, bias, seen: recs.map((r) => ({ depth: r[T].y - LOS, real: dist(near(real, r[T]), r[T]), sim: dist(near(sim, r[T]), r[T]), behind: near(sim, r[T]).y < r[T].y })) };
+  return { err: sim.map((s, i) => mean(s.slice(1).map((p, k) => dist(p, z.defs[i].path[k + 1])))), bias: sim.map((s, i) => ({ deep: z.defs[i].role.deep, dy: s[T].y - z.defs[i].path[T].y })),
+    seen: z.recs.map((r) => { const s = near(sim.map((p) => p[T]), r[T]); return { depth: r[T].y - LOS, real: dist(near(z.defs.map((d) => d.path[T]), r[T]), r[T]), sim: dist(s, r[T]), behind: s.y < r[T].y }; }) };
+}
+/** 던질 때까지의 실제 리시버의 궤적과, 지역 수비수마다의 스냅 자리, 구역, 실제 궤적. */
+export function zoneScene(c: PassCase) {
+  const T = c.real.throw, recs = c.routes.map((r) => c.who.get(r.slot)!.path.slice(0, T + 1)), pos = new Map(c.defense.formation.players.map((p) => [p.slot, p.position]));
+  const defs = c.defense.assignments.flatMap((a) => { const t = a.task as Task; if (t.kind !== "cover_zone") return []; const path = c.who.get(a.slot)!.path; return [{ start: path[0], role: ZONE_ROLES[t.coverage][t.zone], lim: limits[POSITION_GROUP[pos.get(a.slot)!]], path: path.slice(0, T + 1) }]; });
+  return { recs, defs, origin: { x: c.ballX, y: LOS } };
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/zone_diag.ts")) {

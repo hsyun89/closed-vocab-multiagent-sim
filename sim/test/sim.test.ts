@@ -357,7 +357,7 @@ test("수비 작전: 상대를 번호로 가리키므로 공격 선수의 이름
   // 다른 코치의 작전: 같은 대형인데 선수 이름이 다르다
   const names: Record<string, string> = { X: "SE", H: "A", Y: "B", Z: "FL", F: "T", QB: "Q1" };
   const other: Play = JSON.parse(JSON.stringify(smash).replace(/"(slot|anchorSlot)":\s*"(\w+)"/g, (_, k, s) => `"${k}": "${names[s] ?? s}"`));
-  other.assignments.forEach((a) => { if (a.task.kind === "pass") a.task.progression = a.task.progression.map((s) => names[s] ?? s); });
+  other.assignments.forEach((a) => { if (a.task.kind === "pass") { a.task.progression = a.task.progression.map((s) => names[s] ?? s); if (a.task.hotRead) a.task.hotRead.target = names[a.task.hotRead.target] ?? a.task.hotRead.target; } });
   assert.deepEqual(playErrors(other), []);
   const a = simulatePassPlay(smash, defense, { setup, duration: 5, limits }), b = simulatePassPlay(other, defense, { setup, duration: 5, limits });
   assert.equal(b.pass!.target, names[a.pass!.target]);

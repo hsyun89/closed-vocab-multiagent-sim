@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_RUN_RULE, simulateRun, type RunRule } from "../src/run.ts";
 import { LANES, laneArg, laneProbs, laneTerms, pickLane, type LaneRule } from "../src/lane.ts";
 import { fitLane } from "../src/cutback.ts";
+import { seenOf } from "../src/latecut.ts";
 import { runInputOf } from "../src/runplay.ts";
 import { rng } from "../src/protection.ts";
 import { loadLimits } from "../src/sim.ts";
@@ -37,8 +38,13 @@ test("맞추기는 심어 둔 무게를 되찾는다", () => {
   const got = fitLane(rows, ["in", "out", "back", "ball"]); for (const k of ["in", "out", "back", "ball"] as const) assert.ok(Math.abs(got[k]! - w[k]) < (k === "back" ? 0.2 : 0.06), `${k} ${got[k]}`);
 });
 test("N57: inside:1은 inside와 비트까지 같다", () => { assert.deepEqual(simulateRun(input(iz), on({ kind: "inside", turn: 1 }), 10, rng(7)), simulateRun(input(iz), on({ kind: "inside" }), 10, rng(7))); });
+test("N57: 되꺾음은 받을 때 플레이 쪽으로 가다가 반대쪽으로 가며 넘은 런만 센다", () => {
+  const go = (xs: number[]) => xs.map((x, i) => ({ x, y: -4 + i })), t = seenOf(go([-1, 0, 0.3, 0, -0.4, -0.8]), 2, 1), s = seenOf(go([-2, -1, -0.6, -0.5, -0.4, -0.3]), 2, 1);
+  assert.ok(t.cut && t.turned && Math.abs(t.turnAt - 0.1) < 1e-9); assert.ok(s.cut && !s.turned); // 똑바로 선 런
+  const m = seenOf(go([1, 0, -0.3, 0, 0.4, 0.8]), 2, -1); assert.deepEqual({ ...m }, { ...t }); // 거울상
+});
 test("명령줄: --lane의 세 꼴과 끄기", () => {
-  assert.deepEqual(laneArg(["--lane=inside:0.5"]), { lane: { kind: "inside", turn: 0.5 } }); assert.throws(() => laneArg(["--lane=inside:"]));
+  assert.deepEqual(laneArg(["--lane=inside:0.5"]), { lane: { kind: "inside", turn: 0.5 } }); assert.throws(() => laneArg(["--lane=inside:"])); assert.throws(() => laneArg(["--lane=inside:0.5:x"])); assert.deepEqual(laneArg(["--lane=inside:0.5:blind"]), { lane: { kind: "inside", turn: 0.5, blind: true } });
   assert.deepEqual(laneArg([]), {}); assert.deepEqual(laneArg(["--lane=off"]), { lane: { kind: "off" } }); assert.deepEqual(laneArg(["--lane=pick:1,2,3,4,5,6,7"]), { lane: { kind: "pick", w: { in: 1, out: 2, back: 3, ball: 4, free: 5, blocked: 6, mates: 7 } } });
   assert.throws(() => laneArg(["--lane=pick:1"])); assert.ok("lane" in laneArg(["--no-lane"]));
 });

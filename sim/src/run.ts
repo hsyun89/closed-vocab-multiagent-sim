@@ -564,7 +564,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
         c.vel = { x: (b.x - a.x) / 0.1, y: (b.y - a.y) / 0.1 }; c.pos = p;
       } else {
         if (k === hand + 1 && j === 0 && rule.lane && inp.lane?.cutback && aim) { // N56
-          if (rule.lane.kind === "off") aim = undefined; else if (rule.lane.kind === "inside") { aimSide = inp.lane.dir; if (rule.lane.turn !== undefined) loose = { ...rule, wInertia: rule.wInertia * rule.lane.turn }; } // N57: 겨냥점의 깊이에 닿기 전까지만
+          if (rule.lane.kind === "off") aim = undefined; else if (rule.lane.kind === "inside") { aimSide = inp.lane.dir; if (rule.lane.turn !== undefined || rule.lane.blind) loose = { ...rule, wInertia: rule.wInertia * (rule.lane.turn ?? 1), ...(rule.lane.blind ? { wThreat: 0 } : {}) }; } // N57: 겨냥점의 깊이에 닿기 전까지만
           else { aim = { x: pickLane(c, ds, bs.map((b) => b.pos), aim.x, inp.lane, rule.lane.w, inp.xMin, inp.xMax), y: aim.y }; out.laneX = aim.x; }
         }
         if (inp.carrierPolicy && j === 0) policyDir = turned(c, inp.carrierPolicy(c, ds, bs.map((b) => b.pos), inp.xMin ?? -Infinity, inp.xMax ?? Infinity));

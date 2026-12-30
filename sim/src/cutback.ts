@@ -27,7 +27,7 @@ const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.sl
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, share = (a: boolean[]) => (a.length ? a.filter(Boolean).length / a.length : NaN), pc = (x: number) => `${(100 * x).toFixed(1)}%`, f3 = (x: number) => x.toFixed(3);
 const sorted = (a: number[]) => [...a].sort((x, y) => x - y), qs = (b: number[], q: number) => { const h = q * (b.length - 1), i = Math.floor(h); return b[i] + (h - i) * ((b[i + 1] ?? b[i]) - b[i]); };
 const rule = (lane?: LaneRule): RunRule => ({ ...DEFAULT_RUN_RULE, lane });
-const LANE_ARGS = process.argv.filter((a) => a.startsWith("--lane=")), nameOf = (a: string) => (a.includes("pick") ? `pick(${a.slice(12)})` : a.slice(7) === "off" ? "A 겨냥점을 놓음" : "B 안쪽을 풀어 줌");
+const LANE_ARGS = process.argv.filter((a) => a.startsWith("--lane=")), nameOf = (a: string) => (a.includes("pick") ? `pick(${a.slice(12)})` : a.slice(7) === "off" ? "A 겨냥점을 놓음" : a.slice(7) === "inside" ? "B 안쪽을 풀어 줌" : `${a.endsWith(":blind") ? "X" : "D"} ${a.slice(7)}`);
 const ARMS: { name: string; lane?: LaneRule }[] = [{ name: "지금" }, ...LANE_ARGS.map((a) => ({ name: nameOf(a), lane: laneArg([a]).lane }))];
 
 // ---- 무게 맞추기와 ⓪, ② ----
@@ -53,7 +53,7 @@ const L0: LaneTerm[] = ["in", "out", "back", "ball"], L: LaneTerm[] = [...LANE_T
 const ll = (r: Row, w: LaneWeights) => mean(r.t.map((t) => Math.log(laneProbs(t, w)[r.y])));
 const show = (w: LaneWeights) => LANE_TERMS.map((k) => +(w[k] ?? 0).toFixed(3)).join(",");
 /** 경기 단위로 다시 뽑아 stat의 95% 구간. */
-function boot(games: number[], stat: (gs: number[]) => number[], n = 1000): [number, number][] {
+export function boot(games: number[], stat: (gs: number[]) => number[], n = 1000): [number, number][] {
   const r = rng(56), out = Array.from({ length: n }, () => stat(games.map(() => games[Math.floor(r() * games.length)])));
   return out[0].map((_, i) => { const s = sorted(out.map((o) => o[i]).filter(Number.isFinite)); return [qs(s, 0.025), qs(s, 0.975)]; });
 }
@@ -121,20 +121,20 @@ function fit(): void {
 const G = +(arg("drawings") ?? 400), K = +(arg("seeds") ?? 25), SETUP = { ballX: 160 / 6, losY: 30 }, LIM = loadLimits(file("params/l0_kinematics.json"));
 const word = (p: Play, on: boolean) => edit(p, (q) => { (q.assignments.find((a) => a.task.kind === "carry")!.task as { allowCutback?: boolean }).allowCutback = on; });
 const go = (o: Play, d: Play, r: RunRule, seed: number) => { const { input } = runInputOf(o, d, { setup: SETUP, limits: LIM, runRule: r, seed, duration: 12 } as any), x = simulateRun(input, r, 12, rng(seed)); return { cross: crossingX(x.carrier) - SETUP.ballX, gain: x.gain }; };
-const SCENES = ["Inside Zone", "Inside Zone, 말을 끔", "Power", "Power, 말을 켬", "Inside Zone, 안쪽 라인 둘을 플레이 쪽으로 1야드", "Inside Zone, 두 명을 박스로 (R9)"];
+const SCENES = ["Inside Zone", "Inside Zone, 말을 끔", "Power", "Power, 말을 켬", "Inside Zone, 안쪽 라인 둘을 플레이 쪽으로 1야드", "Inside Zone, 두 명을 박스로 (R9)", "Inside Zone, 라인 넷을 플레이 쪽으로 1야드", "Inside Zone, 라인 넷을 반대쪽으로 1야드"];
 type Cell = { crossed: number; back: number; gain: number };
 function drawShard(s: number, n: number): Cell[][][] { // 그림 × 후보 × 장면
   const ex = (x: string) => loadPlay(file(`examples/${x}.json`)), iz = ex("inside_zone"), pw = ex("power"), c3 = ex(`defense_${arg("defense") ?? "cover3"}`), out: Cell[][][] = [];
   const move = (f: (slot: string, a: any) => void) => edit(c3, (p) => { for (const q of p.formation.players) f(q.slot, q.align); });
-  const inner = move((slot, a) => { if (slot === "DT1" || slot === "DT2") a.dx += 1; }), box = edit(c3, (p) => { for (const [slot, dx] of [["N", -6], ["SS", 6]] as const) { const q = p.formation.players.find((x) => x.slot === slot); if (q) q.align = { anchor: "ball", dx, dy: 3 }; } });
+  const four = (by: number) => move((slot, a) => { if (["LE", "DT1", "DT2", "RE"].includes(slot)) a.dx += by; }), inner = move((slot, a) => { if (slot === "DT1" || slot === "DT2") a.dx += 1; }), box = edit(c3, (p) => { for (const [slot, dx] of [["N", -6], ["SS", 6]] as const) { const q = p.formation.players.find((x) => x.slot === slot); if (q) q.align = { anchor: "ball", dx, dy: 3 }; } });
   for (let g = s; g < G; g += n) {
     const st = (56 * 1000003 + g) * 2654435761, by = (p: Play, k: number, o?: Play) => redrawn(p, 0.1, rng((st + k) >>> 0), undefined, o); // 장면마다 같은 난수로 옮긴다
-    const I = by(iz, 31), W = by(pw, 31), D = by(c3, 57, I), DW = by(c3, 57, W), sc: [Play, Play][] = [[I, D], [word(I, false), D], [W, DW], [word(W, true), DW], [I, by(inner, 57, I)], [I, by(box, 57, I)]]; // R9의 장면은 N과 SS가 있는 수비(Cover 3)에서만 뜻이 있다
+    const I = by(iz, 31), W = by(pw, 31), D = by(c3, 57, I), DW = by(c3, 57, W), sc: [Play, Play][] = [[I, D], [word(I, false), D], [W, DW], [word(W, true), DW], [I, by(inner, 57, I)], [I, by(box, 57, I)], [I, by(four(1), 57, I)], [I, by(four(-1), 57, I)]]; // R9의 장면은 N과 SS가 있는 수비(Cover 3)에서만 뜻이 있다
     out.push(ARMS.map((a) => sc.map(([o, d]) => { const rs = Array.from({ length: K }, (_, k) => go(o, d, rule(a.lane), 1_000_000 + g * K + k)), c = rs.filter((r) => Number.isFinite(r.cross)); return { crossed: c.length, back: c.filter((r) => r.cross < 0).length, gain: mean(rs.map((r) => r.gain)) }; })));
   }
   return out;
 }
-const WORD_DEF = ["E1", "E3", "E5"], N_WORD = 300;
+const WORD_DEF = ["E1", "E3", "E5"], N_WORD = +(arg("word-seeds") ?? 300);
 const WORD_CELLS = CONCEPTS.flatMap((c) => (c.formations ?? FORMATIONS).flatMap((f) => WORD_DEF.map((d) => ({ c, f, d }))));
 function wordShard(s: number, n: number): { i: number; on: number[]; off: number[] }[] {
   return WORD_CELLS.map((x, i) => ({ x, i })).filter(({ i }) => i % n === s).map(({ x, i }) => { const o = runPlayOf(x.c, x.f), d = buildDefense(DEFENSE_BUNDLE_V2.find((q) => q.id === x.d)!, o, SETUP);
@@ -151,12 +151,13 @@ async function draw(): Promise<void> {
   /** 합친 비율의 차와 그림 단위 95% (비율의 차를 그림마다의 잔차로 편 표준오차). */
   const diff = (a: number, s: number, b: number, t: number) => { const pa = pool(a, s), pb = pool(b, t), na = mean(D.map((g) => g[a][s].crossed)), nb = mean(D.map((g) => g[b][t].crossed)), [, lo, hi] = ci(D.map((g) => (g[a][s].back - pa * g[a][s].crossed) / na - (g[b][t].back - pb * g[b][t].crossed) / nb)); return `${(100 * (pa - pb)).toFixed(1)}%p (${(100 * (pa - pb + lo)).toFixed(1)}~${(100 * (pa - pb + hi)).toFixed(1)})`; };
   console.log(`${arg("defense") ?? "cover3"}, 다시 그린 그림 ${D.length}장 × 시드 ${K}. 센터의 반대쪽으로 넘은 비율 (넘은 런을 합침)`);
-  console.log(`| 후보 | ${SCENES.join(" | ")} | R5: Inside Zone − Power | 말 뒤집기: Inside Zone | Power에 말을 켬 | 안쪽 라인을 옮김 | R9: 야드의 줄어듦 | Inside Zone 야드 |\n|---|${SCENES.map(() => "---|").join("")}---|---|---|---|---|---|`);
-  ARMS.forEach((a, i) => { const r9 = ci(D.map((g) => g[i][0].gain - g[i][5].gain)); console.log(`| ${a.name} | ${SCENES.map((_, s) => pc(pool(i, s))).join(" | ")} | ${diff(i, 0, i, 2)} | ${diff(i, 0, i, 1)} | ${diff(i, 3, i, 2)} | ${diff(i, 4, i, 0)} | ${r9[0].toFixed(2)} (${r9[1].toFixed(2)}~${r9[2].toFixed(2)}) | ${mean(D.map((g) => g[i][0].gain)).toFixed(2)} |`); });
+  console.log(`| 후보 | ${SCENES.join(" | ")} | R5: Inside Zone − Power | 말 뒤집기: Inside Zone | Power에 말을 켬 | 안쪽 라인을 옮김 | 라인 넷의 폭 | 첫 --lane과의 폭의 차 | R9: 야드의 줄어듦 | Inside Zone 야드 |\n|---|${SCENES.map(() => "---|").join("")}---|---|---|---|---|---|---|---|`);
+  const width = (a: number, b?: number) => { const part = (k: number, s: number) => { const p = pool(k, s), n = mean(D.map((g) => g[k][s].crossed)); return D.map((g) => (g[k][s].back - p * g[k][s].crossed) / n); }, w = (k: number) => ({ v: pool(k, 6) - pool(k, 7), r: part(k, 6).map((x, i) => x - part7[k][i]) }), part7 = ARMS.map((_, k) => part(k, 7)), A = w(a), B = b === undefined ? undefined : w(b), v = A.v - (B?.v ?? 0), [, lo, hi] = ci(A.r.map((x, i) => x - (B?.r[i] ?? 0))); return `${(100 * v).toFixed(1)}%p (${(100 * (v + lo)).toFixed(1)}~${(100 * (v + hi)).toFixed(1)})`; };
+  ARMS.forEach((a, i) => { const r9 = ci(D.map((g) => g[i][0].gain - g[i][5].gain)); console.log(`| ${a.name} | ${SCENES.map((_, s) => pc(pool(i, s))).join(" | ")} | ${diff(i, 0, i, 2)} | ${diff(i, 0, i, 1)} | ${diff(i, 3, i, 2)} | ${diff(i, 4, i, 0)} | ${width(i)} | ${i > 1 ? width(1, i) : ""} | ${r9[0].toFixed(2)} (${r9[1].toFixed(2)}~${r9[2].toFixed(2)}) | ${mean(D.map((g) => g[i][0].gain)).toFixed(2)} |`); });
 }
 async function words(): Promise<void> {
   const W = (await spread<ReturnType<typeof wordShard>[number]>("word")).sort((a, b) => a.i - b.i);
-  ARMS.forEach((a, i) => { const d = W.map((w) => w.on[i] - w.off[i]); console.log(`${a.name}: 칸 ${W.length}, 말을 켜서 늘어난 칸 ${d.filter((x) => x > 0).length}, 같은 칸 ${d.filter((x) => x === 0).length}, 줄어든 칸 ${d.filter((x) => x < 0).length}, 평균 ${(100 * mean(d)).toFixed(1)}%p`);
+  ARMS.forEach((a, i) => { const d = W.map((w) => w.on[i] - w.off[i]); console.log(`${a.name}: 칸 ${W.length}, 말을 켜서 늘어난 칸 ${d.filter((x) => x > 0).length}, 같은 칸 ${d.filter((x) => x === 0).length}, 줄어든 칸 ${d.filter((x) => x < 0).length} (95%로 줄어든 칸 ${W.filter((w) => { const p = (w.on[i] + w.off[i]) / 2; return w.on[i] - w.off[i] < -1.96 * Math.sqrt((2 * p * (1 - p)) / (0.75 * N_WORD)); }).length}), 평균 ${(100 * mean(d)).toFixed(1)}%p`);
     if (a.lane) console.log(CONCEPTS.map((c) => { const k = W.filter((w) => WORD_CELLS[w.i].c === c); return `  ${c.name}: ${pc(mean(k.map((w) => w.off[i])))} → ${pc(mean(k.map((w) => w.on[i])))}`; }).join("\n")); });
 }
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/cutback.ts")) {

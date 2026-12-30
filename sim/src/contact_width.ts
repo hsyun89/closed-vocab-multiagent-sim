@@ -5,11 +5,11 @@
 //   그 너머의 칸도 잰 값으로 고르면(--far-raw) 기준의 평균이 0이라 고른 값이 0에 아주 가까운 양수로 남아 100%만 27.1야드가 된다 (실제). 이 읽기는 처음 돌린 뒤에 정했고 0~90%는 어느 쪽이든 같다. 둘 다 찍는다.
 // φ(d) = P(붙는 거리 > d)로 읽는다. 분위 p는 φ가 1 − p인 d (칸의 가운데 사이는 곧은 선). 0%는 φ가 1인 평평한 곳의 마지막 칸의 가운데, 100%는 φ가 처음 0이 되는 칸의 가운데.
 // 사용법: node src/contact_width.ts [--engine] [--seed=1] [--boot=1000] [--all-bins] [--far-raw] [--out=파일]
-//   --engine: 지금의 엔진을 같은 런의 실제 스냅에서 시드 하나로 돌린 궤적을 같은 자로 (자의 시험: 0.9 가까이의 계단이 보여야 한다)
+//   --engine: 지금의 엔진을 같은 런의 실제 스냅에서 시드 하나로 돌린 궤적을 같은 자로 (자의 시험: 0.9 가까이의 계단이 보여야 한다). run.ts의 ruleOverrides의 인자도 받는다 (N50의 검수: --contact-q의 넓은 분포를 넣어도 폭 0.1쯤으로 읽혀, 이 자는 붙는 거리의 분포를 되찾지 못한다)
 //   --all-bins: 6야드 너머의 칸도 찍는다. 경기 단위 부트스트랩의 시드는 20261224
 import { writeFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
-import { DEFAULT_RUN_RULE, type DefClass, type RunRule } from "./run.ts";
+import { DEFAULT_RUN_RULE, ruleOverrides, type DefClass, type RunRule } from "./run.ts";
 import { dist, loadRunPlays, rolesOf, ruleRunFromSnap, simAsPlay, velAt, wideZoneFlow, type LabPlay } from "./run_lab.ts";
 
 export const BIN = 0.2, FAR = 2.5, CENTRE = 0.9, FLOOR = 0.3, NB = 400;
@@ -52,7 +52,7 @@ export const PS = Array.from({ length: 11 }, (_, i) => i / 10);
 export const recentre = (q: number[]) => q.map((x) => Math.max(FLOOR, x - q[5] + CENTRE));
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/contact_width.ts")) {
-  const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), ENG = process.argv.includes("--engine"), rule = DEFAULT_RUN_RULE;
+  const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), ENG = process.argv.includes("--engine"), rule: RunRule = { ...DEFAULT_RUN_RULE, ...(ENG ? ruleOverrides() : {}) };
   const fit = loadRunPlays("game").filter((p) => !p.heldOut), wide = wideZoneFlow(fit), sim = ruleRunFromSnap(rule, (pl) => rolesOf(pl, { scheme: true, wide })), sd = +(arg("seed") ?? 1), games = new Map<number, Tally>(); let used = 0;
   fit.forEach((pl, i) => { const x = ENG ? simAsPlay(pl, sim(pl, sd * 100003 + i)) : pl; if (!x) return; used++; let g = games.get(pl.s.g); if (!g) games.set(pl.s.g, (g = none())); tally(x, rule, g); });
   const list = [...games.values()], T = pool(list), FR = process.argv.includes("--far-raw"), c = curve(T, FR), q = PS.map((p) => quant(c, p)), tot = c.n.reduce((a, b) => a + b, 0), f3 = (a: number[]) => a.map((x) => x.toFixed(3)).join(", ");

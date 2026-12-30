@@ -23,6 +23,8 @@ const SETUP = { ballX: 160 / 6, losY: 30 }, LIMITS = loadLimits(file("params/l0_
 const OLD_BACK = process.argv.includes("--gun-back=play_side");
 const ex = (name: string) => { const p = loadPlay(file(`examples/${name}.json`)); if (OLD_BACK) for (const q of p.formation.players) if (q.slot === "F" && q.align.anchor === "slot" && q.align.anchorSlot === "QB" && q.align.dx === -2.5) q.align.dx = 1.5; return p; };
 export const N_RUN = 1000, N_PASS = 400;
+/** --r10-one: R10을 2026-12-30까지의 방식(그린 그대로의 그림 한 장 × 시드 1,000)으로 판정한다. 기록은 쓰지 않는다. */
+const R10_ONE = process.argv.includes("--r10-one"), R10_DRAWINGS = 400, R10_SEEDS = 25;
 
 // ---- 작전을 바꾸는 도구 ----
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -151,8 +153,12 @@ export function buildTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919): { 
       return { pass: d >= 0.5, measured: `평균 야드가 ${yd(d)} 줄어듦` };
     } },
     { id: "R10", title: "Inside Zone 대 Cover 1은 보통의 런", run: () => {
-      const g = runs(iz, c1).map((s) => s.gain), m = mean(g), t = share(g, (x) => x >= 10);
-      return { pass: m >= 3 && m <= 6 && t <= 0.15, measured: `평균 ${yd(m)}, 10야드 이상 ${pct(t)}` };
+      // 다시 그린 그림(±0.1야드) 여러 장의 평균 (N50). 그림의 번호와 시드는 X4의 같은 칸(Inside Zone 대 Cover 1)과 같은 식
+      const g = R10_ONE ? runs(iz, c1).map((s) => s.gain) : Array.from({ length: R10_DRAWINGS }, (_, i) => {
+        const r = rng(((3 * 1000003 + i) * 2654435761 + 31) >>> 0), a = redrawn(iz, 0.1, r), b = redrawn(c1, 0.1, r, undefined, iz);
+        return Array.from({ length: R10_SEEDS }, (_, k) => engine.runPlay(a, b, CTX, seedBase + 1_000_000 + i * R10_SEEDS + k).gain);
+      }).flat(), m = mean(g), t = share(g, (x) => x >= 10);
+      return { pass: m >= 3 && m <= 6 && t <= 0.15, measured: `평균 ${R10_ONE ? yd(m) : `${m.toFixed(2)}야드 (다시 그린 그림 ${R10_DRAWINGS}장)`}, 10야드 이상 ${pct(t)}` };
     } },
     { id: "R11", title: "블록 임무를 지운 가드는 막지 않는다", run: () => {
       const without = edit(iz, (p) => { p.assignments = p.assignments.filter((a) => a.slot !== "RG"); });
@@ -285,6 +291,6 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
   console.log(`\n${passed} / ${res.length} 통과 (${(100 * passed / res.length).toFixed(0)}%)`);
   console.log("\n사후 추가 시험 (따로 센다):"); (md ? table : lines)(postHoc);
   console.log(`\n${passedX} / ${postHoc.length} 통과`);
-  if (!OLD_BACK && !variant) writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
+  if (!OLD_BACK && !R10_ONE && !variant) writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
     post_hoc: { passed: passedX, total: postHoc.length, tests: postHoc } }, null, 1) + "\n");
 }

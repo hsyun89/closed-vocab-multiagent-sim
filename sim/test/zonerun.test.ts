@@ -4,8 +4,11 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_AFTER_CATCH, simulateAfterCatch, TURN_SPEED, type AfterCatchRule } from "../src/aftercatch.ts";
 import { engineOf } from "../src/passengine.ts";
+import type { PlayRow } from "../src/pass_check.ts";
+import { scaled, SEVEN, weighted } from "../src/pass_judge.ts";
 import { rng } from "../src/protection.ts";
 import { decideRead, qbCandidate, RUN_UP } from "../src/qb.ts";
+import { mean } from "../src/realroutes.ts";
 import { loadLimits, POSITION_GROUP } from "../src/sim.ts";
 import { loadPlay } from "../src/validate.ts";
 
@@ -39,4 +42,10 @@ test("돌아서기: 멈춰서 잡으면 늦게 출발하고, 앞으로 달리며
 test("엔진의 이름에 부품의 값을 얹는다", () => {
   assert.deepEqual(engineOf(`${G}@{}`).passPlay(ex("smash"), ex("defense_cover3"), ctx, 3).pass, engineOf(G).passPlay(ex("smash"), ex("defense_cover3"), ctx, 3).pass);
   assert.throws(() => engineOf(`${G}@{"zon":{}}`)); assert.throws(() => engineOf("n39@{}"));
+});
+test("경기를 다시 뽑는 빠른 셈(weighted)은 무게가 1이면 scaled와 같고, 무게는 그 경기를 되풀이한 것과 같다", () => {
+  const u = rng(5), row = (): PlayRow => { const x = u(), sack = x < 0.1, result = sack ? "S" : x < 0.7 ? "C" : x < 0.95 ? "I" : "IN"; return { sack, result, yards: result === "C" ? 30 * u() - 3 : sack ? -6 : 0, endFrame: 15 + Math.floor(20 * u()), pressured: u() < 0.3, open: [{ d: 8 * u(), zone: true }, { d: 8 * u(), zone: true }] }; };
+  const game = Array.from({ length: 120 }, (_, i) => i % 7), run = { real: game.map(row), sim: game.map(() => [row(), row()]) }, w = [0, 2, 1, 3, 0, 1, 1], f = weighted(run, game), seven = (r: typeof run) => { const s = scaled(r); return mean(SEVEN.map((k) => s[k])); };
+  assert.ok(Math.abs(f(w.map(() => 1)).seven - seven(run)) < 1e-9);
+  const idx = game.flatMap((g, i) => Array<number>(w[g]).fill(i)); assert.ok(Math.abs(f(w).seven - seven({ real: idx.map((i) => run.real[i]), sim: idx.map((i) => run.sim[i]) })) < 1e-9);
 });

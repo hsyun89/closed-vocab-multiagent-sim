@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { PassTask, Play, Task } from "../src/types.ts";
 import { edit, mirrorPlay } from "../src/intent.ts";
 import { DEFAULT_ENGINE, ruleEngine } from "../src/engine.ts";
-import { DEFAULT_DROP_KINDS, DEFAULT_FAKE_RULE, DROP_KINDS, dropArg, dropFrames, HOT_RUSHER, hotTarget } from "../src/dropkinds.ts";
+import { DEFAULT_DROP_KINDS, DEFAULT_FAKE_RULE, DROP_KINDS, dropArg, dropFrames, HOT_RUSHER, hotTarget, NO_ROLLOUT } from "../src/dropkinds.ts";
 import { loadLimits } from "../src/sim.ts";
 import { loadPlay } from "../src/validate.ts";
 
@@ -22,11 +22,12 @@ test("드롭의 종류: 코드의 값은 params/drop_kinds.json과 같다", () =
   assert.deepEqual(DROP_KINDS, p.engine.drops); assert.deepEqual(DEFAULT_FAKE_RULE, p.engine.fake);
   assert.ok(Math.abs(HOT_RUSHER - p.blitz.unaccounted.rusher_at_throw[2]) < 0.05);
 });
-test("드롭의 종류: 기본값은 플레이 액션만 켜고, 롤아웃은 선택지로만 켠다", () => {
-  assert.equal(DEFAULT_DROP_KINDS.rollout, undefined);
-  assert.deepEqual(play(drop("rollout_right"), c3), play(drop("5step"), c3));
+test("드롭의 종류: 기본값은 플레이 액션과 롤아웃을 켜고, --no-rollout은 롤아웃만 끈다", () => {
+  assert.equal(DEFAULT_DROP_KINDS, DROP_KINDS); assert.notDeepEqual(play(drop("rollout_right"), c3), play(drop("5step"), c3));
+  const off = ruleEngine({ dropKinds: NO_ROLLOUT });
+  assert.deepEqual(play(drop("rollout_right"), c3, off), play(drop("5step"), c3, off)); assert.deepEqual(play(drop("play_action"), c3, off), play(drop("play_action"), c3));
   assert.notDeepEqual(play(drop("play_action"), c3), play(drop("5step"), c3));
-  assert.equal(dropArg([]), undefined); assert.equal(dropArg(["--no-drop-kinds"]), false); assert.equal(dropArg(["--rollout"]), DROP_KINDS);
+  assert.equal(dropArg([]), undefined); assert.equal(dropArg(["--no-drop-kinds"]), false); assert.equal(dropArg(["--no-rollout"]), NO_ROLLOUT);
 });
 test("드롭의 종류: 끄면(--no-drop-kinds) 플레이 액션도 핫 리드도 예전처럼 읽지 않는다", () => {
   const b = send(c1, "W", "N");
@@ -34,7 +35,7 @@ test("드롭의 종류: 끄면(--no-drop-kinds) 플레이 액션도 핫 리드�
   assert.deepEqual(play(hot("blitz_unaccounted"), b, OLD), play(cold, b, OLD));
   assert.deepEqual(play(cold, c3, OLD), play(cold, c3)); // 새 말을 쓰지 않은 작전은 켜도 그대로
 });
-test("롤아웃(선택지): 좌우를 뒤집으면 쿼터백의 길도 뒤집히고, 사이드라인 안쪽에서 선다", () => {
+test("롤아웃: 좌우를 뒤집으면 쿼터백의 길도 뒤집히고, 사이드라인 안쪽에서 선다", () => {
   const p = drop("rollout_right"), a = play(p, c3, ROLL, 1)[0], b = play(mirrorPlay(p), mirrorPlay(c3), ROLL, 1)[0], f = (r: typeof a) => r.players.find((q) => q.position === "QB")!.frames;
   f(a).forEach((q, i) => { assert.ok(Math.abs(q.pos.x + f(b)[i].pos.x - 160 / 3) < 1e-6); assert.ok(Math.abs(q.pos.y - f(b)[i].pos.y) < 1e-6); });
   assert.ok(dropFrames(DROP_KINDS.rollout.shotgun, 1, { x: 40, y: 25 }, 12).every((q) => q.pos.x <= 160 / 3 - 3 + 1e-9));

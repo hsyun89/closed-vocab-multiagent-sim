@@ -1,5 +1,5 @@
 // 의도 시험 전부를 여러 프로세스로 나누어 돌리고, 기록(params/intent_tests.json)과 한 글자씩 견준다. 시험을 빼지 않는다: 27개와 X1~X4가 모두 있어야 끝난다.
-// 사용법: node src/intent_parts.ts [--jobs=8] [--seed-base=7919] [--no-drop-kinds | --rollout] [--write]   (--write: 기록을 새로 쓴다. 시드 묶음이 7919일 때만)
+// 사용법: node src/intent_parts.ts [--jobs=8] [--seed-base=7919] [--no-drop-kinds | --no-rollout] [--write]   (--write: 기록을 새로 쓴다. 시드 묶음이 7919일 때만)
 // 조각 하나의 메모리는 1GB 안쪽이라 jobs 8이면 8GB쯤이다 (한 프로세스로 모두 돌리면 4GB).
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { buildTests, r10Gains, r10Verdict, writeRecord, x4Cell, x4Verdict, type 
 import { DEFAULT_ENGINE, ruleEngine } from "./engine.ts";
 import { dropArg } from "./dropkinds.ts";
 
-const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), BASE = +(arg("seed-base") ?? 7919), part = arg("part"), me = fileURLToPath(import.meta.url), DROP = dropArg(), ENGINE = DROP === undefined ? DEFAULT_ENGINE : ruleEngine({ dropKinds: DROP }), FLAGS = process.argv.filter((a) => a === "--no-drop-kinds" || a === "--rollout");
+const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), BASE = +(arg("seed-base") ?? 7919), part = arg("part"), me = fileURLToPath(import.meta.url), DROP = dropArg(), ENGINE = DROP === undefined ? DEFAULT_ENGINE : ruleEngine({ dropKinds: DROP }), FLAGS = process.argv.filter((a) => a === "--no-drop-kinds" || a === "--no-rollout");
 const R10_CHUNKS = 4, R10_N = 400;
 if (part) { // 자식: 조각 하나를 돌려 JSON 한 줄을 낸다
   const [kind, x] = part.split(":");

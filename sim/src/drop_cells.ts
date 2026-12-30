@@ -13,7 +13,7 @@ import { loadPlay } from "./validate.ts";
 const root = new URL("../../", import.meta.url), file = (r: string) => fileURLToPath(new URL(r, root)), arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const CTX = { setup: { ballX: 160 / 6, losY: 30 }, limits: loadLimits(file("params/l0_kinematics.json")) }, N = +(arg("n") ?? 200), BASE = +(arg("seed-base") ?? 7919), ONLY = arg("only")?.split(",");
 const ex = (n: string) => loadPlay(file(`examples/${n}.json`)), O = { Smash: ex("smash"), Curl: ex("curl_flat"), Slant: ex("slant_flat"), Verts: ex("four_verticals") }, D = { C2: ex("defense_cover2"), C3: ex("defense_cover3"), C1: ex("defense_man_free") };
-const ROLL = ruleEngine({ dropKinds: DROP_KINDS }); // 롤아웃은 기본에서 꺼져 있어 켜고 잰다 (K1, K2)
+const ROLL = ruleEngine({ dropKinds: DROP_KINDS }); // K1, K2
 const run = (o: Play, d: Play): PassPlayResult[] => Array.from({ length: N }, (_, k) => (qb(o).drop.startsWith("rollout") ? ROLL : DEFAULT_ENGINE).passPlay(o, d, CTX, BASE + k));
 const qb = (p: Play) => p.assignments.find((a) => a.task.kind === "pass")!.task as PassTask, withQb = (p: Play, f: (t: PassTask) => void) => edit(p, (q) => f(qb(q)));
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, med = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)], thrown = (r: PassPlayResult[]) => r.filter((x) => x.pass), share = <T>(a: T[], f: (x: T) => boolean) => (a.length ? a.filter(f).length / a.length : 0);

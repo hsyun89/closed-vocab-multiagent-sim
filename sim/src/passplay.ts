@@ -34,7 +34,7 @@ export interface PassPlayResult extends SimResult {
 export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; ballRule?: BallRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number;
   afterCatchRule?: AfterCatchRule | false; // false면 잡은 뒤를 돌리지 않는다
   inBounds?: number | false; // 루트를 뛰는 선수를 사이드라인과 엔드라인에서 이만큼 안쪽에 둔다 (야드. N41). 없으면 DEFAULT_IN_BOUNDS, false면 밖으로도 나간다 (N45까지의 엔진)
-  dropKinds?: DropKinds | false; // 롤아웃과 플레이 액션의 쿼터백의 길, 플레이 액션에 끌려 올라오는 수비수, 핫 리드 (N54). 없으면 DEFAULT_DROP_KINDS(롤아웃은 꺼짐), false면 N53까지처럼 읽지 않는다 (모두 5step, 핫 리드 없음)
+  dropKinds?: DropKinds | false; // 롤아웃과 플레이 액션의 쿼터백의 길, 플레이 액션에 끌려 올라오는 수비수, 핫 리드 (N54). 없으면 DEFAULT_DROP_KINDS(모두 켬), false면 N53까지처럼 읽지 않는다 (모두 5step, 핫 리드 없음)
   fakeRule?: FakeRule;           // 플레이 액션에 끌려 올라오는 정도
   goalY?: number }                         // 골라인 (필드 좌표). 없으면 터치다운이 없다
 
@@ -84,7 +84,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   const moved = qb.frames.findIndex((f) => f.speed > 0.5);
   const setIdx = qb.frames.findIndex((f, i) => i > moved && moved >= 0 && f.speed === 0);
   let setTime = setIdx >= 0 ? qb.frames[setIdx].t : opt.duration;
-  if (curve && !hot) { // 플레이 액션과 (켰으면) 롤아웃: 실제에서 잰 길 (N54)
+  if (curve && !hot) { // 플레이 액션과 롤아웃: 실제에서 잰 길 (N54)
     qb.frames = dropFrames(curve, named!.side, q0, opt.duration, DT); qb.route = { points: [q0, { ...qb.frames[qb.frames.length - 1].pos }], stopAtEnd: true, openEnd: false };
     setTime = curve.readFrom;
   }

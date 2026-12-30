@@ -9,7 +9,7 @@ export type SnapStyle = "shotgun" | "underCenter";
 export interface DropCurve { readFrom: number; path: [number, number][] }
 /** 여기 없는 종류는 읽지 않는다 (5step으로 본다). */
 export interface DropKinds { rollout?: Record<SnapStyle, DropCurve>; play_action: Record<SnapStyle, DropCurve> }
-/** 잰 길 모두. 롤아웃까지 켜는 선택지(--rollout)가 쓴다. */
+/** 잰 길 모두 */
 export const DROP_KINDS: Required<DropKinds> = {
   rollout: {
     shotgun: { readFrom: 2.0, path: [[4.59, 0.0], [4.58, 0.0], [4.58, 0.0], [4.59, 0.0], [4.61, 0.0], [4.66, 0.02], [4.73, 0.04], [4.8, 0.05], [4.9, 0.09], [5.02, 0.15], [5.14, 0.25], [5.32, 0.38], [5.52, 0.57], [5.71, 0.78], [5.94, 1.01], [6.15, 1.32], [6.42, 1.62], [6.62, 2.02], [6.82, 2.38], [6.96, 2.74], [7.15, 3.17], [7.27, 3.48], [7.38, 3.86], [7.46, 4.34], [7.51, 4.88], [7.59, 5.5], [7.62, 5.65]] },
@@ -21,10 +21,12 @@ export const DROP_KINDS: Required<DropKinds> = {
   },
 };
 
-/** 엔진의 기본값: 플레이 액션만. 샷건 롤아웃의 길은 남긴 절반과 2018 시즌에서 기준(1야드)을 넘어 기본에서 껐다 (N54). */
-export const DEFAULT_DROP_KINDS: DropKinds = { play_action: DROP_KINDS.play_action };
-/** 명령줄: --no-drop-kinds는 플레이 액션과 핫 리드까지 읽지 않던 예전 엔진(N53까지), --rollout은 롤아웃까지 켠다. 둘 다 없으면 undefined (기본값). */
-export const dropArg = (argv: string[] = process.argv): DropKinds | false | undefined => (argv.includes("--no-drop-kinds") ? false : argv.includes("--rollout") ? DROP_KINDS : undefined);
+/** 엔진의 기본값: 모두 켬. 샷건 롤아웃의 길은 남긴 절반과 2018 시즌에서 기준(1야드)을 넘지만(1.6야드), 의도를 앞에 두어 켜기로 사람이 정했다 (N54, 2026-12-30). */
+export const DEFAULT_DROP_KINDS: DropKinds = DROP_KINDS;
+/** 롤아웃만 끈 것 (--no-rollout) */
+export const NO_ROLLOUT: DropKinds = { play_action: DROP_KINDS.play_action };
+/** 명령줄: --no-drop-kinds는 셋 다 읽지 않던 예전 엔진(N53까지), --no-rollout은 롤아웃만 끈다. 둘 다 없으면 undefined (기본값). */
+export const dropArg = (argv: string[] = process.argv): DropKinds | false | undefined => (argv.includes("--no-drop-kinds") ? false : argv.includes("--no-rollout") ? NO_ROLLOUT : undefined);
 
 export type FakeClass = "hook" | "flat";
 /** 플레이 액션에 언더니스 지역 수비수가 하는 일: until초까지 스냅의 자리보다 step야드 얕은 곳을 겨냥하고, 그 뒤에 평소대로 내려간다. 맞춘 값은 step 0이라 올라오는 것이 아니라 제자리에 멈췄다가 늦게 내려간다. */

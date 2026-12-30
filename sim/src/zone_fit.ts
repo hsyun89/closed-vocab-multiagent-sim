@@ -3,7 +3,7 @@
 // 사용법: node src/zone_fit.ts [--eval]
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
-import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRule } from "./zone.ts";
+import { N39_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRule } from "./zone.ts";
 import { limits, localPath, mean, quantile, root } from "./realroutes.ts";
 
 interface Sample { coverage: string; receivers: [number, number][][]; defenders: { role: string; lined: string; pos: [number, number][] }[] }
@@ -19,7 +19,7 @@ const errOf = (real: Vec[], sim: Vec[]) => mean(sim.map((p, i) => dist(p, real[i
 const simPlay = (p: Play, rule: ZoneRule) => p.defs.map((d) => playZone(p.recs, d.pos[0], ZONE_ROLES[p.cov][d.role], origin, d.lim, rule));
 const loss = (rule: ZoneRule, set: Play[]) => mean(set.flatMap((p) => simPlay(p, rule).map((s, i) => errOf(p.defs[i].pos, s))));
 
-let rule: ZoneRule = { ...DEFAULT_ZONE_RULE };
+let rule: ZoneRule = { ...N39_ZONE_RULE };
 const fitSet = plays.filter((p) => !p.heldOut), test = plays.filter((p) => p.heldOut);
 if (!process.argv.includes("--eval")) {
   const quick = fitSet.filter((_, i) => i % 3 === 0);

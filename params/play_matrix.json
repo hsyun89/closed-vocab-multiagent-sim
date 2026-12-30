@@ -2,11 +2,11 @@
  "note": "examples/의 공격 작전과 수비 작전을 모두 짝지어 돌린 결과 (sim/src/matrix.ts). 검증 자료가 아니라 현재 동작의 기록이다.",
  "overall": {
   "dropbacks": 6000,
-  "mean_throw_time": 2.65,
-  "completion_per_attempt": 0.778,
-  "interception_per_attempt": 0.0173,
-  "pressure": 0.255,
-  "sack": 0.049
+  "mean_throw_time": 2.51,
+  "completion_per_attempt": 0.578,
+  "interception_per_attempt": 0.0227,
+  "pressure": 0.228,
+  "sack": 0.045
  },
  "pairings": [
   {
@@ -15,17 +15,18 @@
    "without_pressure": {
     "target": "Y",
     "throw_time": 3.1,
-    "separation_at_arrival": 3.12,
-    "completion_probability": 0.847
+    "separation_at_arrival": 4.16,
+    "completion_probability": 0.783
    },
    "seeds": 500,
    "targets": {
-    "Y": 348,
-    "F": 119
+    "Y": 343,
+    "F": 118,
+    "Z": 6
    },
    "mean_throw_time": 2.94,
-   "mean_separation_at_arrival": 4.37,
-   "complete": 0.776,
+   "mean_separation_at_arrival": 5.08,
+   "complete": 0.706,
    "intercepted": 0.01,
    "pressure": 0.318,
    "sack": 0.066
@@ -34,43 +35,45 @@
    "offense": "Curl-Flat (2x2, Shotgun)",
    "defense": "Cover 3",
    "without_pressure": {
-    "target": "Z",
-    "throw_time": 2.6,
-    "separation_at_arrival": 2.6,
-    "completion_probability": 0.821
+    "target": "Y",
+    "throw_time": 3.1,
+    "separation_at_arrival": 5.56,
+    "completion_probability": 0.801
    },
    "seeds": 500,
    "targets": {
-    "Z": 421,
-    "F": 58
+    "Y": 346,
+    "Z": 30,
+    "F": 91
    },
-   "mean_throw_time": 2.55,
-   "mean_separation_at_arrival": 3.22,
-   "complete": 0.764,
-   "intercepted": 0.014,
-   "pressure": 0.224,
-   "sack": 0.042
+   "mean_throw_time": 2.91,
+   "mean_separation_at_arrival": 5.53,
+   "complete": 0.684,
+   "intercepted": 0.012,
+   "pressure": 0.316,
+   "sack": 0.066
   },
   {
    "offense": "Curl-Flat (2x2, Shotgun)",
    "defense": "Cover 1 (man free) vs 2x2",
    "without_pressure": {
     "target": "Z",
-    "throw_time": 2.8,
-    "separation_at_arrival": 1.62,
-    "completion_probability": 0.709
+    "throw_time": 2.6,
+    "separation_at_arrival": 0.83,
+    "completion_probability": 0.431
    },
    "seeds": 500,
    "targets": {
-    "Z": 384,
-    "F": 89
+    "Z": 389,
+    "Y": 18,
+    "F": 69
    },
-   "mean_throw_time": 2.71,
-   "mean_separation_at_arrival": 2.32,
-   "complete": 0.68,
-   "intercepted": 0.022,
-   "pressure": 0.276,
-   "sack": 0.054
+   "mean_throw_time": 2.61,
+   "mean_separation_at_arrival": 1.78,
+   "complete": 0.5,
+   "intercepted": 0.03,
+   "pressure": 0.246,
+   "sack": 0.048
   },
   {
    "offense": "Four Verticals (2x2, Shotgun)",
@@ -78,18 +81,20 @@
    "without_pressure": {
     "target": "F",
     "throw_time": 3.3,
-    "separation_at_arrival": 6.87,
-    "completion_probability": 0.928
+    "separation_at_arrival": 6.86,
+    "completion_probability": 0.86
    },
    "seeds": 500,
    "targets": {
-    "F": 467
+    "F": 376,
+    "Y": 58,
+    "H": 33
    },
-   "mean_throw_time": 3.09,
-   "mean_separation_at_arrival": 7.22,
-   "complete": 0.846,
-   "intercepted": 0.004,
-   "pressure": 0.326,
+   "mean_throw_time": 2.97,
+   "mean_separation_at_arrival": 5.92,
+   "complete": 0.644,
+   "intercepted": 0.012,
+   "pressure": 0.316,
    "sack": 0.066
   },
   {
@@ -97,42 +102,44 @@
    "defense": "Cover 3",
    "without_pressure": {
     "target": "H",
-    "throw_time": 3,
-    "separation_at_arrival": 1.67,
-    "completion_probability": 0.715
+    "throw_time": 3.1,
+    "separation_at_arrival": 1.17,
+    "completion_probability": 0.278
    },
    "seeds": 500,
    "targets": {
-    "H": 361,
-    "F": 109
+    "F": 115,
+    "H": 172,
+    "Y": 186
    },
-   "mean_throw_time": 2.87,
-   "mean_separation_at_arrival": 3.04,
-   "complete": 0.688,
-   "intercepted": 0.02,
-   "pressure": 0.318,
-   "sack": 0.06
+   "mean_throw_time": 2.73,
+   "mean_separation_at_arrival": 2.35,
+   "complete": 0.364,
+   "intercepted": 0.032,
+   "pressure": 0.266,
+   "sack": 0.054
   },
   {
    "offense": "Four Verticals (2x2, Shotgun)",
    "defense": "Cover 1 (man free) vs 2x2",
    "without_pressure": {
-    "target": "H",
-    "throw_time": 3.1,
-    "separation_at_arrival": 1.51,
-    "completion_probability": 0.696
+    "target": "Y",
+    "throw_time": 2.3,
+    "separation_at_arrival": 0.56,
+    "completion_probability": 0.286
    },
    "seeds": 500,
    "targets": {
-    "H": 348,
-    "F": 119
+    "Y": 363,
+    "H": 77,
+    "F": 46
    },
-   "mean_throw_time": 2.94,
-   "mean_separation_at_arrival": 2.41,
-   "complete": 0.67,
-   "intercepted": 0.022,
-   "pressure": 0.318,
-   "sack": 0.066
+   "mean_throw_time": 2.43,
+   "mean_separation_at_arrival": 1.24,
+   "complete": 0.302,
+   "intercepted": 0.034,
+   "pressure": 0.166,
+   "sack": 0.028
   },
   {
    "offense": "Slant-Flat (2x2, Shotgun)",
@@ -140,19 +147,20 @@
    "without_pressure": {
     "target": "Z",
     "throw_time": 1.5,
-    "separation_at_arrival": 2.33,
-    "completion_probability": 0.796
+    "separation_at_arrival": 2.27,
+    "completion_probability": 0.777
    },
    "seeds": 500,
    "targets": {
-    "Z": 491,
-    "F": 5
+    "Z": 464,
+    "Y": 25,
+    "F": 7
    },
-   "mean_throw_time": 1.5,
-   "mean_separation_at_arrival": 2.43,
-   "complete": 0.752,
-   "intercepted": 0.022,
-   "pressure": 0.032,
+   "mean_throw_time": 1.53,
+   "mean_separation_at_arrival": 2.39,
+   "complete": 0.736,
+   "intercepted": 0.018,
+   "pressure": 0.04,
    "sack": 0.008
   },
   {
@@ -161,103 +169,109 @@
    "without_pressure": {
     "target": "Y",
     "throw_time": 2,
-    "separation_at_arrival": 3.08,
-    "completion_probability": 0.845
+    "separation_at_arrival": 3.02,
+    "completion_probability": 0.833
    },
    "seeds": 500,
    "targets": {
-    "Y": 463,
-    "F": 29
+    "Y": 341,
+    "Z": 126,
+    "F": 26
    },
-   "mean_throw_time": 1.98,
-   "mean_separation_at_arrival": 3.49,
-   "complete": 0.798,
-   "intercepted": 0.012,
-   "pressure": 0.112,
-   "sack": 0.016
+   "mean_throw_time": 1.92,
+   "mean_separation_at_arrival": 2.85,
+   "complete": 0.708,
+   "intercepted": 0.018,
+   "pressure": 0.102,
+   "sack": 0.014
   },
   {
    "offense": "Slant-Flat (2x2, Shotgun)",
    "defense": "Cover 1 (man free) vs 2x2",
    "without_pressure": {
-    "target": "Y",
-    "throw_time": 2,
-    "separation_at_arrival": 2.45,
-    "completion_probability": 0.81
+    "target": "Z",
+    "throw_time": 1.5,
+    "separation_at_arrival": 1.28,
+    "completion_probability": 0.63
    },
    "seeds": 500,
    "targets": {
-    "Y": 463,
-    "F": 29
+    "Z": 377,
+    "Y": 108,
+    "F": 11
    },
-   "mean_throw_time": 1.98,
-   "mean_separation_at_arrival": 2.77,
-   "complete": 0.77,
-   "intercepted": 0.02,
-   "pressure": 0.112,
-   "sack": 0.016
+   "mean_throw_time": 1.61,
+   "mean_separation_at_arrival": 1.69,
+   "complete": 0.634,
+   "intercepted": 0.024,
+   "pressure": 0.052,
+   "sack": 0.008
   },
   {
    "offense": "Smash (2x2, Shotgun)",
    "defense": "Cover 2",
    "without_pressure": {
     "target": "Y",
-    "throw_time": 2.9,
-    "separation_at_arrival": 1.51,
-    "completion_probability": 0.695
+    "throw_time": 2.8,
+    "separation_at_arrival": 1.31,
+    "completion_probability": 0.361
    },
    "seeds": 500,
    "targets": {
-    "Y": 375,
-    "F": 96
+    "Y": 370,
+    "Z": 7,
+    "F": 94
    },
-   "mean_throw_time": 2.79,
-   "mean_separation_at_arrival": 2.95,
-   "complete": 0.67,
-   "intercepted": 0.024,
-   "pressure": 0.298,
+   "mean_throw_time": 2.75,
+   "mean_separation_at_arrival": 2.83,
+   "complete": 0.432,
+   "intercepted": 0.03,
+   "pressure": 0.286,
    "sack": 0.058
   },
   {
    "offense": "Smash (2x2, Shotgun)",
    "defense": "Cover 3",
    "without_pressure": {
-    "target": "F",
-    "throw_time": 3.8,
-    "separation_at_arrival": 3.34,
-    "completion_probability": 0.858
+    "target": "Z",
+    "throw_time": 3.3,
+    "separation_at_arrival": 5.26,
+    "completion_probability": 0.847
    },
    "seeds": 500,
    "targets": {
-    "F": 467
+    "Z": 199,
+    "F": 113,
+    "Y": 157
    },
-   "mean_throw_time": 3.44,
-   "mean_separation_at_arrival": 4.4,
-   "complete": 0.782,
-   "intercepted": 0.008,
-   "pressure": 0.396,
-   "sack": 0.066
+   "mean_throw_time": 2.93,
+   "mean_separation_at_arrival": 4.36,
+   "complete": 0.588,
+   "intercepted": 0.018,
+   "pressure": 0.308,
+   "sack": 0.062
   },
   {
    "offense": "Smash (2x2, Shotgun)",
    "defense": "Cover 1 (man free) vs 2x2",
    "without_pressure": {
-    "target": "Z",
-    "throw_time": 3.3,
-    "separation_at_arrival": 1.71,
-    "completion_probability": 0.72
+    "target": "Y",
+    "throw_time": 3.1,
+    "separation_at_arrival": 0.79,
+    "completion_probability": 0.204
    },
    "seeds": 500,
    "targets": {
-    "Z": 341,
-    "F": 126
+    "Y": 326,
+    "Z": 27,
+    "F": 115
    },
-   "mean_throw_time": 3.09,
-   "mean_separation_at_arrival": 2.61,
-   "complete": 0.684,
-   "intercepted": 0.02,
-   "pressure": 0.326,
-   "sack": 0.066
+   "mean_throw_time": 2.89,
+   "mean_separation_at_arrival": 1.74,
+   "complete": 0.33,
+   "intercepted": 0.022,
+   "pressure": 0.314,
+   "sack": 0.064
   }
  ]
 }

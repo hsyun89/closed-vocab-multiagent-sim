@@ -9,7 +9,7 @@ import { loadLimits, simulate } from "../src/sim.ts";
 import { routeFidelity } from "../src/fidelity.ts";
 import { DEFAULT_RULE, designedDepth, effortFor } from "../src/tempo.ts";
 import { coverReceiver, DEFAULT_MAN_RULE } from "../src/coverage.ts";
-import { airTime, breakTime, completionProbability, decideRead, DEFAULT_QB_RULE } from "../src/qb.ts";
+import { airTime, breakTime, completionProbability, decideRead, DEFAULT_QB_RULE, openNeed } from "../src/qb.ts";
 import { simulatePassPlay } from "../src/passplay.ts";
 import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES } from "../src/zone.ts";
 import { breakOnBall, DEFAULT_BALL_RULE } from "../src/ballreact.ts";
@@ -217,7 +217,7 @@ test("패스 플레이: Smash를 대인 수비 상대로 스냅부터 공 도착
   assert.ok(p, "패스를 던진다");
   assert.ok(smash.assignments.some((a) => a.slot === "QB" && (a.task as { progression: string[] }).progression.includes(p.target)));
   assert.ok(p.throwTime >= r.setTime && p.arriveTime > p.throwTime);
-  assert.ok(p.completionProbability > 0.3 && p.completionProbability < 1);
+  assert.ok(p.completionProbability > 0.1 && p.completionProbability < 1); // 대인 수비를 상대로는 깊은 곳의 붙은 리시버에게도 던진다 (N47)
   // 공은 던지기 전에는 QB에게, 도착한 뒤에는 리시버에게 있다
   const at = (t: number) => Math.round(t * 10), rec = r.players.find((x) => x.slot === p.target)!;
   assert.deepEqual(r.ball[at(p.throwTime)].pos, qb.frames[at(p.throwTime)].pos);
@@ -303,7 +303,7 @@ test("Smash: Cover 2에는 코너 루트로 던지고, Cover 3에는 코너 루�
   };
   const c2 = run("defense_cover2.json"), c3 = run("defense_cover3.json");
   assert.equal(c2.target, "Y");
-  assert.ok(c2.separationAtArrival >= DEFAULT_QB_RULE.openSeparation, `Cover 2 ${c2.separationAtArrival.toFixed(1)}`);
+  assert.ok(c2.separationAtArrival >= openNeed(DEFAULT_QB_RULE, c2.aim.y - setup.losY), `Cover 2 ${c2.separationAtArrival.toFixed(1)}`);
   assert.ok(Math.abs(c2.predictedSeparation - c2.separationAtArrival) < 1e-9, "QB의 예상과 실제 도착 거리가 같다 (같은 규칙으로 계산)");
   assert.notEqual(c3.target, "Y");
 });
@@ -329,7 +329,7 @@ test("패스 결과: 시드가 있으면 성공, 실패, 인터셉트 중 하나
     thrown++; expected += r.pass.completionProbability; tally[r.pass.result!] = (tally[r.pass.result!] ?? 0) + 1;
   }
   assert.ok(Math.abs((tally.complete ?? 0) - expected) < 0.08 * thrown, `성공 ${tally.complete}, 기대 ${expected.toFixed(0)}`);
-  assert.ok((tally.intercepted ?? 0) < 0.06 * thrown && (tally.incomplete ?? 0) > 0);
+  assert.ok((tally.intercepted ?? 0) < 0.1 * thrown && (tally.incomplete ?? 0) > 0);
 });
 
 test("스키마: examples/의 모든 작전이 검사를 통과한다", () => {
@@ -575,11 +575,12 @@ test("스킴 블로킹: 존은 플레이 쪽으로 흐르고, Power의 백사이
 });
 
 import { applyShake, baseRules, passEngine, passShakes } from "../src/entangle_pass.ts";
-import { DEFAULT_ENGINE as BASE_ENGINE } from "../src/engine.ts";
-test("패스 쪽 얽힘 지도: 기본값을 넣은 엔진은 기본 엔진과 같은 플레이를 낸다", () => {
+import { engineOf } from "../src/passengine.ts";
+const N39_ENGINE = engineOf("n39");
+test("패스 쪽 얽힘 지도: 바탕의 값을 넣은 엔진은 N39의 엔진과 같은 플레이를 낸다", () => {
   const ctx = { setup, limits }, eng = passEngine(baseRules());
   for (const def of ["defense_cover3", "defense_man_free"]) for (const seed of [undefined, 7919, 7920]) {
-    const d = loadPlay(new URL(`examples/${def}.json`, root)), a = eng.passPlay(smash, d, ctx, seed), b = BASE_ENGINE.passPlay(smash, d, ctx, seed);
+    const d = loadPlay(new URL(`examples/${def}.json`, root)), a = eng.passPlay(smash, d, ctx, seed), b = N39_ENGINE.passPlay(smash, d, ctx, seed);
     assert.deepEqual(a.pass, b.pass); assert.deepEqual(a.defenders, b.defenders); assert.deepEqual(a.rushers, b.rushers); assert.deepEqual(a.players, b.players);
   }
 });

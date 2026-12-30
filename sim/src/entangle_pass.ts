@@ -10,9 +10,9 @@ import { loadLimits } from "./sim.ts";
 import { loadPlay } from "./validate.ts";
 import { testChecks } from "./checks.ts";
 import { DEFAULT_MAN_RULE } from "./coverage.ts";
-import { DEFAULT_ZONE_RULE } from "./zone.ts";
+import { N39_ZONE_RULE } from "./zone.ts";
 import { DEFAULT_BALL_RULE } from "./ballreact.ts";
-import { DEFAULT_QB_RULE } from "./qb.ts";
+import { N39_QB_RULE } from "./qb.ts";
 import { DEFAULT_RUSH_RULE } from "./protection.ts";
 import { DEFAULT_RULE as DEFAULT_TEMPO_RULE } from "./tempo.ts";
 import { PASS_PARTS, structureOf } from "./structure.ts";
@@ -22,12 +22,12 @@ const DIR = arg("dir") ?? "entangle_pass_out";
 const root = new URL("../../", import.meta.url), file = (rel: string) => fileURLToPath(new URL(rel, root));
 
 /** 패스 쪽 규칙의 값 한 벌. */
-export interface PassRules { tempo: typeof DEFAULT_TEMPO_RULE; man: typeof DEFAULT_MAN_RULE; zone: typeof DEFAULT_ZONE_RULE; ball: typeof DEFAULT_BALL_RULE; qb: typeof DEFAULT_QB_RULE; rush: typeof DEFAULT_RUSH_RULE }
+export interface PassRules { tempo: typeof DEFAULT_TEMPO_RULE; man: typeof DEFAULT_MAN_RULE; zone: typeof N39_ZONE_RULE; ball: typeof DEFAULT_BALL_RULE; qb: typeof N39_QB_RULE; rush: typeof DEFAULT_RUSH_RULE }
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
-export const baseRules = (): PassRules => clone({ tempo: DEFAULT_TEMPO_RULE, man: DEFAULT_MAN_RULE, zone: DEFAULT_ZONE_RULE, ball: DEFAULT_BALL_RULE, qb: DEFAULT_QB_RULE, rush: DEFAULT_RUSH_RULE });
+export const baseRules = (): PassRules => clone({ tempo: DEFAULT_TEMPO_RULE, man: DEFAULT_MAN_RULE, zone: N39_ZONE_RULE, ball: DEFAULT_BALL_RULE, qb: N39_QB_RULE, rush: DEFAULT_RUSH_RULE });
 export function passEngine(r: PassRules, name = "rules"): Engine {
-  return { ...ruleEngine({ name, manRule: r.man, zoneRule: r.zone, ballRule: r.ball, qbRule: r.qb, rushRule: r.rush }),
-    passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, rule: r.tempo, manRule: r.man, zoneRule: r.zone, ballRule: r.ball, qbRule: r.qb, rushRule: r.rush, seed }) };
+  return { ...ruleEngine({ name, manRule: r.man, zoneRule: r.zone, ballRule: r.ball, qbRule: r.qb, rushRule: r.rush, inBounds: false }),
+    passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, rule: r.tempo, manRule: r.man, zoneRule: r.zone, ballRule: r.ball, qbRule: r.qb, rushRule: r.rush, inBounds: false, seed }) };
 }
 
 // 부품, 값의 자리(여럿이면 함께 움직인다), 흔드는 폭. 자리는 "규칙.이름.이름"

@@ -10,7 +10,7 @@ import { rng } from "./protection.ts";
 import { limits, mean, quantile } from "./realroutes.ts";
 import { POSITION_GROUP } from "./sim.ts";
 import type { Task, Vec } from "./types.ts";
-import { DEFAULT_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zone.ts";
+import { N39_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zone.ts";
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 export const BINS: [string, number, number][] = [["0~10", 0, 10], ["10~20", 10, 20], ["20~", 20, 99]];
@@ -32,7 +32,7 @@ export function zoneScene(c: PassCase) {
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/zone_diag.ts")) {
   const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), type = arg("type") ?? "Zone", file = arg("data") ?? "pass_dropbacks_2018_fit";
   if (file.includes("held")) throw new Error("남긴 절반은 pass_judge.ts로만 연다");
-  const all = loadDropbacks(0, `data/derived/${file}.json`), cases = all.cases.filter((c, i) => c.real.type === type && (!process.argv.includes("--fit21") || !all.held[i])), rule = { ...DEFAULT_ZONE_RULE, ...JSON.parse(arg("rule") ?? "{}") };
+  const all = loadDropbacks(0, `data/derived/${file}.json`), cases = all.cases.filter((c, i) => c.real.type === type && (!process.argv.includes("--fit21") || !all.held[i])), rule = { ...N39_ZONE_RULE, ...JSON.parse(arg("rule") ?? "{}") };
   const q = (v: number[]) => [0.25, 0.5, 0.75].map((p) => quantile(v, p).toFixed(2)).join(" / ");
   console.log(`${file}, ${type} ${cases.length}개`);
   if (type === "Zone") {

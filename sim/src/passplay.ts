@@ -7,7 +7,7 @@ import { DEFAULT_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zo
 import { breakOnBall, DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
 import { stepTowardVelocity } from "./coverage.ts";
 import { resolveDefense } from "./defense.ts";
-import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, type DropKind, type QbRule } from "./qb.ts";
+import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, RUN_UP, unpassed, type DropKind, type QbRule } from "./qb.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type Blocker, type RushClass, type RushRule, type Rusher } from "./protection.ts";
 import { DEFAULT_AFTER_CATCH, simulateAfterCatch, type AfterCatchOutcome, type AfterCatchRule, type Body } from "./aftercatch.ts";
 import type { DefClass } from "./run.ts";
@@ -32,9 +32,10 @@ export interface PassPlayResult extends SimResult {
 /** seed를 주면 러셔가 블로커를 벗겨 내는 일이 그 시드대로 일어난다. 없으면 블로커가 끝까지 버틴다. */
 export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; ballRule?: BallRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number;
   afterCatchRule?: AfterCatchRule | false; // false면 잡은 뒤를 돌리지 않는다
-  inBounds?: number; // 루트를 뛰는 선수를 사이드라인과 엔드라인에서 이만큼 안쪽에 둔다 (야드. N41). 없으면 밖으로도 나간다
+  inBounds?: number | false; // 루트를 뛰는 선수를 사이드라인과 엔드라인에서 이만큼 안쪽에 둔다 (야드. N41). 없으면 DEFAULT_IN_BOUNDS, false면 밖으로도 나간다 (N45까지의 엔진)
   goalY?: number }                         // 골라인 (필드 좌표). 없으면 터치다운이 없다
 
+export const DEFAULT_IN_BOUNDS = 1;
 const DT = 0.1;
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -48,8 +49,9 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     return p;
   };
 
-  if (opt.inBounds !== undefined) {
-    const m = opt.inBounds, top = opt.goalY === undefined ? Infinity : opt.goalY + 10 - m, runs = new Set(play.assignments.filter((a) => a.task.kind === "route").map((a) => a.slot));
+  const inBounds = opt.inBounds ?? DEFAULT_IN_BOUNDS;
+  if (inBounds !== false) {
+    const m = inBounds, top = opt.goalY === undefined ? Infinity : opt.goalY + 10 - m, runs = new Set(play.assignments.filter((a) => a.task.kind === "route").map((a) => a.slot));
     for (const p of base.players) if (runs.has(p.slot)) p.frames = p.frames.map((f, i, all) => {
       const cut = (q: Vec): Vec => ({ x: Math.min(NFL_FIELD.width - m, Math.max(m, q.x)), y: Math.min(top, q.y) }), pos = cut(f.pos);
       return pos.x === f.pos.x && pos.y === f.pos.y ? f : { ...f, pos, speed: i ? dist(pos, cut(all[i - 1].pos)) / DT : f.speed };
@@ -108,7 +110,9 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
       return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, aim, j - i, opt.limits[POSITION_GROUP[d.position]], ballRule, (k) => d.frames[Math.min(n - 1, i + k)].pos);
     });
     const guess = qbRule.foresee === "drift" ? defenders.map((d) => { const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos; return { x: p.x + (p.x - q.x) * (j - i), y: p.y + (p.y - q.y) * (j - i) }; }) : paths.map((p) => p[p.length - 1]);
-    return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...guess.map((p) => dist(p, aim))) };
+    const far = guess.map((p) => dist(p, aim)), near = far.indexOf(Math.min(...far)); // defenders는 대인 수비수가 먼저, 그다음이 지역 수비수
+    const runUp = near >= D.man.length && (aim.y - rec[j - 1].pos.y) / DT > RUN_UP[0];
+    return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...far), runUp, man: near >= 0 && near < D.man.length };
   };
   /** 수비수의 반응이 QB가 내다본 것과 다르게 되는 몫 (reactScatter). 난수의 줄기를 따로 쓴다 */
   const scatter = (foreseen: Vec[][], aim: Vec, i: number, j: number): Vec[][] => {
@@ -156,6 +160,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   // 읽기와 패스
   // QB가 보는 예상 거리의 오차 (readNoise). 리시버마다 플레이 동안 같은 값이고, 난수의 줄기를 따로 쓴다
   const misread = new Map<string, number>();
+  const passed = new Map<string, number>(); // runSkip으로 지나친 리시버
   if (qbRule.readNoise && opt.seed !== undefined) { const u = rng((opt.seed ^ 0x9e3779b9) >>> 0); for (const slot of task.progression) misread.set(slot, qbRule.readNoise * Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u())); }
   const reads: { t: number; looking: string }[] = [];
   let pass: PassOutcome | undefined;
@@ -166,17 +171,17 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     if (!pass && !sack && near.d < rushRule.pressureRadius && pressureTime === undefined) pressureTime = t;
     if (!pass && !sack && near.d < rushRule.sackRadius) sack = { t, by: near.slot };
     /** 지금 던진다면 QB가 예상하는 거리와 성공률. 도착점이 경기장 밖이면 열리지 않은 것(-1, 0)이다 */
-    const view = (slot: string, k: number): { separation: number; pComplete?: number; depth?: number } => {
+    const view = (slot: string, k: number): { separation: number; pComplete?: number; depth?: number; runUp?: boolean; man?: boolean } => {
       const to = qbRule.anticipate || qbRule.fieldCheck || qbRule.pOpen !== undefined ? project(slot, k) : undefined;
       if (to?.out) return { separation: -1, pComplete: 0 };
       const s = (qbRule.anticipate ? to!.separation : separation(slot, k)) + (misread.get(slot) ?? 0);
-      return { separation: s, depth: to && to.aim.y - opt.setup.losY, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
+      return { separation: s, depth: to && to.aim.y - opt.setup.losY, runUp: to?.runUp, man: to?.man, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
     };
     if (!pass && !sack) {
-      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule);
+      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule, passed);
       // 압박을 받으면 읽기를 멈추고, pressureRelease 뒤에 그때 가장 열린 리시버에게 던진다
       if (!dec.throwTo && pressureTime !== undefined && t >= pressureTime + qbRule.pressureRelease - 1e-9) {
-        const best = task.progression.map((slot) => ({ slot, ...view(slot, i) })).sort((a, b) => (qbRule.pOpen === undefined ? b.separation - a.separation : b.pComplete! - a.pComplete!))[0];
+        const best = unpassed(task.progression.map((slot) => ({ slot, ...view(slot, i) })), passed).sort((a, b) => (qbRule.pOpen === undefined ? b.separation - a.separation : b.pComplete! - a.pComplete!))[0];
         dec = { throwTo: best.slot, looking: best.slot, reason: "pressure" as never };
       }
       if (t >= setTime && (reads.length === 0 || reads[reads.length - 1].looking !== dec.looking)) reads.push({ t, looking: dec.looking });

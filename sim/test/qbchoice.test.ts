@@ -3,7 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_ENGINE, ruleEngine } from "../src/engine.ts";
+import { ruleEngine } from "../src/engine.ts";
+import { engineOf, N39_PASS } from "../src/passengine.ts";
+import { DEFAULT_IN_BOUNDS } from "../src/passplay.ts";
+import { N39_ZONE_RULE } from "../src/zone.ts";
 import { completionProbability, decideRead, DEFAULT_QB_RULE, DEFAULT_RESULT_MODEL, interceptionProbability, N39_QB_RULE, qbArg, qbCandidate } from "../src/qb.ts";
 import { loadLimits } from "../src/sim.ts";
 import { loadPlay } from "../src/validate.ts";
@@ -16,12 +19,15 @@ test("결과의 표의 기본값은 params/pass_result.json과 같다", () => {
   assert.deepEqual(DEFAULT_RESULT_MODEL, JSON.parse(readFileSync(new URL("params/pass_result.json", root), "utf8")).model);
 });
 
-test("엔진의 기본은 N39의 규칙 그대로이고 새 표를 쓰지 않는다", () => {
-  assert.deepEqual(DEFAULT_QB_RULE, N39_QB_RULE);
-  assert.equal(DEFAULT_QB_RULE.resultModel, undefined);
-  assert.equal(completionProbability(2, DEFAULT_QB_RULE, 5), completionProbability(2, DEFAULT_QB_RULE, 45));
-  const smash = ex("smash"), c3 = ex("defense_cover3"), other = ruleEngine({ qbRule: N39_QB_RULE });
-  assert.deepEqual(DEFAULT_ENGINE.passPlay(smash, c3, setup(160 / 6), 11).pass, other.passPlay(smash, c3, setup(160 / 6), 11).pass);
+test("QB의 기본값은 params/pass_engine.json과 같고, 나머지는 N40의 표를 쓴 N39의 규칙이다", () => {
+  const P = JSON.parse(readFileSync(new URL("params/pass_engine.json", root), "utf8"));
+  assert.deepEqual(DEFAULT_QB_RULE, { ...base, ...P.qb }); assert.equal(DEFAULT_IN_BOUNDS, P.inBounds);
+});
+test("예전 규칙(N39)은 새 표를 쓰지 않고, --pass-n39의 엔진이 그대로 낸다", () => {
+  assert.equal(N39_QB_RULE.resultModel, undefined);
+  assert.equal(completionProbability(2, N39_QB_RULE, 5), completionProbability(2, N39_QB_RULE, 45));
+  const smash = ex("smash"), c3 = ex("defense_cover3"), other = ruleEngine({ qbRule: N39_QB_RULE, zoneRule: N39_ZONE_RULE, inBounds: false });
+  assert.deepEqual(engineOf("n39").passPlay(smash, c3, setup(160 / 6), 11).pass, other.passPlay(smash, c3, setup(160 / 6), 11).pass);
 });
 
 test("새 표에서 멀리 떨어질수록 성공하고 멀리 던질수록 실패한다", () => {
@@ -33,7 +39,7 @@ test("새 표에서 멀리 떨어질수록 성공하고 멀리 던질수록 실�
 
 test("사이드라인 밖에 떨어지는 공은 잡지 못한다", () => {
   // 공을 오른쪽 사이드라인 가까이 두면 오른쪽 코너 루트가 경기장 밖에서 끝난다
-  const smash = ex("smash"), c3 = ex("defense_cover3"), run = (rule: typeof base) => Array.from({ length: 40 }, (_, k) => ruleEngine({ qbRule: rule }).passPlay(smash, c3, setup(45), 100 + k)).flatMap((r) => (r.pass ? [r.pass] : []));
+  const smash = ex("smash"), c3 = ex("defense_cover3"), run = (rule: typeof base) => Array.from({ length: 40 }, (_, k) => ruleEngine({ ...N39_PASS, qbRule: rule }).passPlay(smash, c3, setup(45), 100 + k)).flatMap((r) => (r.pass ? [r.pass] : []));
   const outside = (v: ReturnType<typeof run>) => v.filter((p) => p.aim.x >= 160 / 3);
   assert.ok(outside(run(N39_QB_RULE)).length > 0, "예전 규칙은 밖으로 던진다");
   for (const p of outside(run(base))) assert.equal(p.completionProbability, 0);

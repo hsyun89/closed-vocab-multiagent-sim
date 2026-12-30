@@ -4,7 +4,7 @@
   "run": 1000,
   "pass": 400
  },
- "passed": 18,
+ "passed": 19,
  "total": 27,
  "tests": [
   {
@@ -77,37 +77,37 @@
    "id": "P1",
    "title": "Smash는 Cover 2에서 코너 루트로 간다",
    "pass": true,
-   "measured": "코너 루트 비율: Cover 2 79%, Cover 3 0%"
+   "measured": "코너 루트 비율: Cover 2 78%, Cover 3 34%"
   },
   {
    "id": "P2",
    "title": "Smash 대 Cover 3은 Hitch로 간다",
-   "pass": false,
-   "measured": "Hitch 0%, 체크다운 100%"
+   "pass": true,
+   "measured": "Hitch 42%, 체크다운 24%"
   },
   {
    "id": "P3",
    "title": "Curl-Flat 대 Cover 3은 Curl이나 Out으로 간다",
    "pass": true,
-   "measured": "Curl과 Out 87%"
+   "measured": "Curl과 Out 80%"
   },
   {
    "id": "P4",
    "title": "Four Verticals 대 Cover 3은 Seam으로 간다",
    "pass": true,
-   "measured": "Seam 77%"
+   "measured": "Seam 76%"
   },
   {
    "id": "P5",
    "title": "Four Verticals 대 Cover 2는 수직 루트로 간다",
    "pass": false,
-   "measured": "수직 루트 0%"
+   "measured": "수직 루트 19%"
   },
   {
    "id": "P6",
    "title": "Slant-Flat 대 Cover 2는 Slant로 간다",
    "pass": true,
-   "measured": "Slant 99%"
+   "measured": "Slant 93%"
   },
   {
    "id": "P7",
@@ -125,31 +125,31 @@
    "id": "P9",
    "title": "Curl을 4야드 깊게 하면 더 늦게 던진다",
    "pass": true,
-   "measured": "던지는 시각이 0.39초 늦어짐"
+   "measured": "던지는 시각이 0.32초 늦어짐"
   },
   {
    "id": "P10",
    "title": "블리츠하면 압박이 늘어난다",
    "pass": true,
-   "measured": "압박 비율(드롭백 대비)이 9%p 늘어남"
+   "measured": "압박 비율(드롭백 대비)이 7%p 늘어남"
   },
   {
    "id": "P11",
    "title": "코너백이 붙으면 Hitch가 덜 열린다",
    "pass": true,
-   "measured": "Hitch의 도착 때 거리가 (던진 Hitch 없음) 줄고, Hitch 비율이 72%p 줄어듦"
+   "measured": "Hitch의 도착 때 거리가 1.4야드 줄고, Hitch 비율이 4%p 줄어듦"
   },
   {
    "id": "Y1",
    "title": "Slant는 Hitch보다 잡은 뒤 더 나간다",
    "pass": true,
-   "measured": "잡은 뒤 전진: Slant 2.1야드, Hitch 0.7야드"
+   "measured": "잡은 뒤 전진: Slant 2.1야드, Hitch 0.9야드"
   },
   {
    "id": "Y2",
    "title": "Flat은 얕게 잡아도 야드가 난다",
    "pass": true,
-   "measured": "성공한 Flat의 얻은 야드 평균 12.3야드"
+   "measured": "성공한 Flat의 얻은 야드 평균 6.5야드"
   },
   {
    "id": "D1",

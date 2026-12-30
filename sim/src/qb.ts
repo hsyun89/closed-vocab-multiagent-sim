@@ -30,6 +30,16 @@ export interface QbRule {
   openDeep?: number;
   /** 공을 보고 달리는 수비수마다 겨누는 곳이 도착점에서 가로세로 저마다 이 값 × 비행 시간(초)의 표준편차만큼 빗나간다. QB는 모른다. 시드가 있을 때만 (N44의 F2) */
   reactScatter?: number;
+  /** 도착할 때 앞으로 RUN_UP[0] yd/s 넘게 달리고 있을 리시버의 도착점이 RUN_UP[1]야드 안쪽이고 거기서 가장 가까운 수비수가 지역 수비를 맡고 있으면, 열렸다고 보는 거리에 이만큼 더한다(야드. N46의 A) */
+  runNeed?: number;
+  /** 도착점에서 가장 가까운 수비수가 대인 수비를 맡고 있으면 열렸다고 보는 거리에서 이만큼 뺀다(야드. 0보다 작아지지 않음. N47의 B) */
+  manNeed?: number;
+  /** 있으면 대인 수비의 문턱에서 빼는 양이 OPEN_DEPTHS[0]에서 manNeed, OPEN_DEPTHS[1]부터 manDeep, 사이는 곧은 선 (N48의 G) */
+  manDeep?: number;
+  /** RUN_UP[1]야드 너머에서도 지역 수비 사이로 달려 올라가는 리시버에게는 열렸다고 보는 거리에 이만큼 더한다(야드. N48의 F) */
+  runFar?: number;
+  /** true면 거리는 충분한데 runNeed 때문에만 막힌 리시버를 기다리지 않고 바로 지나쳐 다음 리시버로 간다. 지나친 리시버로는 돌아오지 않는다 (N49의 W) */
+  runSkip?: boolean;
   pressureRelease: number; // 압박을 느낀 뒤 공을 던지기까지 걸리는 시간(초). sackRadius와 함께, 색 비율이 실제와 비슷해지도록 고른 값
 }
 
@@ -40,7 +50,8 @@ export const DEFAULT_RESULT_MODEL: PassResultModel = {sepKnots: [0.5, 1, 1.5, 2,
   complete: [-1.996466, 0.636356, 1.16269, -0.012356, 0.408267, 0.03801, -0.36912, -0.191929, -0.427265, 0.033876, -0.600639, -0.80269, -0.492572, 0.080418, 0.469693], 
   intercept: [-2.669099, 0.445101, -0.836999, 0.10139, -0.35276, -0.581761, -0.378906, 0.049883, 0.195325, 0.446941, 0.37103, 1.163295, -0.658712, -0.290256, 0.68703] };
 
-export const DEFAULT_QB_RULE: QbRule = {
+/** N39까지의 규칙 (예전 숫자를 다시 낼 때. --pass-n39, pass_check.ts의 --qb=n39). */
+export const N39_QB_RULE: QbRule = {
   shotgunMinDepth: 3,
   dropEffort: {
     shotgun: { reactionDelay: 0.2, accelScale: 0.4, cruiseSpeed: 2, cornerTolerance: 0.2 },
@@ -56,8 +67,8 @@ export const DEFAULT_QB_RULE: QbRule = {
   catchRadius: 1, pressureRelease: 0.1,
 };
 
-/** N39까지의 규칙 (예전 숫자를 다시 낼 때. pass_check.ts의 --qb=n39). */
-export const N39_QB_RULE: QbRule = { ...DEFAULT_QB_RULE };
+/** 기본값 (N47의 판정으로 바뀜): 빗나간 패스까지 센 결과의 표와 경기장(N40), 깊을수록 덜 열려도 던짐과 오차(N45), 지역 수비 사이로 달려 올라가는 리시버(N46), 대인 수비의 문턱(N47). params/pass_engine.json과 같다. */
+export const DEFAULT_QB_RULE: QbRule = { ...N39_QB_RULE, resultModel: DEFAULT_RESULT_MODEL, fieldCheck: true, openSeparation: 1.5, openDeep: 1, readNoise: 0.5, runNeed: 99, manNeed: 0.5 };
 /** N40의 후보. 인자가 없으면 Q0 (결과의 표와 경기장만), pOpen이 있으면 Q1, readNoise까지 있으면 Q2. */
 export const qbCandidate = (c: { pOpen?: number; readDwell?: number; readNoise?: number } = {}): QbRule => ({ ...N39_QB_RULE, resultModel: DEFAULT_RESULT_MODEL, fieldCheck: true, ...c });
 /** 명령줄의 --qb=n39 | base | pOpen,readDwell[,readNoise]. 없으면 undefined (엔진의 기본값). */
@@ -115,31 +126,41 @@ export function breakTime(path: Vec[]): number | undefined {
   return undefined;
 }
 
-export const OPEN_DEPTHS = [5, 20] as const;
+export const OPEN_DEPTHS = [5, 20] as const, RUN_UP = [4, 20] as const;
 /** 이 깊이에서 열렸다고 보는 거리 */
 export const openNeed = (rule: QbRule, depth = 0) => (rule.openDeep === undefined ? rule.openSeparation : rule.openSeparation + (rule.openDeep - rule.openSeparation) * Math.min(1, Math.max(0, (depth - OPEN_DEPTHS[0]) / (OPEN_DEPTHS[1] - OPEN_DEPTHS[0]))));
 /** readyTime: 이 시각 전에는 그 리시버에게 던지지 않는다 (꺾은 뒤 releaseAfterBreak). 꺾임이 없는 루트는 0. */
 /** pComplete: QB가 예상하는 성공률 (rule.pOpen이 있을 때 separation 대신 쓴다) */
-export interface ReadView { slot: string; separation: number; /** 도착점의 깊이 (openDeep이 있을 때 쓴다) */ depth?: number; readyTime?: number; pComplete?: number }
+export interface ReadView { slot: string; separation: number; /** 도착점의 깊이 (openDeep이 있을 때 쓴다) */ depth?: number; readyTime?: number; pComplete?: number; /** 지역 수비 사이로 달려 올라가는 리시버 (runNeed) */ runUp?: boolean; /** 도착점에서 가장 가까운 수비수가 대인 수비를 맡음 (manNeed) */ man?: boolean }
+/** 지나친 리시버를 뺀 것. 모두 지나쳤으면 모두 */
+export const unpassed = <T extends { slot: string }>(views: T[], passed: Map<string, number>): T[] => { const v = views.filter((x) => !passed.has(x.slot)); return v.length ? v : [...views]; };
+/** 대인 수비수가 가장 가까울 때 문턱에서 빼는 양 */
+export const manEase = (rule: QbRule, depth = 0) => { const a = rule.manNeed ?? 0; return rule.manDeep === undefined ? a : a + (rule.manDeep - a) * Math.min(1, Math.max(0, (depth - OPEN_DEPTHS[0]) / (OPEN_DEPTHS[1] - OPEN_DEPTHS[0]))); };
+/** 지역 수비 사이로 달려 올라가는 리시버에게 더하는 양 */
+export const runExtra = (rule: QbRule, depth = 0) => (depth < RUN_UP[1] ? rule.runNeed : rule.runFar) ?? 0;
 export interface ReadDecision { throwTo?: string; looking: string; reason: "open" | "last_read" | "waiting" }
 
 /**
  * 읽기 순서 판단. setTime(드롭백을 마친 시각)부터 순서대로 본다.
  * 한 리시버를 보는 시간은, 그 리시버에게 던질 수 있게 된 시각(readyTime)부터 readDwell이다. 아직 꺾지 않은 리시버는 꺾을 때까지 기다린다.
+ * passed는 runSkip으로 지나친 리시버들과 그 시각이다 (부르는 쪽이 플레이마다 하나를 두고 넘긴다).
  * 보고 있는 리시버가 열렸으면 던진다. 마지막 리시버까지 열리지 않으면, 그 시간이 끝날 때 가장 열린 리시버에게 던진다.
  */
-export function decideRead(t: number, setTime: number, progression: string[], views: ReadView[], rule: QbRule = DEFAULT_QB_RULE): ReadDecision {
+export function decideRead(t: number, setTime: number, progression: string[], views: ReadView[], rule: QbRule = DEFAULT_QB_RULE, passed: Map<string, number> = new Map()): ReadDecision {
   if (t < setTime) return { looking: progression[0], reason: "waiting" };
-  const byP = rule.pOpen !== undefined, isOpen = (v: ReadView) => (byP ? (v.pComplete ?? 0) >= rule.pOpen! : v.separation >= openNeed(rule, v.depth));
+  const byP = rule.pOpen !== undefined, isOpen = (v: ReadView) => (byP ? (v.pComplete ?? 0) >= rule.pOpen! : v.separation >= Math.max(v.man && manEase(rule, v.depth) ? 0 : -Infinity, openNeed(rule, v.depth) + (v.runUp ? runExtra(rule, v.depth) : 0) - (v.man ? manEase(rule, v.depth) : 0)));
+  const held = (v: ReadView) => !!rule.runSkip && !byP && !!v.runUp && (v.depth ?? 0) < RUN_UP[1] && !isOpen(v) && isOpen({ ...v, runUp: false });
   let start = setTime;
   for (const slot of progression) {
     const view = views.find((v) => v.slot === slot), from = Math.max(start, view?.readyTime ?? 0), end = from + rule.readDwell;
+    if (view && t >= from - 1e-9 && t < end - 1e-9 && !passed.has(slot) && held(view)) passed.set(slot, t);
+    if (passed.has(slot)) { start = Math.max(from, passed.get(slot)!); continue; } // 다음 리시버의 시간은 지나친 때부터 센다
     if (t < end - 1e-9) {
       if (view && t >= from - 1e-9 && isOpen(view)) return { throwTo: slot, looking: slot, reason: "open" };
       return { looking: slot, reason: "waiting" };
     }
     start = end;
   }
-  const best = [...views].filter((v) => progression.includes(v.slot)).sort((a, b) => (byP ? (b.pComplete ?? 0) - (a.pComplete ?? 0) : b.separation - a.separation))[0];
+  const best = unpassed(views.filter((v) => progression.includes(v.slot)), passed).sort((a, b) => (byP ? (b.pComplete ?? 0) - (a.pComplete ?? 0) : b.separation - a.separation))[0];
   return { throwTo: best.slot, looking: best.slot, reason: "last_read" };
 }

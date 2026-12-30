@@ -81,12 +81,12 @@ if (process.argv.includes("--touch")) {
   const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), G = +(arg("drawings") ?? 40), S = +(arg("seeds") ?? 100), rule = { ...DEFAULT_RUN_RULE, ...ruleOverrides() };
   const opt: RunPlayOptions = { setup: SETUP, limits: LIMITS, runRule: rule, schemeRule: { ...DEFAULT_SCHEME_RULE, shared: false }, ...(snapArg() ? { snapSpread: snapArg() } : {}) }, med = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
   for (const c of cellsOf().filter((x) => arg("cells")!.split(",").includes(String(x.cell)))) {
-    const ref = runInputOf(c.play, c.defense, opt), q = c.defense.formation.players.findIndex((p) => p.slot === "SDE"), b = ref.blockers.findIndex((p) => p.slot === "LG"), near: number[] = [];
-    let on = 0, own = 0, bad = 0, y = 0;
+    const ref = runInputOf(c.play, c.defense, opt), q = c.defense.formation.players.findIndex((p) => p.slot === "SDE"), b = ref.blockers.findIndex((p) => p.slot === "LG"), near: number[] = [], tOn: number[] = [], tHit: number[] = []; // tOn: SDE가 처음 붙은 때, tHit: 붙지 않은 시드에서 볼캐리어가 처음 닿은 때
+    let late = 0, sdeHit = 0, on = 0, own = 0, bad = 0, y = 0;
     for (let g = 0; g < G; g++) { const r = rng((((c.cell + 1) * 1000003 + g) * 2654435761 + 31) >>> 0), o = redrawn(c.play, 0.1, r), d = redrawn(c.defense, 0.1, r);
-      for (let k = 0; k < S; k++) { const seed = 1_000_000 + g * 300 + k, { input } = runInputOf(o, d, { ...opt, seed }); let m = Infinity, mine = false;
-        const rec = traced(input, rule, 12, rng(seed), 0.02, (_, ds, bp, plan) => { m = Math.min(m, d2(bp[b], ds[q].pos)); if (plan[b].target === q) mine = true; });
-        near.push(m); y += rec.y; if ((rec.eng >> q) & 1) on++; if (mine) own++; if (k < 5 && simulateRun(input, rule, 12, rng(seed)).gain !== rec.y) bad++; } }
-    const n = G * S; console.log(`칸 ${c.cell} ${c.f} ${c.concept} 대 ${c.def}: LG가 SDE를 맡음 ${(100 * own / n).toFixed(0)}%, SDE가 첫 접촉까지 한 번이라도 붙음 ${(100 * on / n).toFixed(0)}%, LG와 가장 가까운 거리의 중앙값 ${med(near).toFixed(2)}, 평균 ${(y / n).toFixed(2)}야드 (simulateRun과 다른 시드 ${bad} / ${5 * G})`);
+      for (let k = 0; k < S; k++) { const seed = 1_000_000 + g * 300 + k, { input } = runInputOf(o, d, { ...opt, seed }); let m = Infinity, mt = 0, ft = -1, mine = false;
+        const rec = traced(input, rule, 12, rng(seed), 0.02, (t, ds, bp, plan) => { const s = d2(bp[b], ds[q].pos); if (s < m) { m = s; mt = t; } if (ft < 0 && ds[q].engaged) ft = t; if (plan[b].target === q) mine = true; });
+        near.push(m); y += rec.y; if ((rec.eng >> q) & 1) { on++; tOn.push(ft); } else if (rec.ct !== null) { tHit.push(rec.ct); if (rec.ct - mt < 0.1) late++; if (rec.touch === q) sdeHit++; } if (mine) own++; if (k < 5 && simulateRun(input, rule, 12, rng(seed)).gain !== rec.y) bad++; } }
+    const n = G * S; console.log(`칸 ${c.cell} ${c.f} ${c.concept} 대 ${c.def}: LG가 SDE를 맡음 ${(100 * own / n).toFixed(0)}%, SDE가 첫 접촉까지 한 번이라도 붙음 ${(100 * on / n).toFixed(0)}%, LG와 가장 가까운 거리의 중앙값 ${med(near).toFixed(2)}, 평균 ${(y / n).toFixed(2)}야드; 붙은 때의 중앙값 ${med(tOn).toFixed(2)}초, 붙지 않은 시드의 첫 접촉 ${med(tHit).toFixed(2)}초 (SDE가 닿음 ${(100 * sdeHit / tHit.length).toFixed(0)}%, LG가 다가가는 중에 닿음 ${(100 * late / tHit.length).toFixed(0)}%) (simulateRun과 다른 시드 ${bad} / ${5 * G})`);
   }
 }

@@ -49,6 +49,7 @@ export interface RunRule {
   blockCarry: number;    // 붙어 있는 수비수가 블로커의 움직임에 끌려가는 정도 (0이면 제자리, 1이면 블로커와 같은 속도)
   // 블로커: 맡은 수비수와 볼캐리어 사이를 지킨다
   standoff: number;      // 수비수 앞 이만큼에 선다(야드)
+  pullStandoff?: number; // N51 후보 P: 풀러와 리드가 맡은 수비수를 막을 때만 쓰는 standoff. 없으면 standoff 그대로
   blockGain: number;     // 그 지점과의 차이를 속도로 바꾸는 비율(1/초)
   // 접촉과 태클
   tackleRadius: number;  // 붙어 있지 않은 수비수가 이 안에 들어오면 접촉한 것으로 본다(야드)
@@ -77,6 +78,7 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
     pursuitSpeed: arg("pursuit-speed") ? Object.fromEntries((["front", "lb", "back"] as const).map((c, i) => [c, +arg("pursuit-speed")!.split(",")[i]])) as Record<DefClass, number> : undefined,
     lbHold: num("lb-hold"), lbHoldQ: arg("lb-hold-q")?.split(",").map(Number), lbGap: num("lb-gap"), lbGo: num("lb-go"), // N38
     contactQ: cq, // N50
+    standoff: num("standoff"), pullStandoff: num("pull-standoff"), // N51
     edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
   return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
@@ -226,9 +228,9 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
 }
 
 /** 블로커 한 명을 dt만큼 움직인다: 맡은 수비수와 볼캐리어 사이, 수비수 앞 standoff 지점으로. */
-export function stepRunBlocker(b: Mover, target: Vec, carrier: Vec, rule: RunRule, dt: number): void {
+export function stepRunBlocker(b: Mover, target: Vec, carrier: Vec, rule: RunRule, dt: number, standoff = rule.standoff): void {
   const ux = carrier.x - target.x, uy = carrier.y - target.y, u = hyp(ux, uy) || 1e-9;
-  const spot = { x: target.x + (ux / u) * rule.standoff, y: target.y + (uy / u) * rule.standoff };
+  const spot = { x: target.x + (ux / u) * standoff, y: target.y + (uy / u) * standoff };
   let want = { x: rule.blockGain * (spot.x - b.pos.x), y: rule.blockGain * (spot.y - b.pos.y) };
   const w = hyp(want.x, want.y);
   if (w > b.lim.vMax) want = { x: (want.x * b.lim.vMax) / w, y: (want.y * b.lim.vMax) / w };
@@ -410,7 +412,7 @@ const moveTo = (b: Mover, spot: Vec, gain: number, dt: number, cap = 1, lead: Ve
 
 /** 스킴이 있는 블로커 한 명을 dt만큼 움직인다. defenders는 지금 위치, claimed는 다른 블로커가 맡은 수비수. */
 export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders: Vec[], claimed: (j: number) => boolean, carrier: Vec, rule: RunRule, sr: SchemeRule, dt: number): void {
-  const r = st.role, tgt = st.target >= 0 ? defenders[st.target] : undefined;
+  const r = st.role, tgt = st.target >= 0 ? defenders[st.target] : undefined, so = r.pull || r.kind === "lead" ? rule.pullStandoff ?? rule.standoff : rule.standoff; // N51
   const nearestFree = (ok: (o: number, depth: number) => boolean, reach: number) => {
     let best = -1, bd = reach;
     defenders.forEach((d, j) => { if (claimed(j)) return; const s = dist(d, b.pos); if (s < bd && ok((d.x - b.pos.x) * r.dir, d.y - b.pos.y)) { bd = s; best = j; } });
@@ -419,13 +421,13 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
   if (r.kind === "lead" && !tgt) { // 리드: 구멍으로 먼저 들어가, 올라오는 수비수를 만나면 막는다
     const hole = { x: st.pullTo!, y: KIND_CONST.leadDepth }, res = st.reserved ?? -1; // 함께 푸는 배정이 맡긴 수비수가 있으면 그 수비수만 만난다
     const meet = res >= 0 ? (dist(defenders[res], b.pos) < KIND_CONST.leadMeet ? res : -1) : nearestFree((_, depth) => depth > -0.5, KIND_CONST.leadMeet);
-    if (meet >= 0) { st.target = meet; stepRunBlocker(b, defenders[meet], carrier, rule, dt); return; }
+    if (meet >= 0) { st.target = meet; stepRunBlocker(b, defenders[meet], carrier, rule, dt, so); return; }
     if (b.pos.y >= hole.y - 0.3) st.arrived = true;
-    if (st.arrived) { const up = res >= 0 ? res : nearestFree((_, depth) => depth > -1, 8); if (up >= 0) { st.target = up; stepRunBlocker(b, defenders[up], carrier, rule, dt); return; } moveTo(b, { x: b.pos.x, y: b.pos.y + 2 }, rule.blockGain, dt); return; }
+    if (st.arrived) { const up = res >= 0 ? res : nearestFree((_, depth) => depth > -1, 8); if (up >= 0) { st.target = up; stepRunBlocker(b, defenders[up], carrier, rule, dt, so); return; } moveTo(b, { x: b.pos.x, y: b.pos.y + 2 }, rule.blockGain, dt); return; }
     moveTo(b, hole, 4, dt); return;
   }
   if (r.scheme === "man" || (tgt && !(r.scheme === "zone"))) {
-    if (tgt) stepRunBlocker(b, tgt, carrier, rule, dt);
+    if (tgt) stepRunBlocker(b, tgt, carrier, rule, dt, so);
     return;
   }
   if (r.pull) { // 아직 아무도 만나지 못한 풀러
@@ -433,11 +435,11 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
     const goal = { x: st.pullTo!, y: st.home.y - sr.pullDepth };
     const res = st.reserved ?? -1; // 함께 푸는 배정이 맡긴 수비수가 있으면 그 수비수만 만난다
     const near = (b.pos.x - st.home.x) * r.dir > 1 && (st.meetFrom === undefined || (b.pos.x - st.meetFrom) * r.dir > 0) ? (res >= 0 ? (dist(defenders[res], b.pos) < sr.pullMeet ? res : -1) : nearestFree((o, depth) => o > -0.5 && depth > -3, sr.pullMeet)) : -1; // 뒤로 뚫고 들어온 수비수도 만나면 막는다
-    if (near >= 0) { st.target = near; stepRunBlocker(b, defenders[near], carrier, rule, dt); return; }
+    if (near >= 0) { st.target = near; stepRunBlocker(b, defenders[near], carrier, rule, dt, so); return; }
     if ((b.pos.x - goal.x) * r.dir >= -0.3) st.arrived = true;
     if (st.arrived) { // 올라가며 가장 가까운, 아무도 맡지 않은 수비수를 찾는다
       const up = res >= 0 ? res : nearestFree((_, depth) => depth > -3, 8);
-      if (up >= 0) { st.target = up; stepRunBlocker(b, defenders[up], carrier, rule, dt); return; }
+      if (up >= 0) { st.target = up; stepRunBlocker(b, defenders[up], carrier, rule, dt, so); return; }
       moveTo(b, { x: b.pos.x, y: b.pos.y + 2 }, rule.blockGain, dt, sr.pullSpeed); return;
     }
     moveTo(b, goal, 4, dt, sr.pullSpeed); return;
@@ -449,7 +451,7 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
       moveTo(b, { x: (1 - sr.zoneTrack) * (tgt.x + (ux / u) * rule.standoff) + sr.zoneTrack * xf, y: tgt.y + (uy / u) * rule.standoff }, rule.blockGain, dt, 1, { x: sr.zoneTrack * flow, y: 0 }); return;
     }
     const show = t > sr.zoneStep ? nearestFree((o, depth) => o >= -1 && o <= 3 && depth >= -0.5 && depth <= 3, 3.5) : -1;
-    if (show >= 0) { st.target = show; stepRunBlocker(b, defenders[show], carrier, rule, dt); return; }
+    if (show >= 0) { st.target = show; stepRunBlocker(b, defenders[show], carrier, rule, dt, so); return; }
     moveTo(b, { x: xf, y: st.home.y + sr.zoneClimb * t }, rule.blockGain, dt, 1, { x: flow, y: sr.zoneClimb }); return;
   }
   // 갭에서 맡을 수비수가 없는 라인맨(주로 백사이드 태클): 플레이 쪽으로 닫는다

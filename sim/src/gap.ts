@@ -157,7 +157,7 @@ export function inputOf(pl: LabPlay, v: Variant, wide: number, seed?: number): R
   return { carrierScript, carrierLim: limits.S,
     blockers: sc.off.map((s, i) => ({ pos: s.p, lim: limOf(s.pos), role: roles[i] })),
     defenders: spec ? ruleDefense(spec, sc).map((d) => ({ pos: d.pos, lim: limOf(d.position), cls: clsOf(d.position) })) : pl.def.map((d) => ({ pos: d.p[0], lim: d.lim, cls: d.cls })),
-    goalY: pl.s.to_goal, xMin: pl.s.left, xMax: pl.s.right, ...(v.aim ? { aim: aimOf(sc, k.concept, k.dir) } : {}) };
+    goalY: pl.s.to_goal, xMin: pl.s.left, xMax: pl.s.right, ...(v.aim ? { aim: aimOf(sc, k.concept, k.dir), lane: { dir: k.dir, ballX: 0, cutback: k.concept.cutback, seed } } : {}) };
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/gap.ts")) {

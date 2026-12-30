@@ -6,7 +6,7 @@ import { POSITION_GROUP, type Frame, type PlayerTrace, type SimOptions, type Sim
 import { stepTowardVelocity } from "./coverage.ts";
 import { DEFAULT_RUN_RULE, simulateRun, type BlockRole, type CarrierPolicy, type DefClass, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
-import { DEFAULT_HANDOFF, DEFAULT_HANDOFF_SPREAD, handoffScript, handoffScriptN21, type SpreadKind } from "./handoff.ts";
+import { DEFAULT_HANDOFF, DEFAULT_HANDOFF_SPREAD, handoffScript, handoffScriptN21, playDirOf, type SpreadKind } from "./handoff.ts";
 
 export const defClass = (position: string): DefClass => { const g = POSITION_GROUP[position]; return g === "DL" || g === "EDGE" ? "front" : g === "LB" ? "lb" : "back"; };
 /** 2026-12-15까지의 스크립트(아래 legacyHandoffScript)가 쓰던 핸드오프의 시각. 지금의 스크립트는 handoff.ts가 백필드의 종류에 따라 정한다. */
@@ -110,7 +110,7 @@ export function runInputOf(play: Play, defense: Play, opt: RunPlayOptions) {
     blockers: blockers.map((p) => ({ pos: rel(oStand.get(p.slot)!), lim: lim(p.position), role: roles.get(p.slot) })), schemeRule: opt.schemeRule,
     defenders: defense.formation.players.map((p) => ({ pos: rel(dStand.get(p.slot)!), lim: lim(p.position), cls: defClass(p.position) })),
     ...(opt.leaveAim ? { leave: nearestToAim(defense.formation.players.map((p) => rel(dStand.get(p.slot)!)), aim.x) } : {}),
-    xMin: 0, xMax: NFL_FIELD.width, carrierPolicy: opt.carrierPolicy, ...(opt.noAim || opt.handoffAccel !== undefined ? {} : { aim }) }; // 예전 스크립트(handoffAccel)는 겨냥점을 모르는 볼캐리어와 함께 쓴다: 그때의 숫자가 같은 명령으로 다시 나오게
+    xMin: 0, xMax: NFL_FIELD.width, lane: { dir: playDirOf(start, aim, setup.ballX), ballX: setup.ballX, cutback: (carry.task as CarryTask).allowCutback ?? true, seed: opt.seed }, carrierPolicy: opt.carrierPolicy, ...(opt.noAim || opt.handoffAccel !== undefined ? {} : { aim }) }; // 예전 스크립트(handoffAccel)는 겨냥점을 모르는 볼캐리어와 함께 쓴다: 그때의 숫자가 같은 명령으로 다시 나오게
   return { input, carrier: cp, blockers, idle, idlePos: idle.map((p) => rel(oStand.get(p.slot)!)) };
 }
 

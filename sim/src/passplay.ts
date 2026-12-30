@@ -7,11 +7,12 @@ import { DEFAULT_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zo
 import { breakOnBall, DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
 import { stepTowardVelocity } from "./coverage.ts";
 import { resolveDefense } from "./defense.ts";
-import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, RUN_UP, unpassed, type DropKind, type QbRule } from "./qb.ts";
+import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, RUN_UP, unpassed, type DropKind, type QbRule, type ReadDecision } from "./qb.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type Blocker, type RushClass, type RushRule, type Rusher } from "./protection.ts";
 import { DEFAULT_AFTER_CATCH, simulateAfterCatch, type AfterCatchOutcome, type AfterCatchRule, type Body } from "./aftercatch.ts";
 import type { DefClass } from "./run.ts";
 import { NFL_FIELD } from "./field.ts";
+import { DEFAULT_FAKE_RULE, DROP_KINDS, dropFrames, dropKind, fakeClass, hotTarget, type DropKinds, type FakeRule } from "./dropkinds.ts";
 
 export interface PassOutcome {
   target: string; reason: "open" | "last_read" | "pressure";
@@ -33,6 +34,8 @@ export interface PassPlayResult extends SimResult {
 export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; ballRule?: BallRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number;
   afterCatchRule?: AfterCatchRule | false; // false면 잡은 뒤를 돌리지 않는다
   inBounds?: number | false; // 루트를 뛰는 선수를 사이드라인과 엔드라인에서 이만큼 안쪽에 둔다 (야드. N41). 없으면 DEFAULT_IN_BOUNDS, false면 밖으로도 나간다 (N45까지의 엔진)
+  dropKinds?: DropKinds | false; // 롤아웃과 플레이 액션의 쿼터백의 길, 플레이 액션에 끌려 올라오는 수비수, 핫 리드 (N54). false면 N53까지처럼 읽지 않는다 (모두 5step, 핫 리드 없음)
+  fakeRule?: FakeRule;           // 플레이 액션에 끌려 올라오는 정도
   goalY?: number }                         // 골라인 (필드 좌표). 없으면 터치다운이 없다
 
 export const DEFAULT_IN_BOUNDS = 1;
@@ -64,8 +67,14 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   const task = qbAssign.task as PassTask, qb = trace(qbAssign.slot);
   const q0 = qb.frames[0].pos, startDepth = opt.setup.losY - q0.y;
   const style = startDepth >= qbRule.shotgunMinDepth ? "shotgun" : "underCenter";
-  // play_action과 rollout은 아직 따로 다루지 않고 5step으로 본다
-  const kind = (["quick", "3step", "5step", "7step"].includes(task.drop) ? task.drop : "5step") as DropKind;
+  // 이 공격 대형에 맞춰 푼 수비 (누가 누구를 맡고 어디에 서는지)
+  const D = resolveDefense(defense, play, new Map(base.players.map((p) => [p.slot, p.frames[0].pos])), opt.setup);
+  const kinds = opt.dropKinds === false ? undefined : opt.dropKinds ?? DROP_KINDS, special = kinds && dropKind(task.drop), blockSlots = play.assignments.filter((a) => a.task.kind === "block").map((a) => a.slot);
+  // 핫 리드 (N54): 맡을 사람이 없는 러셔가 있으면 퀵 드롭을 하고 핫 리드만 본다
+  const hot = kinds && hotTarget(task, D.rushers.length, blockSlots.length), hotPressure = kinds && task.hotRead?.trigger === "pressure_time" ? task.hotRead.target : undefined;
+  for (const s of [hot, hotPressure]) if (s !== undefined && play.assignments.find((a) => a.slot === s)?.task.kind !== "route") throw new Error(`핫 리드 ${s}에게 루트가 없다`);
+  // 드롭의 종류를 모르는 이름과, 읽지 않기로 한 롤아웃과 플레이 액션은 5step으로 본다
+  const kind = hot ? "quick" : (["quick", "3step", "5step", "7step"].includes(task.drop) ? task.drop : "5step") as DropKind;
   const depth = Math.max(startDepth + 0.5, qbRule.dropDepth[style][kind]);
   const qbGroup = POSITION_GROUP[qb.position];
   qb.route = { points: [q0, { x: q0.x, y: opt.setup.losY - depth }], stopAtEnd: true, openEnd: false };
@@ -74,10 +83,13 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     opt.limits[qbGroup], qbRule.dropEffort[style], opt.duration, 0.02, 5);
   const moved = qb.frames.findIndex((f) => f.speed > 0.5);
   const setIdx = qb.frames.findIndex((f, i) => i > moved && moved >= 0 && f.speed === 0);
-  const setTime = setIdx >= 0 ? qb.frames[setIdx].t : opt.duration;
+  let setTime = setIdx >= 0 ? qb.frames[setIdx].t : opt.duration;
+  if (special && !hot) { // 롤아웃과 플레이 액션: 실제에서 잰 길 (N54)
+    const curve = kinds[special.kind][style];
+    qb.frames = dropFrames(curve, special.side, q0, opt.duration, DT); qb.route = { points: [q0, { ...qb.frames[qb.frames.length - 1].pos }], stopAtEnd: true, openEnd: false };
+    setTime = curve.readFrom;
+  }
 
-  // 수비 작전을 이 공격 대형에 맞춰 푼다 (누가 누구를 맡고 어디에 서는지)
-  const D = resolveDefense(defense, play, new Map(base.players.map((p) => [p.slot, p.frames[0].pos])), opt.setup);
   const limOf = (position: string) => {
     const group = POSITION_GROUP[position];
     if (!group || !opt.limits[group]) throw new Error(`운동 파라미터가 없는 포지션: ${position}`);
@@ -94,7 +106,8 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   const zoneRoles = D.zone.map((d) => {
     const role = ZONE_ROLES[d.coverage]?.[d.role];
     if (!role) throw new Error(`${d.coverage}에 없는 구역: ${d.role}`);
-    return { start: d.start, role, lim: limOf(d.position) };
+    const fc = task.drop === "play_action" && kinds ? fakeClass(d.role) : undefined;
+    return { start: d.start, role, lim: limOf(d.position), ...(fc ? { fake: (opt.fakeRule ?? DEFAULT_FAKE_RULE)[fc] } : {}) };
   });
   playZoneTeam(recs, zoneRoles, origin, opt.zoneRule ?? DEFAULT_ZONE_RULE).forEach((path, i) => defenders.push(toTrace(D.zone[i].slot, D.zone[i].position, D.zone[i].role, path)));
   // 공이 slot에게 i번째 프레임에 던져진다면: 도착 프레임, 도착점, 공에 반응한 수비수들의 궤적, 도착 순간의 거리
@@ -129,7 +142,6 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   // 패스 러시와 프로텍션: 블록 임무(pass_pro)를 받은 선수가 러셔를 한 명씩 맡는다
   const rushRule = opt.rushRule ?? DEFAULT_RUSH_RULE;
   const specs = D.rushers;
-  const blockSlots = play.assignments.filter((a) => a.task.kind === "block").map((a) => a.slot);
   const blockerTraces = blockSlots.map((sl) => trace(sl));
   const rushCls = (pos: string): RushClass => (POSITION_GROUP[pos] === "DL" ? "interior" : POSITION_GROUP[pos] === "EDGE" ? "edge" : "other");
   const rStart = specs.map((r) => r.start);
@@ -155,7 +167,10 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   let pressureTime: number | undefined, sack: { t: number; by: string } | undefined;
 
   // 리시버마다 던질 수 있게 되는 시각: 꺾기 시작한 뒤 releaseAfterBreak. 꺾임이 없는 루트는 처음부터 가능
-  const readyTime = new Map(task.progression.map((slot) => { const b = breakTime(trace(slot).frames.map((f) => f.pos)); return [slot, b === undefined ? 0 : b + qbRule.releaseAfterBreak] as const; }));
+  const readyTime = new Map([...new Set([...task.progression, ...(hot ? [hot] : [])])].map((slot) => { const b = breakTime(trace(slot).frames.map((f) => f.pos)); return [slot, b === undefined ? 0 : b + qbRule.releaseAfterBreak] as const; }));
+
+  /** 핫 리드만 본다: 퀵 드롭을 마쳤고 그 리시버가 꺾은 뒤 releaseAfterBreak가 지났으면, 열렸는지 묻지 않고 던진다 (경기장 밖이면 기다린다) */
+  const hotRead = (t: number, i: number): ReadDecision => (t >= Math.max(setTime, readyTime.get(hot!)!) - 1e-9 && !project(hot!, i).out ? { throwTo: hot, looking: hot!, reason: "open" } : { looking: hot!, reason: "waiting" });
 
   // 읽기와 패스
   // QB가 보는 예상 거리의 오차 (readNoise). 리시버마다 플레이 동안 같은 값이고, 난수의 줄기를 따로 쓴다
@@ -178,11 +193,12 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
       return { separation: s, depth: to && to.aim.y - opt.setup.losY, runUp: to?.runUp, man: to?.man, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
     };
     if (!pass && !sack) {
-      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule, passed);
+      let dec = hot ? hotRead(t, i) : decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule, passed);
       // 압박을 받으면 읽기를 멈추고, pressureRelease 뒤에 그때 가장 열린 리시버에게 던진다
       if (!dec.throwTo && pressureTime !== undefined && t >= pressureTime + qbRule.pressureRelease - 1e-9) {
         const best = unpassed(task.progression.map((slot) => ({ slot, ...view(slot, i) })), passed).sort((a, b) => (qbRule.pOpen === undefined ? b.separation - a.separation : b.pComplete! - a.pComplete!))[0];
-        dec = { throwTo: best.slot, looking: best.slot, reason: "pressure" as never };
+        const to = hot ?? hotPressure ?? best.slot;
+        dec = { throwTo: to, looking: to, reason: "pressure" as never };
       }
       if (t >= setTime && (reads.length === 0 || reads[reads.length - 1].looking !== dec.looking)) reads.push({ t, looking: dec.looking });
       if (dec.throwTo) {

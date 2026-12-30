@@ -38,6 +38,7 @@ export interface RunRule {
   lbGap?: number;        // N38 후보 R: 같은 라인배커가 볼캐리어와 두는 거리(야드). edgeStandoff와 같은 꼴
   lbGo?: number;         // N38 후보 R: 스냅 뒤 이 시각(초)부터는 lbGap을 풀고 지금의 규칙대로 쫓는다
   edgeClasses?: DefClass[]; // 진단용 (N24, 결과를 본 뒤): 주면 N24의 거는 조건에 "수비수의 종류가 이 안"을 더한다. 없으면 종류를 보지 않는다 (미리 적은 정의)
+  contactQ?: number[];   // N50 후보 B: 수비수마다 스냅 때 붙는 거리를 이 분위(0, 10, …, 100%의 열한 개)를 선형으로 이은 분포에서 뽑는다. 없거나 시드가 없으면 contact 그대로
   turnStep?: number;     // 진단용 (N31): 볼캐리어가 고르는 방향의 간격(도). 없으면 10
   frontHold?: number;    // 수비 라인이 라인을 지키는 깊이(야드, N23). 주면 front 수비수는 볼캐리어가 스크리미지 라인 뒤에 있는 동안 라인 뒤로 이보다 깊은 곳을 겨냥하지 않는다. 없으면 끔 (N22까지의 규칙)
   engageAssignedOnly?: boolean; // 진단용(N16): 켜면 수비수는 그 순간 자기를 맡은 블로커와만 붙는다. 기본은 꺼짐(아무 블로커와나 붙음)
@@ -67,6 +68,7 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), num = (name: string) => (arg(name) !== undefined ? +arg(name)! : undefined);
   const seven = arg("seven")?.split(",").map(Number); if (seven && (seven.length !== SEVEN.length || seven.some((x) => !Number.isFinite(x)))) throw new Error(`--seven은 ${SEVEN.join(", ")}의 차례로 일곱 수: ${arg("seven")}`);
   const kind = arg("contact") as ContactKind | undefined; if (kind && !["any", "mine", "brush", "pick"].includes(kind)) throw new Error(`--contact는 any, mine, brush, pick 가운데 하나: ${kind}`);
+  const cq = arg("contact-q")?.split(",").map(Number); if (cq && (cq.length !== 11 || cq.some((x) => !(x > 0)))) throw new Error(`--contact-q는 0보다 큰 수 열한 개: ${arg("contact-q")}`);
   const o: Partial<RunRule> = { wAim: num("w-aim"), aimKind: arg("aim-kind") as AimKind | undefined, aimCap: num("aim-cap"), aimHole: num("aim-hole"), frontHold: num("front-hold"), edgeContain: num("edge-contain"), edgeStandoff: num("edge-standoff"), edgeClasses: arg("edge-cls")?.split(",") as DefClass[] | undefined, edgeOne: argv.includes("--edge-one") || undefined,
     edgeGo: num("edge-go"), edgeFollow: argv.includes("--edge-follow") || undefined, edgeSpeed: num("edge-speed"),
     engagedSpeed: num("engaged-speed"), chaseThrough: argv.includes("--chase-through") || undefined, chaseSpeed: num("chase-speed"), // N28
@@ -74,6 +76,7 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
     contactKind: kind, brushSlow: num("brush-slow"), // N36
     pursuitSpeed: arg("pursuit-speed") ? Object.fromEntries((["front", "lb", "back"] as const).map((c, i) => [c, +arg("pursuit-speed")!.split(",")[i]])) as Record<DefClass, number> : undefined,
     lbHold: num("lb-hold"), lbHoldQ: arg("lb-hold-q")?.split(",").map(Number), lbGap: num("lb-gap"), lbGo: num("lb-go"), // N38
+    contactQ: cq, // N50
     edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
   return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
@@ -91,7 +94,7 @@ export const DEFAULT_RUN_RULE: RunRule = {
 export const NO_EDGE: Partial<RunRule> = { edgeStandoff: undefined, edgeOne: undefined, edgeGo: undefined };
 
 export interface Mover { pos: Vec; vel: Vec; lim: MotionLimits }
-export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; brushed?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number; lbDepth?: number;
+export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; brushed?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number; lbDepth?: number; reach?: number;
   why?: SlowBy } // why: 진단용 (N28). 마지막 걸음에서 속도가 무엇에 걸렸는가. 엔진은 읽지 않는다
 /** N28: 수비수의 속도를 정한 것. read 읽는 중, engaged 블로커와 붙음, hold 버팀(N24 D, N27 K1), accel 목표 속도에 못 미침, lead와 near 목표 속도가 4 × 남은 거리에 걸림(볼캐리어까지의 거리로는 상한에 닿으면 lead), cap 상한. */
 export type SlowBy = "read" | "engaged" | "hold" | "accel" | "lead" | "near" | "cap";
@@ -175,7 +178,8 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   if (d.snapY === undefined) d.snapY = d.pos.y; // 처음 부를 때의 자리가 스냅의 자리다 (N24의 거는 조건 (가)에만 쓴다)
   let near = Infinity, nb = -1;
   blockers.forEach((b, i) => { const s = dist(b, d.pos); if (s < near) { near = s; nb = i; } });
-  d.engaged = !d.free && near < (d.engaged ? 1.5 * rule.contact : rule.contact);
+  const reach = d.reach ?? rule.contact; // N50: 수비수마다 뽑은 붙는 거리
+  d.engaged = !d.free && near < (d.engaged ? 1.5 * reach : reach);
   if (d.engaged) {
     d.engagedTime = (d.engagedTime ?? 0) + dt * shedPace;
     if (d.shedAfter !== undefined && d.engagedTime >= d.shedAfter) { d.free = true; d.engaged = false; }
@@ -498,6 +502,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
     shedAfter: random && rule.shedRate > 0 ? -Math.log(1 - random()) / rule.shedRate : undefined }));
   if (rule.edgeOne) { const e = lineEdges(inp.planFrom?.blockers ?? inp.blockers.map((b) => b.pos), inp.planFrom?.defenders ?? inp.defenders.map((d) => d.pos)); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, random ? random() : 0.5); } } // N25, N26 S
   if (rule.lbHoldQ) for (const d of ds) if (d.cls === "lb") d.lbDepth = quantileDraw(rule.lbHoldQ, random ? random() : 0.5); // N38 Q
+  if (rule.contactQ && random) for (const d of ds) d.reach = quantileDraw(rule.contactQ, random()); // N50 B
   const sr = inp.schemeRule ?? DEFAULT_SCHEME_RULE;
   const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: inp.planFrom?.blockers[i] ?? b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d, i) => ({ pos: inp.planFrom?.defenders[i] ?? d.pos, cls: d.cls })), sr, undefined, inp.leave);
   if (inp.planTargets) plan.forEach((st, i) => { st.target = inp.planTargets![i]; st.reserved = undefined; });

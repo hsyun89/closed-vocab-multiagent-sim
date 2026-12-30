@@ -160,6 +160,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   // 읽기와 패스
   // QB가 보는 예상 거리의 오차 (readNoise). 리시버마다 플레이 동안 같은 값이고, 난수의 줄기를 따로 쓴다
   const misread = new Map<string, number>();
+  const passed = new Set<string>(); // runSkip으로 지나친 리시버
   if (qbRule.readNoise && opt.seed !== undefined) { const u = rng((opt.seed ^ 0x9e3779b9) >>> 0); for (const slot of task.progression) misread.set(slot, qbRule.readNoise * Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u())); }
   const reads: { t: number; looking: string }[] = [];
   let pass: PassOutcome | undefined;
@@ -177,7 +178,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
       return { separation: s, depth: to && to.aim.y - opt.setup.losY, runUp: to?.runUp, man: to?.man, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
     };
     if (!pass && !sack) {
-      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule);
+      let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule, passed);
       // 압박을 받으면 읽기를 멈추고, pressureRelease 뒤에 그때 가장 열린 리시버에게 던진다
       if (!dec.throwTo && pressureTime !== undefined && t >= pressureTime + qbRule.pressureRelease - 1e-9) {
         const best = task.progression.map((slot) => ({ slot, ...view(slot, i) })).sort((a, b) => (qbRule.pOpen === undefined ? b.separation - a.separation : b.pComplete! - a.pComplete!))[0];

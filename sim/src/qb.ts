@@ -38,6 +38,8 @@ export interface QbRule {
   manDeep?: number;
   /** RUN_UP[1]야드 너머에서도 지역 수비 사이로 달려 올라가는 리시버에게는 열렸다고 보는 거리에 이만큼 더한다(야드. N48의 F) */
   runFar?: number;
+  /** true면 거리는 충분한데 runNeed 때문에만 막힌 리시버를 기다리지 않고 바로 지나쳐 다음 리시버로 간다. 지나친 리시버로는 돌아오지 않는다 (N49의 W) */
+  runSkip?: boolean;
   pressureRelease: number; // 압박을 느낀 뒤 공을 던지기까지 걸리는 시간(초). sackRadius와 함께, 색 비율이 실제와 비슷해지도록 고른 값
 }
 
@@ -139,14 +141,18 @@ export interface ReadDecision { throwTo?: string; looking: string; reason: "open
 /**
  * 읽기 순서 판단. setTime(드롭백을 마친 시각)부터 순서대로 본다.
  * 한 리시버를 보는 시간은, 그 리시버에게 던질 수 있게 된 시각(readyTime)부터 readDwell이다. 아직 꺾지 않은 리시버는 꺾을 때까지 기다린다.
+ * passed는 runSkip으로 지나친 리시버들이다 (부르는 쪽이 플레이마다 하나를 두고 넘긴다).
  * 보고 있는 리시버가 열렸으면 던진다. 마지막 리시버까지 열리지 않으면, 그 시간이 끝날 때 가장 열린 리시버에게 던진다.
  */
-export function decideRead(t: number, setTime: number, progression: string[], views: ReadView[], rule: QbRule = DEFAULT_QB_RULE): ReadDecision {
+export function decideRead(t: number, setTime: number, progression: string[], views: ReadView[], rule: QbRule = DEFAULT_QB_RULE, passed: Set<string> = new Set()): ReadDecision {
   if (t < setTime) return { looking: progression[0], reason: "waiting" };
   const byP = rule.pOpen !== undefined, isOpen = (v: ReadView) => (byP ? (v.pComplete ?? 0) >= rule.pOpen! : v.separation >= Math.max(v.man && manEase(rule, v.depth) ? 0 : -Infinity, openNeed(rule, v.depth) + (v.runUp ? runExtra(rule, v.depth) : 0) - (v.man ? manEase(rule, v.depth) : 0)));
+  const held = (v: ReadView) => !!rule.runSkip && !byP && !!v.runUp && (v.depth ?? 0) < RUN_UP[1] && !isOpen(v) && isOpen({ ...v, runUp: false });
   let start = setTime;
   for (const slot of progression) {
     const view = views.find((v) => v.slot === slot), from = Math.max(start, view?.readyTime ?? 0), end = from + rule.readDwell;
+    if (view && t >= from - 1e-9 && t < end - 1e-9 && held(view)) passed.add(slot);
+    if (passed.has(slot)) { start = from; continue; }
     if (t < end - 1e-9) {
       if (view && t >= from - 1e-9 && isOpen(view)) return { throwTo: slot, looking: slot, reason: "open" };
       return { looking: slot, reason: "waiting" };

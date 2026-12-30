@@ -28,11 +28,14 @@ test("이름 k@{}는 지금의 기본값과 같은 엔진이다", () => {
   for (const d of ["defense_cover2", "defense_cover3"]) for (let s = 1; s <= 5; s++) assert.deepEqual(B.passPlay(ex("smash"), ex(d), ctx, s), A.passPlay(ex("smash"), ex(d), ctx, s));
 });
 test("runSkip: runNeed 때문에만 막힌 리시버는 지나치고 돌아오지 않는다. 덜 열린 리시버는 기다린다", () => {
-  const R = { ...DEFAULT_QB_RULE, runSkip: true }, v = (separation: number, depth: number) => [{ slot: "X", separation, depth, readyTime: 0, runUp: true }, { slot: "Y", separation: 0.2, depth: 5, readyTime: 0 }], passed = new Set<string>();
+  const R = { ...DEFAULT_QB_RULE, runSkip: true }, v = (separation: number, depth: number) => [{ slot: "X", separation, depth, readyTime: 0, runUp: true }, { slot: "Y", separation: 0.2, depth: 5, readyTime: 0 }], passed = new Map<string, number>();
   assert.equal(decideRead(1.1, 1, ["X", "Y"], v(4, 15), DEFAULT_QB_RULE).looking, "X");
   assert.equal(decideRead(1.1, 1, ["X", "Y"], v(4, 15), R, passed).looking, "Y"); assert.ok(passed.has("X"));
   assert.equal(decideRead(1.2, 1, ["X", "Y"], v(4, 21), R, passed).looking, "Y"); assert.equal(decideRead(1.2, 1, ["X", "Y"], v(4, 21), R).throwTo, "X");
   assert.equal(decideRead(1.1, 1, ["X", "Y"], v(0.3, 15), R).looking, "X");
+  // 늦게 지나쳐도 다음 리시버를 readDwell만큼 보고, 마지막에도 지나친 리시버로 돌아오지 않는다
+  const late = new Map<string, number>(); decideRead(1.4, 1, ["X", "Y"], v(4, 15), R, late);
+  assert.equal(decideRead(1.8, 1, ["X", "Y"], v(4, 15), R, late).reason, "waiting"); assert.equal(decideRead(1.95, 1, ["X", "Y"], v(4, 21), R, late).throwTo, "Y");
 });
 test("이름 v는 N49의 값을 k@로 얹은 것과 같고, 기본값과는 다르다", () => {
   const ctx = { setup: { ballX: 160 / 6, losY: 30 }, limits }, A = engineOf("v"), B = engineOf(`k@${JSON.stringify(V_PASS)}`), K = engineOf("default"); let other = 0;

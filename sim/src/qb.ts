@@ -132,6 +132,8 @@ export const openNeed = (rule: QbRule, depth = 0) => (rule.openDeep === undefine
 /** readyTime: 이 시각 전에는 그 리시버에게 던지지 않는다 (꺾은 뒤 releaseAfterBreak). 꺾임이 없는 루트는 0. */
 /** pComplete: QB가 예상하는 성공률 (rule.pOpen이 있을 때 separation 대신 쓴다) */
 export interface ReadView { slot: string; separation: number; /** 도착점의 깊이 (openDeep이 있을 때 쓴다) */ depth?: number; readyTime?: number; pComplete?: number; /** 지역 수비 사이로 달려 올라가는 리시버 (runNeed) */ runUp?: boolean; /** 도착점에서 가장 가까운 수비수가 대인 수비를 맡음 (manNeed) */ man?: boolean }
+/** 지나친 리시버를 뺀 것. 모두 지나쳤으면 모두 */
+export const unpassed = <T extends { slot: string }>(views: T[], passed: Map<string, number>): T[] => { const v = views.filter((x) => !passed.has(x.slot)); return v.length ? v : [...views]; };
 /** 대인 수비수가 가장 가까울 때 문턱에서 빼는 양 */
 export const manEase = (rule: QbRule, depth = 0) => { const a = rule.manNeed ?? 0; return rule.manDeep === undefined ? a : a + (rule.manDeep - a) * Math.min(1, Math.max(0, (depth - OPEN_DEPTHS[0]) / (OPEN_DEPTHS[1] - OPEN_DEPTHS[0]))); };
 /** 지역 수비 사이로 달려 올라가는 리시버에게 더하는 양 */
@@ -141,24 +143,24 @@ export interface ReadDecision { throwTo?: string; looking: string; reason: "open
 /**
  * 읽기 순서 판단. setTime(드롭백을 마친 시각)부터 순서대로 본다.
  * 한 리시버를 보는 시간은, 그 리시버에게 던질 수 있게 된 시각(readyTime)부터 readDwell이다. 아직 꺾지 않은 리시버는 꺾을 때까지 기다린다.
- * passed는 runSkip으로 지나친 리시버들이다 (부르는 쪽이 플레이마다 하나를 두고 넘긴다).
+ * passed는 runSkip으로 지나친 리시버들과 그 시각이다 (부르는 쪽이 플레이마다 하나를 두고 넘긴다).
  * 보고 있는 리시버가 열렸으면 던진다. 마지막 리시버까지 열리지 않으면, 그 시간이 끝날 때 가장 열린 리시버에게 던진다.
  */
-export function decideRead(t: number, setTime: number, progression: string[], views: ReadView[], rule: QbRule = DEFAULT_QB_RULE, passed: Set<string> = new Set()): ReadDecision {
+export function decideRead(t: number, setTime: number, progression: string[], views: ReadView[], rule: QbRule = DEFAULT_QB_RULE, passed: Map<string, number> = new Map()): ReadDecision {
   if (t < setTime) return { looking: progression[0], reason: "waiting" };
   const byP = rule.pOpen !== undefined, isOpen = (v: ReadView) => (byP ? (v.pComplete ?? 0) >= rule.pOpen! : v.separation >= Math.max(v.man && manEase(rule, v.depth) ? 0 : -Infinity, openNeed(rule, v.depth) + (v.runUp ? runExtra(rule, v.depth) : 0) - (v.man ? manEase(rule, v.depth) : 0)));
   const held = (v: ReadView) => !!rule.runSkip && !byP && !!v.runUp && (v.depth ?? 0) < RUN_UP[1] && !isOpen(v) && isOpen({ ...v, runUp: false });
   let start = setTime;
   for (const slot of progression) {
     const view = views.find((v) => v.slot === slot), from = Math.max(start, view?.readyTime ?? 0), end = from + rule.readDwell;
-    if (view && t >= from - 1e-9 && t < end - 1e-9 && held(view)) passed.add(slot);
-    if (passed.has(slot)) { start = from; continue; }
+    if (view && t >= from - 1e-9 && t < end - 1e-9 && !passed.has(slot) && held(view)) passed.set(slot, t);
+    if (passed.has(slot)) { start = Math.max(from, passed.get(slot)!); continue; } // 다음 리시버의 시간은 지나친 때부터 센다
     if (t < end - 1e-9) {
       if (view && t >= from - 1e-9 && isOpen(view)) return { throwTo: slot, looking: slot, reason: "open" };
       return { looking: slot, reason: "waiting" };
     }
     start = end;
   }
-  const best = [...views].filter((v) => progression.includes(v.slot)).sort((a, b) => (byP ? (b.pComplete ?? 0) - (a.pComplete ?? 0) : b.separation - a.separation))[0];
+  const best = unpassed(views.filter((v) => progression.includes(v.slot)), passed).sort((a, b) => (byP ? (b.pComplete ?? 0) - (a.pComplete ?? 0) : b.separation - a.separation))[0];
   return { throwTo: best.slot, looking: best.slot, reason: "last_read" };
 }

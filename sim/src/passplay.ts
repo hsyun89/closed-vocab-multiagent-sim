@@ -7,7 +7,7 @@ import { DEFAULT_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zo
 import { breakOnBall, DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
 import { stepTowardVelocity } from "./coverage.ts";
 import { resolveDefense } from "./defense.ts";
-import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, RUN_UP, type DropKind, type QbRule } from "./qb.ts";
+import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, RUN_UP, unpassed, type DropKind, type QbRule } from "./qb.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type Blocker, type RushClass, type RushRule, type Rusher } from "./protection.ts";
 import { DEFAULT_AFTER_CATCH, simulateAfterCatch, type AfterCatchOutcome, type AfterCatchRule, type Body } from "./aftercatch.ts";
 import type { DefClass } from "./run.ts";
@@ -160,7 +160,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   // 읽기와 패스
   // QB가 보는 예상 거리의 오차 (readNoise). 리시버마다 플레이 동안 같은 값이고, 난수의 줄기를 따로 쓴다
   const misread = new Map<string, number>();
-  const passed = new Set<string>(); // runSkip으로 지나친 리시버
+  const passed = new Map<string, number>(); // runSkip으로 지나친 리시버
   if (qbRule.readNoise && opt.seed !== undefined) { const u = rng((opt.seed ^ 0x9e3779b9) >>> 0); for (const slot of task.progression) misread.set(slot, qbRule.readNoise * Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u())); }
   const reads: { t: number; looking: string }[] = [];
   let pass: PassOutcome | undefined;
@@ -181,7 +181,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
       let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule, passed);
       // 압박을 받으면 읽기를 멈추고, pressureRelease 뒤에 그때 가장 열린 리시버에게 던진다
       if (!dec.throwTo && pressureTime !== undefined && t >= pressureTime + qbRule.pressureRelease - 1e-9) {
-        const best = task.progression.map((slot) => ({ slot, ...view(slot, i) })).sort((a, b) => (qbRule.pOpen === undefined ? b.separation - a.separation : b.pComplete! - a.pComplete!))[0];
+        const best = unpassed(task.progression.map((slot) => ({ slot, ...view(slot, i) })), passed).sort((a, b) => (qbRule.pOpen === undefined ? b.separation - a.separation : b.pComplete! - a.pComplete!))[0];
         dec = { throwTo: best.slot, looking: best.slot, reason: "pressure" as never };
       }
       if (t >= setTime && (reads.length === 0 || reads[reads.length - 1].looking !== dec.looking)) reads.push({ t, looking: dec.looking });

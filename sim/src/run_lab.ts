@@ -74,6 +74,7 @@ export function simDefenders(pl: LabPlay, rule: RunRule, to = pl.stop, tap?: (k:
   const ds: RunDefender[] = pl.def.map((d) => ({ pos: { ...d.p[0] }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls }));
   if (rule.edgeOne) { const e = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, edgeU(pl.s.g, pl.s.p, j)); } } // N25, N26 S
   if (rule.lbHoldQ) ds.forEach((d, j) => { if (d.cls === "lb") d.lbDepth = quantileDraw(rule.lbHoldQ!, edgeU(pl.s.g, pl.s.p, j)); }); // N38 Q
+  if (rule.contactQ) ds.forEach((d, j) => { d.reach = quantileDraw(rule.contactQ!, edgeU(pl.s.g, pl.s.p, j + 100)); }); // N50 B
   const out = ds.map((d) => [{ ...d.pos }]);
   for (let k = 0; k < to; k++) {
     for (let j = 0; j < SUB; j++) {

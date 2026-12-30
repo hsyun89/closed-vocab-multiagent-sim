@@ -3,9 +3,11 @@
 //        + 도착점의 네 칸의 몫의 차의 평균 ÷ 5%p + 던지는 시각의 분위수 다섯의 차의 평균 ÷ 0.3초. 같은 플레이의 실제와 견준다.
 // 사용법: node src/qbsight_fit.ts --part=0/3        격자의 3분의 1 (플레이의 4분의 1, 시드 하나). N44의 격자는 --grid=n44 --scatter=<값>
 //         node src/qbsight_fit.ts --scatter-fit      reactScatter를 부품에서 정한다 (N44)
+//         node src/qbsight_fit.ts --l2=<pass_judge.ts의 결과 파일들, 쉼표로>   L과, 지역과 대인에서 따로 내어 평균한 L2 (N46)
 //         node src/qbsight_fit.ts --full="r;e1:1.5,1.5"   고른 것을 모두와 시드 1~4로
+import { readFileSync } from "node:fs";
 import { breakOnBall, DEFAULT_BALL_RULE } from "./ballreact.ts";
-import { check, judge, loadDropbacks, LOS, type PassCase, type Run } from "./pass_check.ts";
+import { check, judge, loadDropbacks, LOS, type PassCase, type PlayRow, type Run } from "./pass_check.ts";
 import { engineOf } from "./passengine.ts";
 import { rng } from "./protection.ts";
 import { limits, mean, quantile } from "./realroutes.ts";
@@ -36,7 +38,15 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/qbsight_fit.ts")) {
   const all = loadDropbacks("arrive", `data/derived/${file}.json`).cases, times = (r: Pick<Run, "real" | "sim">) => [r.real, r.sim.flat()].map((v) => v.filter((x) => !x.sack).map((x) => x.endFrame / 10));
   const one = (cases: PassCase[], name: string, seeds: number[]) => { const r = check(cases, seeds, "break", engineOf(name)), [a, b] = times(r); return { r, l: sightLoss(realAims(cases), simAims(r), a, b) }; };
   const text = (l: ReturnType<typeof sightLoss>) => `거리 ${l.sep.toFixed(2)} 몫 ${(100 * l.share).toFixed(1)}%p 시각 ${l.time.toFixed(2)}`;
-  if (process.argv.includes("--scatter-fit")) {
+  if (arg("l2")) {
+    const by = new Map(all.map((c) => [`${c.real.g}-${c.real.p}`, c])), pct = (x: number) => (100 * x).toFixed(1);
+    const out = arg("l2")!.split(",").map((f) => {
+      const run = JSON.parse(readFileSync(f, "utf8")) as { name: string; real: PlayRow[]; sim: PlayRow[][]; plays: { g: number; p: number; type: string }[] };
+      const part = (t?: string) => { const idx = run.plays.flatMap((p, i) => (!t || p.type === t ? [i] : [])), cut = { real: idx.map((i) => run.real[i]), sim: idx.map((i) => run.sim[i]) }, [a, b] = times(cut), cs = idx.map((i) => by.get(`${run.plays[i].g}-${run.plays[i].p}`)!), R = realAims(cs), S = simAims(cut), band = (v: typeof R) => inCut(v, CUTS[2]);
+        return { l: sightLoss(R, S, a, b), done: [mean(cut.real.filter((x) => !x.sack).map((x) => +(x.result === "C"))), mean(cut.sim.flat().filter((x) => !x.sack).map((x) => +(x.result === "C")))], yards: [mean(cut.real.map((x) => x.yards)), mean(cut.sim.flat().map((x) => x.yards))], share: [band(R).length / R.length, band(S).length / S.length], mid: [mean(band(R).map((x) => +x.ok)), mean(band(S).map((x) => +x.ok))], sack: [mean(cut.real.map((x) => +x.sack)), mean(cut.sim.flat().map((x) => +x.sack))] }; };
+      return { name: run.name, all: part(), zone: part("Zone"), man: part("Man") }; }).map((o) => ({ ...o, L2: (o.zone.l.L + o.man.l.L) / 2 })).sort((a, b) => a.L2 - b.L2);
+    for (const o of out) { console.log(`L2 ${o.L2.toFixed(3)}  L ${o.all.l.L.toFixed(3)}  ${o.name}`); for (const [n, x] of [["모두", o.all], ["지역", o.zone], ["대인", o.man]] as const) console.log(`    ${n} ${x.l.L.toFixed(3)} (${text(x.l)})  성공률 ${pct(x.done[1])} (${pct(x.done[0])})  야드 ${x.yards[1].toFixed(2)} (${x.yards[0].toFixed(2)})  10~20: 몫 ${pct(x.share[1])} (${pct(x.share[0])}) 성공률 ${pct(x.mid[1])} (${pct(x.mid[0])})  색 ${pct(x.sack[1])} (${pct(x.sack[0])})`); }
+  } else if (process.argv.includes("--scatter-fit")) {
     // reactScatter를 부품에서 정한다 (N44): 실제의 던지는 순간에서 이어, 타깃의 도착 때의 거리가 빗나감 없는 계산과 얼마나 다른가
     const rows = all.flatMap((c, i) => { const d = c.real, T = d.throw, A = d.arrive, rec = d.target == null ? undefined : c.who.get(`O${d.offense.findIndex((p) => p.id === d.target) + 1}`)?.path; if (d.res === "S" || A == null || A <= T || !rec?.[A]) return [];
       const aim = rec[A], cov = [...c.who].filter(([, w]) => (w.group === "man" || w.group === "zone") && w.path[A]).map(([s, w]) => ({ path: w.path, lim: limits[POSITION_GROUP[d.defense[+s.slice(1) - 1].pos]] }));

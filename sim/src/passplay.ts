@@ -7,7 +7,7 @@ import { DEFAULT_ZONE_RULE, playZoneTeam, ZONE_ROLES, type ZoneRule } from "./zo
 import { breakOnBall, DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
 import { stepTowardVelocity } from "./coverage.ts";
 import { resolveDefense } from "./defense.ts";
-import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, type DropKind, type QbRule } from "./qb.ts";
+import { breakTime, interceptionProbability, completionProbability, decideRead, DEFAULT_QB_RULE, airTime, RUN_UP, type DropKind, type QbRule } from "./qb.ts";
 import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type Blocker, type RushClass, type RushRule, type Rusher } from "./protection.ts";
 import { DEFAULT_AFTER_CATCH, simulateAfterCatch, type AfterCatchOutcome, type AfterCatchRule, type Body } from "./aftercatch.ts";
 import type { DefClass } from "./run.ts";
@@ -108,7 +108,9 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
       return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, aim, j - i, opt.limits[POSITION_GROUP[d.position]], ballRule, (k) => d.frames[Math.min(n - 1, i + k)].pos);
     });
     const guess = qbRule.foresee === "drift" ? defenders.map((d) => { const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos; return { x: p.x + (p.x - q.x) * (j - i), y: p.y + (p.y - q.y) * (j - i) }; }) : paths.map((p) => p[p.length - 1]);
-    return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...guess.map((p) => dist(p, aim))) };
+    const far = guess.map((p) => dist(p, aim)), near = far.indexOf(Math.min(...far)); // defenders는 대인 수비수가 먼저, 그다음이 지역 수비수
+    const runUp = near >= D.man.length && (aim.y - rec[j - 1].pos.y) / DT > RUN_UP[0] && aim.y - opt.setup.losY < RUN_UP[1];
+    return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...far), runUp };
   };
   /** 수비수의 반응이 QB가 내다본 것과 다르게 되는 몫 (reactScatter). 난수의 줄기를 따로 쓴다 */
   const scatter = (foreseen: Vec[][], aim: Vec, i: number, j: number): Vec[][] => {
@@ -166,11 +168,11 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     if (!pass && !sack && near.d < rushRule.pressureRadius && pressureTime === undefined) pressureTime = t;
     if (!pass && !sack && near.d < rushRule.sackRadius) sack = { t, by: near.slot };
     /** 지금 던진다면 QB가 예상하는 거리와 성공률. 도착점이 경기장 밖이면 열리지 않은 것(-1, 0)이다 */
-    const view = (slot: string, k: number): { separation: number; pComplete?: number; depth?: number } => {
+    const view = (slot: string, k: number): { separation: number; pComplete?: number; depth?: number; runUp?: boolean } => {
       const to = qbRule.anticipate || qbRule.fieldCheck || qbRule.pOpen !== undefined ? project(slot, k) : undefined;
       if (to?.out) return { separation: -1, pComplete: 0 };
       const s = (qbRule.anticipate ? to!.separation : separation(slot, k)) + (misread.get(slot) ?? 0);
-      return { separation: s, depth: to && to.aim.y - opt.setup.losY, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
+      return { separation: s, depth: to && to.aim.y - opt.setup.losY, runUp: to?.runUp, pComplete: qbRule.pOpen === undefined ? undefined : completionProbability(Math.max(0, s), qbRule, dist(qb.frames[k].pos, to!.aim)) };
     };
     if (!pass && !sack) {
       let dec = decideRead(t, setTime, task.progression, task.progression.map((slot) => ({ slot, ...view(slot, i), readyTime: readyTime.get(slot) })), qbRule);

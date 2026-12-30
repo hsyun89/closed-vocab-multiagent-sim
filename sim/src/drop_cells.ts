@@ -1,18 +1,20 @@
-// 드롭의 종류와 핫 리드를 짜 보지 않은 조합에서 (연구 그래프의 N54의 K1~K5). 문턱은 docs/nodes/N54.md에 돌리기 전에 적었다.
+// 드롭의 종류와 핫 리드를 짜 보지 않은 조합에서 (연구 그래프의 N54의 K1~K6). 문턱은 docs/nodes/N54.md에 돌리기 전에 적었다.
 // 사용법: node src/drop_cells.ts [--n=200] [--only=K1,K4] [--seed-base=7919]
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import type { PassTask, Play, Task } from "./types.ts";
 import type { PassPlayResult } from "./passplay.ts";
 import { edit, mirrorPlay } from "./intent.ts";
-import { DEFAULT_ENGINE } from "./engine.ts";
+import { DEFAULT_ENGINE, ruleEngine } from "./engine.ts";
+import { DROP_KINDS } from "./dropkinds.ts";
 import { loadLimits } from "./sim.ts";
 import { loadPlay } from "./validate.ts";
 
 const root = new URL("../../", import.meta.url), file = (r: string) => fileURLToPath(new URL(r, root)), arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const CTX = { setup: { ballX: 160 / 6, losY: 30 }, limits: loadLimits(file("params/l0_kinematics.json")) }, N = +(arg("n") ?? 200), BASE = +(arg("seed-base") ?? 7919), ONLY = arg("only")?.split(",");
 const ex = (n: string) => loadPlay(file(`examples/${n}.json`)), O = { Smash: ex("smash"), Curl: ex("curl_flat"), Slant: ex("slant_flat"), Verts: ex("four_verticals") }, D = { C2: ex("defense_cover2"), C3: ex("defense_cover3"), C1: ex("defense_man_free") };
-const run = (o: Play, d: Play): PassPlayResult[] => Array.from({ length: N }, (_, k) => DEFAULT_ENGINE.passPlay(o, d, CTX, BASE + k));
+const ROLL = ruleEngine({ dropKinds: DROP_KINDS }); // 롤아웃은 기본에서 꺼져 있어 켜고 잰다 (K1, K2)
+const run = (o: Play, d: Play): PassPlayResult[] => Array.from({ length: N }, (_, k) => (qb(o).drop.startsWith("rollout") ? ROLL : DEFAULT_ENGINE).passPlay(o, d, CTX, BASE + k));
 const qb = (p: Play) => p.assignments.find((a) => a.task.kind === "pass")!.task as PassTask, withQb = (p: Play, f: (t: PassTask) => void) => edit(p, (q) => f(qb(q)));
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, med = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)], thrown = (r: PassPlayResult[]) => r.filter((x) => x.pass), share = <T>(a: T[], f: (x: T) => boolean) => (a.length ? a.filter(f).length / a.length : 0);
 const group = (id: string, title: string, f: () => [string, boolean, string][]) => { if (ONLY && !ONLY.includes(id)) return; const r = f(); console.log(`\n${id} ${title}: ${r.filter((x) => x[1]).length} / ${r.length}`); for (const [n, ok, m] of r) console.log(`  ${ok ? "통과" : "실패"} ${n.padEnd(26)} ${m}`); };

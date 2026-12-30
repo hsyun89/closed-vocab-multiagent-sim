@@ -3,7 +3,7 @@
 출처: data/bdb2023 (2021 시즌 1~8주 패스 플레이, 22명과 공의 궤적, PFF의 역할, 커버리지, 플레이 액션 표시).
 나눔: 경기 번호를 차례로 세워 짝수 번째는 맞추는 절반(fit), 홀수 번째는 남긴 절반(held).
 좌표: depth는 스크리미지 라인에서(쿼터백은 뒤로 +, 수비수는 수비 쪽 +), 옆은 스냅 때 자리에서 (왼쪽 롤아웃은 뒤집어 부른 쪽이 +).
-사용법: python analysis/drop_kinds.py [자료 폴더의 부모, 기본 .] [--half=fit|held] [--out=파일]
+사용법: python analysis/drop_kinds.py [자료 폴더의 부모, 기본 .] [--half=fit|held|all] [--out=파일]
 """
 import json, sys
 import numpy as np
@@ -17,7 +17,7 @@ plays = pc.read_csv(f"{SRC}/plays.csv", convert_options=opts)
 keys = ["gameId", "playId", "offenseFormation", "dropBackType", "pff_playAction", "pff_passCoverage", "pff_passCoverageType"]
 P = {(r[0], r[1]): r[2:] for r in zip(*(plays[k].to_pylist() for k in keys))}
 games = sorted({g for g, _ in P})
-mine = {g for i, g in enumerate(games) if (i % 2 == 0) == (HALF == "fit")}
+mine = {g for i, g in enumerate(games) if HALF == "all" or (i % 2 == 0) == (HALF == "fit")}
 pff = pc.read_csv(f"{SRC}/pffScoutingData.csv", convert_options=opts)
 role = {}
 for g, p, n, r in zip(*(pff[k].to_pylist() for k in ["gameId", "playId", "nflId", "pff_role"])):

@@ -553,7 +553,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   if (inp.planFrom) plan.forEach((st, i) => { st.home = { ...bs[i].pos }; });
   const out: RunOutcome = { carrier: [{ ...c.pos }], blockers: bs.map((b) => [{ ...b.pos }]), defenders: ds.map((d) => [{ ...d.pos }]), endTime: duration, gain: 0, ended: "time" };
   const kind = rule.contactKind ?? "any", narrow = kind !== "any", claimed = plan.map((_, i) => { const by = claimedBy(plan, i); return inp.leave === undefined && !inp.ghosts ? by : (q: number) => q === inp.leave || !!inp.ghosts?.includes(q) || by(q); });
-  let touching = 0, touched = 0, policyDir: Vec | undefined, aim = inp.aim, aimSide = 0;
+  let touching = 0, touched = 0, policyDir: Vec | undefined, aim = inp.aim, aimSide = 0, loose: RunRule | undefined;
   const finish = (t: number, how: RunOutcome["ended"]) => { out.endTime = +t.toFixed(2); out.ended = how; out.gain = c.pos.y; return out; };
   for (let k = 1; k <= Math.round(duration / 0.1); k++) {
     if (inp.planSchedule) inp.planSchedule[Math.min(k - 1, inp.planSchedule.length - 1)].forEach((q, i) => { if (q >= 0) { plan[i].target = q; plan[i].reserved = undefined; } });
@@ -564,11 +564,11 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
         c.vel = { x: (b.x - a.x) / 0.1, y: (b.y - a.y) / 0.1 }; c.pos = p;
       } else {
         if (k === hand + 1 && j === 0 && rule.lane && inp.lane?.cutback && aim) { // N56
-          if (rule.lane.kind === "off") aim = undefined; else if (rule.lane.kind === "inside") aimSide = inp.lane.dir;
+          if (rule.lane.kind === "off") aim = undefined; else if (rule.lane.kind === "inside") { aimSide = inp.lane.dir; if (rule.lane.turn !== undefined) loose = { ...rule, wInertia: rule.wInertia * rule.lane.turn }; } // N57: 겨냥점의 깊이에 닿기 전까지만
           else { aim = { x: pickLane(c, ds, bs.map((b) => b.pos), aim.x, inp.lane, rule.lane.w, inp.xMin, inp.xMax), y: aim.y }; out.laneX = aim.x; }
         }
         if (inp.carrierPolicy && j === 0) policyDir = turned(c, inp.carrierPolicy(c, ds, bs.map((b) => b.pos), inp.xMin ?? -Infinity, inp.xMax ?? Infinity));
-        stepCarrier(c, ds, rule, dt, inp.xMin, inp.xMax, touching > 0 ? rule.contactDrag : 1, policyDir, aim, aimSide);
+        stepCarrier(c, ds, loose && aim && c.pos.y < aim.y ? loose : rule, dt, inp.xMin, inp.xMax, touching > 0 ? rule.contactDrag : 1, policyDir, aim, aimSide);
       }
       const bpos = bs.map((b) => b.pos);
       const bvel = bs.map((b) => b.vel);

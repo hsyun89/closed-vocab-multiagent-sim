@@ -14,7 +14,7 @@ import { edit } from "../src/intent.ts";
 const file = (r: string) => fileURLToPath(new URL(`../../${r}`, import.meta.url)), limits = loadLimits(file("params/l0_kinematics.json"));
 const iz = loadPlay(file("examples/inside_zone.json")), pw = loadPlay(file("examples/power.json")), c3 = loadPlay(file("examples/defense_cover3.json"));
 const input = (o: typeof iz, seed: number | undefined = 1) => runInputOf(o, c3, { setup: { ballX: 160 / 6, losY: 30 }, limits, seed, duration: 10 }).input;
-const W = { in: -0.2, out: -0.2, back: -0.5 }, KINDS: LaneRule[] = [{ kind: "off" }, { kind: "inside" }, { kind: "pick", w: W }], on = (lane?: LaneRule): RunRule => ({ ...DEFAULT_RUN_RULE, lane });
+const W = { in: -0.2, out: -0.2, back: -0.5 }, KINDS: LaneRule[] = [{ kind: "off" }, { kind: "inside" }, { kind: "inside", turn: 0.5 }, { kind: "pick", w: W }], on = (lane?: LaneRule): RunRule => ({ ...DEFAULT_RUN_RULE, lane });
 
 test("기본값은 꺼져 있고, 컷백을 허용하지 않은 작전은 켜도 비트까지 같다", () => {
   assert.equal(DEFAULT_RUN_RULE.lane, undefined); assert.equal(input(iz).lane!.cutback, true); assert.equal(input(pw).lane!.cutback, false);
@@ -36,7 +36,9 @@ test("맞추기는 심어 둔 무게를 되찾는다", () => {
   const r = rng(3), w = { in: -0.3, out: -0.15, back: -0.8, ball: -0.2 }, rows = Array.from({ length: 4000 }, () => { const t = laneTerms({ pos: { x: 4 * r() - 2, y: -4 }, vel: { x: 6 * r() - 3, y: 4 } }, [], [], 2 + 4 * r(), { dir: 1, ballX: 0, cutback: true }), p = laneProbs(t, w); let u = r(), y = 0; while (y < LANES.length - 1 && (u -= p[y]) > 0) y++; return { y, t: [t] }; });
   const got = fitLane(rows, ["in", "out", "back", "ball"]); for (const k of ["in", "out", "back", "ball"] as const) assert.ok(Math.abs(got[k]! - w[k]) < (k === "back" ? 0.2 : 0.06), `${k} ${got[k]}`);
 });
+test("N57: inside:1은 inside와 비트까지 같다", () => { assert.deepEqual(simulateRun(input(iz), on({ kind: "inside", turn: 1 }), 10, rng(7)), simulateRun(input(iz), on({ kind: "inside" }), 10, rng(7))); });
 test("명령줄: --lane의 세 꼴과 끄기", () => {
+  assert.deepEqual(laneArg(["--lane=inside:0.5"]), { lane: { kind: "inside", turn: 0.5 } }); assert.throws(() => laneArg(["--lane=inside:"]));
   assert.deepEqual(laneArg([]), {}); assert.deepEqual(laneArg(["--lane=off"]), { lane: { kind: "off" } }); assert.deepEqual(laneArg(["--lane=pick:1,2,3,4,5,6,7"]), { lane: { kind: "pick", w: { in: 1, out: 2, back: 3, ball: 4, free: 5, blocked: 6, mates: 7 } } });
   assert.throws(() => laneArg(["--lane=pick:1"])); assert.ok("lane" in laneArg(["--no-lane"]));
 });

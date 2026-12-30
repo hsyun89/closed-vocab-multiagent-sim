@@ -1,10 +1,11 @@
 // 여러 엔진을 같은 드롭백에서 돌려 실제와의 차를 견준다 (N41의 판정). T1, T3~T7, T9의 차를 문턱으로 나눈 값의 평균과, 야드의 차의 부트스트랩.
-// 사용법: node src/pass_judge.ts --data=<data/derived의 파일 이름들, 쉼표로> --engine=n39|q0|r|'{"readDelay":...}' [--seeds=1,2,3,4] [--fit21] [--route-to=arrive] [--step=1] --out=<저장소 밖의 파일>
+// 사용법: node src/pass_judge.ts --data=<data/derived의 파일 이름들, 쉼표로> --engine=n39|q0|r|'{"readDelay":...}' [--seeds=1,2,3,4] [--fit21] [--route-to=arrive] [--step=1] [--order=break|random|deep] --out=<저장소 밖의 파일>
 //         node src/pass_judge.ts --compare=<파일들>     위의 결과 파일을 견준다 (첫 파일이 기준선)
+//         node src/pass_judge.ts --depth=<K 꺾는 시각,K 아무렇게나,다른 엔진의 둘,...> --data=… --route-to=arrive     지역과 대인에서 깊이 던지는 몫의 차 (N48의 C)
 //         node src/pass_judge.ts --conditions=<N39의 결과,다른 결과들> --data=<그 파일을 만든 자료> --route-to=arrive     N43의 조건 (가)(나)(다)와 경기를 다시 뽑은 1,000번 (N46). --versus=<그 차례의 번호>면 N47의 (라)(마)도
 import { readFileSync, writeFileSync } from "node:fs";
 import { engineOf } from "./passengine.ts";
-import { check, judge, loadDropbacks, routeArg, type PlayRow, type Run } from "./pass_check.ts";
+import { check, judge, loadDropbacks, routeArg, type PlayRow, type ReadOrder, type Run } from "./pass_check.ts";
 import { mean } from "./realroutes.ts";
 import { rng } from "./protection.ts";
 import { CUTS, inCut, realAims, simAims } from "./qbsight_fit.ts";
@@ -45,6 +46,14 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/pass_judge.ts")) {
     const games = [...new Set(runs[0].plays.filter((p) => common.has(key(p))).map((p) => p.g))], per = runs.map((r) => { const m = new Map(games.map((g) => [g, { d: 0, n: 0 }])); r.plays.forEach((p, i) => { if (common.has(key(p))) { const o = m.get(p.g)!; o.d += mean(r.sim[i].map((x) => x.yards)) - r.real[i].yards; o.n++; } }); return m; }), u = rng(41), wins = runs.map(() => 0);
     for (let b = 0; b < 1000; b++) { const pick = games.map(() => games[Math.floor(u() * games.length)]), e = per.map((m) => { let d = 0, n = 0; for (const g of pick) { d += m.get(g)!.d; n += m.get(g)!.n; } return Math.abs(d / n); }); e.forEach((x, i) => { if (e[e.length - 1] < x) wins[i]++; }); }
     console.log(`\n부트스트랩 1,000번에서 마지막(${runs[runs.length - 1].name.slice(0, 40)})의 야드의 차가 더 작은 비율: ${runs.slice(0, -1).map((r, i) => `${r.name.slice(0, 20)}보다 ${(wins[i] / 10).toFixed(1)}%`).join(", ")}`);
+  } else if (arg("depth")) {
+    // N48의 C: |(엔진의 지역 − 대인의 20야드 너머의 몫) − (실제의 그것)|을 엔진마다 두 순서에서 평균한 것. 파일은 엔진마다 순서 둘씩 잇달아
+    const runs = arg("depth")!.split(",").map((f) => JSON.parse(readFileSync(f, "utf8")) as Saved), base = runs[0], games = [...new Set(base.plays.map((p) => p.g))], game = base.plays.map((p) => games.indexOf(p.g)), by = new Map(arg("data")!.split(",").flatMap((f) => loadDropbacks(routeArg(arg("route-to")), `data/derived/${f}.json`).cases).map((c) => [`${c.real.g}-${c.real.p}`, c]));
+    for (const r of runs) if (r.plays.length !== base.plays.length || r.plays.some((p, i) => p.g !== base.plays[i].g || p.p !== base.plays[i].p)) throw new Error("드롭백이 다르다");
+    const table = (depths: number[][]) => (["Zone", "Man"] as const).map((t) => { const n = games.map(() => 0), d = games.map(() => 0); depths.forEach((v, i) => { if (base.plays[i].type === t) for (const x of v) { n[game[i]]++; if (x >= CUTS[3][0]) d[game[i]]++; } }); return (w: number[]) => w.reduce((s, x, g) => s + x * d[g], 0) / w.reduce((s, x, g) => s + x * n[g], 0); });
+    const R = table(base.plays.map((p) => realAims([by.get(`${p.g}-${p.p}`)!]).map((a) => a.depth))), S = runs.map((r) => table(r.sim.map((v) => simAims({ sim: [v] }).map((a) => a.depth)))), diff = (k: number, w: number[]) => Math.abs(S[k][0](w) - S[k][1](w) - (R[0](w) - R[1](w))), one = games.map(() => 1), C = (e: number, w: number[]) => (diff(2 * e, w) + diff(2 * e + 1, w)) / 2;
+    const U = rng(48), picks = Array.from({ length: 1000 }, () => { const w = games.map(() => 0); games.forEach(() => w[Math.floor(U() * games.length)]++); return w; });
+    console.log(`실제 20야드 너머: 지역 ${pct(R[0](one))}, 대인 ${pct(R[1](one))}`); for (let e = 0; 2 * e + 1 < runs.length; e++) console.log(`${runs[2 * e].name}\n  지역 / 대인: ${[0, 1].map((k) => `${pct(S[2 * e + k][0](one))} / ${pct(S[2 * e + k][1](one))}`).join(", ")}  C ${pct(C(e, one))}%p${e ? `, 첫 엔진보다 작은 비율 ${pct(mean(picks.map((w) => +(C(e, w) < C(0, w)))))}%` : ""}`);
   } else if (arg("conditions")) {
     // N43의 조건: (가) 성공률과 야드의 차가 둘 다 N39의 절반보다 작다 (다시 뽑기의 90%) (나) 도착점 10~20야드의 성공률의 차 10%p 밑 (다) 일곱 검사의 평균이 N39보다 작다 (다시 뽑기의 95%)
     const runs = arg("conditions")!.split(",").map((f) => JSON.parse(readFileSync(f, "utf8")) as Saved), base = runs[0], games = [...new Set(base.plays.map((p) => p.g))], game = base.plays.map((p) => games.indexOf(p.g));
@@ -57,7 +66,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/pass_judge.ts")) {
   } else {
     const seeds = (arg("seeds") ?? "1,2,3,4").split(",").map(Number), step = +(arg("step") ?? 1), name = arg("engine")!;
     const cases = arg("data")!.split(",").flatMap((f) => { const a = loadDropbacks(routeArg(arg("route-to")), `data/derived/${f}.json`); return a.cases.filter((_, i) => !process.argv.includes("--fit21") || !a.held[i]); }).filter((_, i) => i % step === 0);
-    const r = check(cases, seeds, "break", engineOf(name));
+    const r = check(cases, seeds, (arg("order") ?? "break") as ReadOrder, engineOf(name)); // --order=random이면 읽기의 순서를 아무렇게나 (N48)
     writeFileSync(arg("out")!, JSON.stringify({ name, seeds, real: r.real, sim: r.sim, err: r.err, plays: cases.map((c) => ({ g: c.real.g, p: c.real.p, type: c.real.type, cov: c.real.cov })) } satisfies Saved));
   }
 }

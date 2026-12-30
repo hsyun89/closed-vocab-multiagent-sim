@@ -111,7 +111,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     });
     const guess = qbRule.foresee === "drift" ? defenders.map((d) => { const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos; return { x: p.x + (p.x - q.x) * (j - i), y: p.y + (p.y - q.y) * (j - i) }; }) : paths.map((p) => p[p.length - 1]);
     const far = guess.map((p) => dist(p, aim)), near = far.indexOf(Math.min(...far)); // defenders는 대인 수비수가 먼저, 그다음이 지역 수비수
-    const runUp = near >= D.man.length && (aim.y - rec[j - 1].pos.y) / DT > RUN_UP[0] && aim.y - opt.setup.losY < RUN_UP[1];
+    const runUp = near >= D.man.length && (aim.y - rec[j - 1].pos.y) / DT > RUN_UP[0];
     return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...far), runUp, man: near >= 0 && near < D.man.length };
   };
   /** 수비수의 반응이 QB가 내다본 것과 다르게 되는 몫 (reactScatter). 난수의 줄기를 따로 쓴다 */

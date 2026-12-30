@@ -7,22 +7,23 @@ import { stepTowardVelocity, type Observed } from "./coverage.ts";
 
 /** x는 공 기준 좌우(공격이 볼 때 오른쪽 +), depth는 스크리미지 라인에서 수비 쪽(야드). */
 export interface ZoneSpot { x: number; depth: number }
-export interface ZoneRole { deep: boolean; start: ZoneSpot; landmark: ZoneSpot }
+/** top: 깊은 자리의 종류. 여유(halfCushion 등)를 자리마다 따로 둘 때 쓴다 (N48) */
+export interface ZoneRole { deep: boolean; start: ZoneSpot; landmark: ZoneSpot; top?: "half" | "third" | "middle" }
 
-const mirror = (name: string, deep: boolean, start: ZoneSpot, landmark: ZoneSpot): Record<string, ZoneRole> => ({
-  [`${name}_left`]: { deep, start: { x: -start.x, depth: start.depth }, landmark: { x: -landmark.x, depth: landmark.depth } },
-  [`${name}_right`]: { deep, start, landmark },
+const mirror = (name: string, deep: boolean, start: ZoneSpot, landmark: ZoneSpot, top?: ZoneRole["top"]): Record<string, ZoneRole> => ({
+  [`${name}_left`]: { deep, start: { x: -start.x, depth: start.depth }, landmark: { x: -landmark.x, depth: landmark.depth }, ...(top ? { top } : {}) },
+  [`${name}_right`]: { deep, start, landmark, ...(top ? { top } : {}) },
 });
 export const ZONE_ROLES: Record<string, Record<string, ZoneRole>> = {
   "cover2": {
-    ...mirror("deep_half", true, { x: 7.2, depth: 14.05 }, { x: 9.5, depth: 20.15 }),
+    ...mirror("deep_half", true, { x: 7.2, depth: 14.05 }, { x: 9.5, depth: 20.15 }, "half"),
     ...mirror("flat", false, { x: 13.6, depth: 3.85 }, { x: 15.95, depth: 7.6 }),
     ...mirror("hook", false, { x: 5.1, depth: 4.35 }, { x: 6.95, depth: 7.65 }),
     hook_middle: { deep: false, start: { x: 0, depth: 5.1 }, landmark: { x: 0, depth: 10.2 } },
   },
   "cover3": {
-    ...mirror("deep_third", true, { x: 11.65, depth: 7.4 }, { x: 12.05, depth: 13.65 }),
-    deep_third_middle: { deep: true, start: { x: 0, depth: 14.45 }, landmark: { x: 0, depth: 19.95 } },
+    ...mirror("deep_third", true, { x: 11.65, depth: 7.4 }, { x: 12.05, depth: 13.65 }, "third"),
+    deep_third_middle: { deep: true, start: { x: 0, depth: 14.45 }, landmark: { x: 0, depth: 19.95 }, top: "middle" },
     ...mirror("curl_flat", false, { x: 8.3, depth: 4.3 }, { x: 11.6, depth: 7.1 }),
     ...mirror("hook", false, { x: 2.6, depth: 4.7 }, { x: 4.35, depth: 6.95 }),
   },
@@ -39,6 +40,11 @@ export interface ZoneRule {
   deepWidth: number;        // 딥 수비수가 좌우 이 거리 안의 리시버를 자기 구역의 위협으로 본다(야드)
   deepCushion: number;      // 딥 수비수는 구역 안 가장 깊은 리시버보다 이만큼 더 깊이 선다(야드)
   deepWeight: number;       // 딥 수비수가 그 리시버 쪽으로 좌우를 옮기는 비율 (0~1)
+  // 자리마다의 여유 (N48의 D). 없으면 deepCushion과 gain
+  halfCushion?: number;     // Cover 2의 반쪽
+  thirdCushion?: number;    // Cover 3의 바깥
+  middleCushion?: number;   // Cover 3의 가운데
+  deepGain?: number;        // 깊은 수비수만의 gain
   // 가라앉기 (N41의 Z2). sinkWeight가 없으면 쓰지 않는다
   sinkWidth?: number;       // 언더니스 수비수가 좌우 이 거리 안에서 자기 자리보다 깊이 간 리시버를 본다(야드)
   sinkWeight?: number;      // 자리의 깊이를 그 리시버 쪽으로 옮기는 비율 (0~1)
@@ -54,6 +60,8 @@ export const N39_ZONE_RULE: ZoneRule = { readDelay: 0.6, perceptionDelay: 0.15, 
 /** 기본값 (N47의 판정으로 바뀜): N45까지의 값과 N41의 Z2(언더니스 수비수가 가라앉음)의 가운데 (N46의 λ 0.5) */
 export const DEFAULT_ZONE_RULE: ZoneRule = { readDelay: 0.7, perceptionDelay: 0.15, gain: 1.5, dropSpeed: 8.5, anchorToStart: 0.875, matchRadius: 7, matchWeight: 0.45, deepWidth: 7, deepCushion: 5.25, deepWeight: 0.65, sinkWidth: 4, sinkWeight: 0.5, sinkMax: 24 };
 
+/** 깊은 수비수가 리시버 위로 두는 여유 */
+export const cushionOf = (role: ZoneRole, rule: ZoneRule): number => (role.top === "half" ? rule.halfCushion : role.top === "third" ? rule.thirdCushion : role.top === "middle" ? rule.middleCushion : undefined) ?? rule.deepCushion;
 export interface ZoneDefender { pos: Vec; vel: Vec; role: ZoneRole; home: Vec; losY: number }
 /** 같은 편 지역 수비수들의 자리. 짝짓기에서 누가 누구를 맡는지 모두가 같은 답을 내도록 함께 본다. */
 export interface ZoneTeam { homes: { home: Vec; deep: boolean }[]; me: number }
@@ -83,7 +91,7 @@ export function stepZoneDefender(d: ZoneDefender, t: number, seen: Observed[], l
   if (d.role.deep) {
     // 구역 안에서 가장 깊은 리시버보다 깊이 선다
     const mine = recs.filter((r) => Math.abs(r.x - d.home.x) <= rule.deepWidth).sort((a, b) => b.y - a.y)[0];
-    if (mine) target = { x: d.home.x + rule.deepWeight * (mine.x - d.home.x), y: Math.max(d.home.y, mine.y + rule.deepCushion) };
+    if (mine) target = { x: d.home.x + rule.deepWeight * (mine.x - d.home.x), y: Math.max(d.home.y, mine.y + cushionOf(d.role, rule)) };
   } else {
     const near = recs.map((r) => ({ r, s: Math.hypot(r.x - d.home.x, r.y - d.home.y) })).filter((o) => o.s <= rule.matchRadius).sort((a, b) => a.s - b.s)[0];
     if (near) target = { x: d.home.x + rule.matchWeight * (near.r.x - d.home.x), y: d.home.y + rule.matchWeight * (near.r.y - d.home.y) };
@@ -94,11 +102,12 @@ export function stepZoneDefender(d: ZoneDefender, t: number, seen: Observed[], l
   }
   if (rule.matchRate && team && t >= rule.matchFrom!) {
     const r = matched(team, recs, rule), base = d.role.deep ? rule.deepWeight : rule.matchWeight, w = Math.max(base, Math.min(rule.matchTop!, base + rule.matchRate * (t - rule.matchFrom!)));
-    if (r && d.role.deep) target = { x: d.home.x + w * (r.x - d.home.x), y: Math.max(d.home.y, r.y + rule.deepCushion * (1 - (base < 1 ? (w - base) / (1 - base) : 0))) };
+    if (r && d.role.deep) target = { x: d.home.x + w * (r.x - d.home.x), y: Math.max(d.home.y, r.y + cushionOf(d.role, rule) * (1 - (base < 1 ? (w - base) / (1 - base) : 0))) };
     else if (r) target = { x: d.home.x + w * (r.x - d.home.x), y: d.home.y + w * (r.y - d.home.y) };
     else target = { ...d.home };
   }
-  let want = { x: rule.gain * (target.x - d.pos.x), y: rule.gain * (target.y - d.pos.y) };
+  const gain = d.role.deep ? rule.deepGain ?? rule.gain : rule.gain;
+  let want = { x: gain * (target.x - d.pos.x), y: gain * (target.y - d.pos.y) };
   const w = Math.hypot(want.x, want.y), cap = Math.min(rule.dropSpeed, lim.vMax);
   if (w > cap) want = { x: (want.x * cap) / w, y: (want.y * cap) / w };
   const next = stepTowardVelocity(d.pos, d.vel, want, lim, 1, dt);

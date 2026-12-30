@@ -1,0 +1,56 @@
+// 깊은 지역 수비수의 자리마다의 여유(N48의 D)를 부품에서 맞춘다: 실제 리시버의 궤적을 그대로 주고, 깊은 수비수의 궤적을 실제와 견준다 (docs/nodes/N48.md).
+// 손실 = 세 자리(Cover 2의 반쪽, Cover 3의 바깥, 가운데)마다 (스냅 뒤 1.0~3.0초의 자리의 오차의 평균 + 좌우 7야드 안의 가장 깊은 앞으로 달리는 리시버 위로 선 높이의 분위수 다섯의 차의 평균)을 평균한 것. 던지는 순간까지만.
+// 사용법: node src/deep_fit.ts                       맞추기 (2018 시즌의 맞추는 절반)
+//         node src/deep_fit.ts --show='{"halfCushion":9}' [--check]     값 하나를 자리마다 본다. --check는 이미 연 2021 시즌의 남긴 절반
+import { loadDropbacks, LOS } from "./pass_check.ts";
+import { limits, mean, quantile } from "./realroutes.ts";
+import { POSITION_GROUP } from "./sim.ts";
+import { DEFAULT_ZONE_RULE, playZone, ZONE_ROLES, type ZoneRole, type ZoneRule } from "./zone.ts";
+import type { MotionLimits } from "./kinematics.ts";
+import type { CoverZoneTask, Vec } from "./types.ts";
+
+export interface DeepSample { recs: Vec[][]; def: Vec[]; role: ZoneRole; origin: Vec; lim: MotionLimits }
+const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y), Q5 = [0.1, 0.25, 0.5, 0.75, 0.9], AT = [10, 15, 20, 25, 30], LANE = 7, FORWARD = 4;
+export const TOPS = [["Cover 2의 반쪽", "half"], ["Cover 3의 바깥", "third"], ["Cover 3의 가운데", "middle"]] as const;
+export function deepSamples(file: string, use: (held: boolean) => boolean = () => true): DeepSample[] {
+  const { cases, held } = loadDropbacks("arrive", `data/derived/${file}.json`);
+  return cases.flatMap((c, i) => {
+    if (c.real.type !== "Zone" || !use(held[i])) return [];
+    const T = c.real.throw, recs = [...c.who.values()].filter((w) => w.group === "route").map((w) => w.path.slice(0, T + 1));
+    return c.defense.assignments.flatMap((a) => {
+      const task = a.task as CoverZoneTask, role = a.task.kind === "cover_zone" ? ZONE_ROLES[task.coverage]?.[task.zone] : undefined, def = c.who.get(a.slot)!.path.slice(0, T + 1);
+      return role?.deep && def[T] ? [{ recs, def, role, origin: { x: c.ballX, y: LOS }, lim: limits[POSITION_GROUP[c.defense.formation.players.find((p) => p.slot === a.slot)!.position]] }] : [];
+    });
+  });
+}
+/** 그 순간 좌우 LANE 안에서 앞으로 달리는 가장 깊은 리시버. 실제 수비수의 자리에서 고르므로 규칙과 상관없이 같다. */
+const under = (s: DeepSample, k: number) => s.recs.filter((r) => Math.abs(r[k].x - s.def[k].x) <= LANE && (r[k].y - r[k - 2].y) / 0.2 > FORWARD).map((r) => r[k]).sort((a, b) => b.y - a.y)[0];
+export function deepLoss(samples: DeepSample[], rule: ZoneRule) {
+  const sim = samples.map((s) => playZone(s.recs, s.def[0], s.role, s.origin, s.lim, rule));
+  const cells = TOPS.map(([name, top]) => {
+    const rows = samples.flatMap((s, i) => (s.role.top === top ? AT.filter((k) => k < s.def.length).map((k) => { const u = under(s, k); return { e: dist(sim[i][k], s.def[k]), real: u && s.def[k].y - u.y, got: u && sim[i][k].y - u.y }; }) : []));
+    const real = rows.flatMap((r) => (r.real === undefined ? [] : [r.real])), got = rows.flatMap((r) => (r.got === undefined ? [] : [r.got]));
+    return { name, n: rows.length, pos: mean(rows.map((r) => r.e)), real, got, over: mean(Q5.map((q) => Math.abs(quantile(real, q) - quantile(got, q)))) };
+  });
+  return { cells, L: mean(cells.map((c) => c.pos + c.over)) };
+}
+
+if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/deep_fit.ts")) {
+  const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), f = (v: number[]) => Q5.map((p) => quantile(v, p).toFixed(1)).join("/");
+  const KEYS = ["halfCushion", "thirdCushion", "middleCushion", "deepGain", "deepWeight", "deepWidth"] as const, pickKeys = (r: ZoneRule) => JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, r[k]])));
+  const say = (name: string, v: DeepSample[], rule: ZoneRule) => { const l = deepLoss(v, rule); console.log(`${name} ${pickKeys(rule)}\n  수비수 ${v.length}  손실 ${l.L.toFixed(3)}`); for (const c of l.cells) console.log(`    ${c.name} n${c.n} 자리의 오차 ${c.pos.toFixed(2)}  위로 선 높이 실제 ${f(c.real)} 규칙 ${f(c.got)} (차 ${c.over.toFixed(2)})`); };
+  if (arg("show")) { const v = process.argv.includes("--check") ? deepSamples("pass_dropbacks", (h) => h) : deepSamples("pass_dropbacks_2018_fit"); say("지금", v, DEFAULT_ZONE_RULE); say("고친 것", v, { ...DEFAULT_ZONE_RULE, ...JSON.parse(arg("show")!) }); }
+  else {
+    const v = deepSamples("pass_dropbacks_2018_fit"), STEP = { halfCushion: 0.5, thirdCushion: 0.5, middleCushion: 0.5, deepGain: 0.25, deepWeight: 0.05, deepWidth: 1 }, LOW = { halfCushion: 0, thirdCushion: 0, middleCushion: 0, deepGain: 0.25, deepWeight: 0, deepWidth: 2 }, TOP = { halfCushion: 16, thirdCushion: 16, middleCushion: 16, deepGain: 6, deepWeight: 1, deepWidth: 20 }, seen = new Map<string, number>();
+    const loss = (r: ZoneRule) => { const k = KEYS.map((x) => r[x]!.toFixed(2)).join(); if (!seen.has(k)) seen.set(k, deepLoss(v, r).L); return seen.get(k)!; };
+    let top: ZoneRule | undefined, tl = Infinity;
+    const starts = [{ halfCushion: 5.5, thirdCushion: 5.5, middleCushion: 5.5, deepGain: 1.5, deepWeight: 0.65, deepWidth: 7 }, { halfCushion: 11, thirdCushion: 3.5, middleCushion: 7, deepGain: 2.5, deepWeight: 0.4, deepWidth: 10 }, { halfCushion: 9, thirdCushion: 5, middleCushion: 9, deepGain: 1, deepWeight: 0.3, deepWidth: 5 }], only = arg("start");
+    for (const s of only === undefined ? starts : [starts[+only]]) {
+      let best: ZoneRule = { ...DEFAULT_ZONE_RULE, ...s }, bl = loss(best);
+      // 한 값씩, 네 걸음에서 한 걸음까지 줄이며
+      for (const m of [4, 2, 1]) for (let moved = true; moved;) { moved = false; for (const k of KEYS) for (const d of [1, -1]) for (;;) { const x = +(best[k]! + d * m * STEP[k]).toFixed(2); if (x < LOW[k] || x > TOP[k]) break; const next = { ...best, [k]: x }, l = loss(next); if (l < bl - 1e-6) { best = next; bl = l; moved = true; } else break; } }
+      console.log(`출발 ${JSON.stringify(s)}: 손실 ${bl.toFixed(3)} ${pickKeys(best)} (${seen.size}번)`); if (bl < tl) { tl = bl; top = best; }
+    }
+    say("지금", v, DEFAULT_ZONE_RULE); say("맞춘 것", v, top!);
+  }
+}

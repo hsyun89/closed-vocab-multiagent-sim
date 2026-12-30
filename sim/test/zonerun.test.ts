@@ -16,9 +16,9 @@ const root = new URL("../../", import.meta.url), ex = (n: string) => loadPlay(fi
 const limits = loadLimits(fileURLToPath(new URL("params/l0_kinematics.json", root))), ctx = { setup: { ballX: 160 / 6, losY: 30 }, limits }, G = "g:1.5,1,0.5";
 
 test("runNeed: 지역 수비 사이로 달려 올라가는 리시버에게만 더 열려야 던진다", () => {
-  const q = { ...qbCandidate(), openDeep: 1, runNeed: 2 }, go = (separation: number, runUp: boolean) => decideRead(2, 1, ["X"], [{ slot: "X", separation, depth: 20, readyTime: 1.8, runUp }], q).throwTo;
+  const q = { ...qbCandidate(), openDeep: 1, runNeed: 2 }, go = (separation: number, runUp: boolean) => decideRead(2, 1, ["X"], [{ slot: "X", separation, depth: 19.9, readyTime: 1.8, runUp }], q).throwTo;
   assert.equal(go(1.2, false), "X"); assert.equal(go(1.2, true), undefined); assert.equal(go(3.1, true), "X");
-  assert.equal(decideRead(2, 1, ["X"], [{ slot: "X", separation: 1.2, depth: 20, readyTime: 1.8, runUp: true }], { ...q, runNeed: undefined }).throwTo, "X");
+  assert.equal(decideRead(2, 1, ["X"], [{ slot: "X", separation: 1.2, depth: 19.9, readyTime: 1.8, runUp: true }], { ...q, runNeed: undefined }).throwTo, "X");
 });
 test("runNeed를 크게 하면 지역 수비 사이의 20야드 안쪽으로 달려 올라가는 리시버에게 열렸다고 보고 던지는 일이 없다. 대인 수비에서는 그대로다", () => {
   const E = engineOf(`${G}@{"qb":{"runNeed":99}}`), base = engineOf(G);

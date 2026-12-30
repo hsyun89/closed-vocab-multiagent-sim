@@ -81,7 +81,7 @@
 
 **코칭 상식과 맞는 것:** Smash는 Cover 2에 코너 루트, Four Verticals는 Cover 3에 Seam(둘을 합쳐 76%), Slant-Flat은 Cover 2에 Slant로 갑니다.
 
-**맞지 않게 된 것 (N47):** Curl-Flat은 Cover 3에서 Curl이 아니라 Out으로 74% 갑니다 (예전 기본값에서는 Curl 84%). 의도 시험 P3은 Curl과 Out을 함께 세므로 이것을 보지 못합니다. 훅 수비수가 더 깊이 가라앉게 한 것(`sinkShare` 0.5)이 Curl을 덮기 때문으로 보이고, 아직 확인하지 않았습니다.
+**맞지 않게 된 것 (N47):** Curl-Flat은 Cover 3에서 Curl이 아니라 Out으로 74% 갑니다 (예전 기본값에서는 Curl 84%). 의도 시험 P3은 Curl과 Out을 함께 세므로 이것을 보지 못합니다. 훅 수비수가 더 깊이 가라앉게 한 것(`sinkShare` 0.5)이 Curl을 덮기 때문입니다 (N48에서 확인: 가라앉기를 빼면 87%로 돌아옴).
 
 **12개 조합 전체와 실제 리그 평균:**
 

@@ -81,7 +81,7 @@ export const meanF = (rows: Rec[][], key: "t12" | "t09" = "t12") => avg(cum(rows
 export const pairedTime = (real: Rec[][], eng: Rec[][]) => med(real.flatMap((r, i) => eng[i].filter((x) => Number.isFinite(x.t12) && Number.isFinite(r[0].t12)).map((x) => x.t12 - r[0].t12)));
 export const pairedV = (real: Rec[][], eng: Rec[][], b: number) => real.flatMap((r, i) => eng[i].filter((x) => Number.isFinite(x.v[b]) && Number.isFinite(r[0].v[b])).map((x) => x.v[b] - r[0].v[b]));
 
-/** 2단계의 손실 L의 두 항. bins: D3에서 쓰는 칸 (지금의 값에서 짝이 30런 넘는 것). */
+/** 2단계의 손실 L의 두 항. bins: D3에서 쓰는 칸 (지금의 값에서 짝이 30런 이상인 것). */
 export const lossParts = (real: Rec[][], eng: Rec[][], bins: number[]) => { const a = cum(real, "t12"), b = cum(eng, "t12"); return { F: avg(a.map((x, i) => Math.abs(x - b[i]))) / 0.05, v: bins.length ? avg(bins.map((k) => Math.abs(med(pairedV(real, eng, k)) || 0))) / 0.5 : 0 }; };
 export const lossL = (real: Rec[][], eng: Rec[][], bins: number[]) => { const l = lossParts(real, eng, bins); return l.F + l.v; };
 export const GAINS = [2, 3, 4, 6, 8, 12], MEETS = [1.5, 2, 2.5, 3, 3.5, 4, 5];

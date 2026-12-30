@@ -504,6 +504,7 @@ export interface RunInput {
   planFrom?: { blockers: Vec[]; defenders: Vec[] }; // 진단용 (N31): 스냅 때의 결정(누가 누구를 맡는가, 누가 라인의 끝인가)을 이 자리로 정한다. 움직임은 진짜 자리에서 시작한다
   planSchedule?: number[][]; // 진단용 (N37의 D4): 0.1초마다 블로커의 맡은 수비수를 이것으로 바꾼다 (끝난 뒤에는 마지막 것. -1은 그대로 둠)
   planTargets?: number[];  // 진단용 (N37의 천장): 스냅 때의 배정을 규칙 대신 이것으로 한다 (블로커마다 수비수의 번호, -1은 스냅 때 아무도 맡지 않음). fixedTargets와 달리 존의 흐름은 그대로다. 수비수를 받은 풀러와 리드는 돌아가지 않고 곧장 그 수비수에게 간다
+  ghosts?: number[];       // 진단용 (N55의 A2): 이 수비수들은 어느 블로커와도 붙지 않고 어느 블로커도 맡지 않는다
   leave?: number;          // 진단용 (N36의 대조군 U): 이 번호의 수비수는 스냅 때도 가면서도 어느 블로커도 맡지 않는다
   fixedTargets?: number[]; // 진단용: 블로커마다 맡을 수비수를 정해 준다 (-1은 아무도 맡지 않고 제자리). 주면 스킴의 움직임 없이 모두 그 수비수만 따라가 막는다
 }
@@ -541,11 +542,12 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   if (rule.lbHoldQ) for (const d of ds) if (d.cls === "lb") d.lbDepth = quantileDraw(rule.lbHoldQ, random ? random() : 0.5); // N38 Q
   if (rule.contactQ && random) for (const d of ds) d.reach = quantileDraw(rule.contactQ, random()); // N50 B
   const sr = inp.schemeRule ?? DEFAULT_SCHEME_RULE;
-  const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: inp.planFrom?.blockers[i] ?? b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d, i) => ({ pos: inp.planFrom?.defenders[i] ?? d.pos, cls: d.cls })), sr, undefined, inp.leave);
+  const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: inp.planFrom?.blockers[i] ?? b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d, i) => ({ pos: inp.ghosts?.includes(i) ? { x: d.pos.x, y: 1e6 } : inp.planFrom?.defenders[i] ?? d.pos, cls: d.cls })), sr, undefined, inp.leave);
+  for (const g of inp.ghosts ?? []) ds[g].free = true;
   if (inp.planTargets) plan.forEach((st, i) => { st.target = inp.planTargets![i]; st.reserved = undefined; });
   if (inp.planFrom) plan.forEach((st, i) => { st.home = { ...bs[i].pos }; });
   const out: RunOutcome = { carrier: [{ ...c.pos }], blockers: bs.map((b) => [{ ...b.pos }]), defenders: ds.map((d) => [{ ...d.pos }]), endTime: duration, gain: 0, ended: "time" };
-  const kind = rule.contactKind ?? "any", narrow = kind !== "any", claimed = plan.map((_, i) => { const by = claimedBy(plan, i); return inp.leave === undefined ? by : (q: number) => q === inp.leave || by(q); });
+  const kind = rule.contactKind ?? "any", narrow = kind !== "any", claimed = plan.map((_, i) => { const by = claimedBy(plan, i); return inp.leave === undefined && !inp.ghosts ? by : (q: number) => q === inp.leave || !!inp.ghosts?.includes(q) || by(q); });
   let touching = 0, touched = 0, policyDir: Vec | undefined;
   const finish = (t: number, how: RunOutcome["ended"]) => { out.endTime = +t.toFixed(2); out.ended = how; out.gain = c.pos.y; return out; };
   for (let k = 1; k <= Math.round(duration / 0.1); k++) {

@@ -27,7 +27,7 @@ export const DEFAULT_DROP_KINDS: DropKinds = { play_action: DROP_KINDS.play_acti
 export const dropArg = (argv: string[] = process.argv): DropKinds | false | undefined => (argv.includes("--no-drop-kinds") ? false : argv.includes("--rollout") ? DROP_KINDS : undefined);
 
 export type FakeClass = "hook" | "flat";
-/** 플레이 액션에 언더니스 지역 수비수가 하는 일: until초까지 스냅의 자리보다 step야드 얕은 곳을 겨냥하고, 그 뒤에 평소대로 내려간다. */
+/** 플레이 액션에 언더니스 지역 수비수가 하는 일: until초까지 스냅의 자리보다 step야드 얕은 곳을 겨냥하고, 그 뒤에 평소대로 내려간다. 맞춘 값은 step 0이라 올라오는 것이 아니라 제자리에 멈췄다가 늦게 내려간다. */
 export interface FakeStep { step: number; until: number }
 export type FakeRule = Record<FakeClass, FakeStep>;
 export const DEFAULT_FAKE_RULE: FakeRule = { hook: { step: 0, until: 1.9 }, flat: { step: 0, until: 1.3 } };

@@ -29,7 +29,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/dropkinds_fit.ts")) {
     const real = realShift(Z[cls]);
     if (held) { const e = engineShift(cls, DEFAULT_FAKE_RULE[cls]); console.log(`${cls}: 실제 ${show(real)} | 엔진 ${show(e)} | 평균 |차| ${err(e, real).toFixed(2)}야드`); continue; }
     let best = { e: Infinity, step: 0, until: 0 };
-    for (let step = 0; step <= 4; step += 0.5) for (let until = 0.8; until <= 2.61; until += 0.1) { const e = err(engineShift(cls, { step, until }), real); if (e < best.e - 1e-9) best = { e, step, until: +until.toFixed(1) }; }
+    for (let step = 0; step <= 4; step += 0.5) for (let u = 8; u <= 26; u++) { const until = u / 10; const e = err(engineShift(cls, { step, until }), real); if (e < best.e - 1e-9) best = { e, step, until }; }
     console.log(JSON.stringify({ cls, step: best.step, until: best.until, err: +best.e.toFixed(3) }), "실제", show(real), "엔진", show(engineShift(cls, best)), "| 5step의 깊이", show(depth(cls)), "| 실제의 5step", show(AT.map((t) => Z[cls].find((r: Row) => r[0] === t)[2])));
   }
 }

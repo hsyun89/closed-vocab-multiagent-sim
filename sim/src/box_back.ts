@@ -1,6 +1,7 @@
 // 박스에 내려온 세컨더리를 선 자리로 다루기 (연구 그래프의 N55, 미리 적은 것은 docs/nodes/N55.md).
 // 사용법: node src/box_back.ts --r9 [--jobs=8] [--drawings=400] [--seeds=25]     A와 조건 ①: 의도 시험 R9를 다시 그린 그림들로 나누어 잰다
 //         node src/box_back.ts --real [--held]                                   B1~B3, 고르기, 조건 ⓪ (기본은 맞추는 절반. --held는 남긴 절반에서 ⓪만, 한 번)
+//         node src/box_back.ts --blocked [--q=0.4,0.3] [--touch=0.9]                           결과를 본 뒤에 더한 읽기: 박스의 세컨더리가 블로커에게 막히는 몫, 실제와 22명 모두 엔진 (맞추는 절반)
 //   실제 자료는 RUN_SAMPLES, RUN_LABELS로, 다운과 남은 거리는 RUN_PLAYS(plays.csv)로 자리를 줄 수 있다. 플레이마다의 값은 내지 않는다.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -139,9 +140,38 @@ async function real(): Promise<void> {
   console.log(`거르기에서 빠진 런 (핸드오프 뒤 0.8초 안에 끝남): 박스에 세컨더리가 ${Object.entries(tab).map(([k, [a, b]]) => `${k} ${a}/${b} (${(100 * a / b).toFixed(1)}%)`).join(", ")}`);
 }
 
+// ---- 사후 (①에서 떨어진 것을 본 뒤): 누가 누구를 막는가 ----
+/** 스냅 때의 배정 (그린 그대로의 그림 한 장). */
+async function plan(): Promise<void> {
+  const { assignSchemeBlocks } = await import("./run.ts"), ex = (x: string) => loadPlay(file(`examples/${x}.json`)), iz = ex("inside_zone"), c3 = ex("defense_cover3");
+  const dn = edit(c3, (p) => { for (const [slot, dx] of [["N", -6], ["SS", 6]] as const) p.formation.players.find((x) => x.slot === slot)!.align = { anchor: "ball", dx, dy: 3 }; });
+  for (const [n, d] of [["Cover 3", c3], ["둘을 내림", dn]] as const) { const { input, blockers } = runInputOf(iz, d, CTX as any), st = assignSchemeBlocks(input.blockers.map((b) => ({ pos: b.pos, role: b.role! })), input.defenders); const free = d.formation.players.filter((_, j) => !st.some((s) => s.target === j)).map((p) => p.slot);
+    console.log(`${n}: ${blockers.map((b, i) => `${b.slot}→${st[i].target < 0 ? "-" : d.formation.players[st[i].target].slot}`).join(", ")}. 맡은 사람이 없는 수비수 ${free.join(", ")}`); }
+}
+async function blocked(): Promise<void> {
+  await plan(); const TOUCH = +(arg("touch") ?? 0.9);
+  const L = await import("./run_lab.ts"), { inputOf, VARIANTS } = await import("./gap.ts"), all = L.loadRunPlays("game"), set = all.filter((p) => !p.heldOut), wide = L.wideZoneFlow(set), kind = (pos: string) => (L.GROUP[pos] === "OL" ? "OL" : L.GROUP[pos] === "WR" ? "WR" : pos === "TE" ? "TE" : "그 밖");
+  const rules: [string, RunRule | undefined][] = [["실제", undefined], ["엔진, 지금", OFF], ...(arg("q") ? [[`엔진, Q ${arg("q")}`, on({ ...BOX_BACK, read: +arg("q")!.split(",")[0], speed: +arg("q")!.split(",")[1] })] as [string, RunRule]] : [])];
+  console.log(`\n첫 접촉까지. 붙음: 블로커의 ${TOUCH}야드 안. 오래: 그 안에 이어서 0.5초 넘게\n| | 박스의 | 수 | 붙은 몫 | 처음 붙은 블로커 OL / TE / WR / 그 밖 | 0.5초 넘게 | 붙어 있던 시간의 몫 OL / TE / WR (처음 붙은 뒤) | 첫 접촉 때 볼캐리어의 1.5야드 안 |\n|---|---|---|---|---|---|---|---|`);
+  for (const [name, rule] of rules) {
+    const acc: Record<string, { n: number; on: number; long: number; at: number; by: Record<string, number>; stay: Record<string, [number, number]> }> = {};
+    for (const [i, pl] of set.entries()) {
+      const span = lineSpan(pl.off.map((o) => o.p[0])), who = pl.def.map((d, j) => ({ j, g: d.cls === "back" && boxWeight(d.p[0], span, BOX_BACK) >= 0.5 ? "세컨더리" : d.cls === "lb" && d.p[0].y > 2.2 && d.p[0].y <= 6 && span && Math.max(span[0] - d.p[0].x, d.p[0].x - span[1]) <= 3 ? "라인배커" : "" })).filter((x) => x.g); if (!who.length) continue;
+      const inp = rule ? inputOf(pl, VARIANTS[0], wide) : null; if (!inputOf(pl, VARIANTS[0], wide)) continue; // 같은 런만 견준다
+      for (const sd of rule ? [1, 2] : [1]) { const r = rule ? simulateRun(inp!, rule, 12, rng(sd * 100003 + i)) : undefined, C = r?.carrier ?? pl.car, B = r?.blockers ?? pl.off.map((o) => o.p), D = r?.defenders ?? pl.def.map((d) => d.p), end = r ? Math.min(C.length - 1, Math.round((r.contactTime ?? r.endTime) * 10)) : pl.stop;
+        for (const { j, g } of who) { const a = (acc[g] ??= { n: 0, on: 0, long: 0, at: 0, by: {}, stay: {} }), near = (k: number) => B.reduce((b, p, q) => { const u = dist(p[Math.min(k, p.length - 1)], D[j][Math.min(k, D[j].length - 1)]); return u < b.u ? { u, q } : b; }, { u: Infinity, q: -1 }); a.n++;
+          let t0 = -1, run = 0, long = false, stay = 0; for (let k = 0; k <= end; k++) { if (near(k).u < TOUCH) { if (t0 < 0) t0 = k; run++; if (run > 5) long = true; stay++; } else run = 0; }
+          if (t0 >= 0) { a.on++; const b = kind(pl.off[near(t0).q].pos); a.by[b] = (a.by[b] ?? 0) + 1; const s = (a.stay[b] ??= [0, 0]); s[0] += stay; s[1] += end - t0 + 1; } if (long) a.long++;
+          if (dist(D[j][Math.min(end, D[j].length - 1)], C[Math.min(end, C.length - 1)]) <= 1.5) a.at++; } }
+    }
+    for (const [g, a] of Object.entries(acc).sort()) { const pc = (x: number, n = a.n) => `${(100 * x / n).toFixed(0)}%`; console.log(`| ${name} | ${g} | ${a.n} | ${pc(a.on)} | ${["OL", "TE", "WR", "그 밖"].map((k) => pc(a.by[k] ?? 0)).join(" / ")} | ${pc(a.long)} | ${["OL", "TE", "WR"].map((k) => (a.stay[k] ? pc(a.stay[k][0], a.stay[k][1]) : "-")).join(" / ")} | ${pc(a.at)} |`); }
+  }
+}
+
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/box_back.ts")) {
   if (arg("r9-part")) { const [s, n] = arg("r9-part")!.split("/").map(Number); process.stdout.write(JSON.stringify(shard(s, n))); }
   else if (has("r9")) await r9();
   else if (has("real")) await real();
+  else if (has("blocked")) await blocked();
   else console.log("--r9 또는 --real");
 }

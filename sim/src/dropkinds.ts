@@ -46,3 +46,5 @@ export function dropFrames(curve: DropCurve, side: number, start: Vec, duration:
 
 /** 핫 리드를 켜는가: 러셔가 블로커보다 많음. 러셔의 수가 같거나 적으면 모두 맡을 사람이 있다. */
 export const hotTarget = (task: PassTask, rushers: number, blockers: number): string | undefined => (task.hotRead?.trigger === "blitz_unaccounted" && rushers > blockers ? task.hotRead.target : undefined);
+/** 핫 리드를 켠 쿼터백은 가장 가까운 러셔가 이 안(야드)에 들면 리시버가 꺾기를 기다리지 않고 던진다. 실제에서 맡을 사람이 없는 러셔가 있을 때 던지는 순간의 중앙값 (params/drop_kinds.json의 blitz.unaccounted.rusher_at_throw). */
+export const HOT_RUSHER = 3;

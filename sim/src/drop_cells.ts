@@ -36,11 +36,14 @@ group("K3", "플레이 액션: 1.5초에 훅 수비수가 1야드 이상 얕음"
 const BLITZ = { "C1 W+N": [D.C1, ["W", "N"]], "C1 W+SS": [D.C1, ["W", "SS"]], "C3 W+M": [D.C3, ["W", "M"]] } as const;
 const send = (d: Play, who: readonly string[]) => edit(d, (p) => { for (const s of who) p.assignments.find((a) => a.slot === s)!.task = { kind: "rush" } as Task; });
 const hot = (p: Play, target?: string) => withQb(p, (t) => { if (target) t.hotRead = { trigger: "blitz_unaccounted", target }; else delete t.hotRead; });
-group("K4", "핫 리드: 러셔 여섯이면 60% 이상 핫 리드로, 없을 때보다 일찍", () => Object.entries(O).flatMap(([on, o]) => Object.entries(BLITZ).flatMap(([bn, [d, who]]) => {
-  const b = send(d, who), none = thrown(run(hot(o), b)), t0 = mean(none.map((r) => r.pass!.throwTime));
-  return ["Z", "H"].map((z): [string, boolean, string] => { const all = run(hot(o, z), b), r = thrown(all), s = share(r, (q) => q.pass!.target === z), t = mean(r.map((q) => q.pass!.throwTime));
-    return [`${on} ${z} × ${bn}`, s >= 0.6 && t < t0, `${z} ${(100 * s).toFixed(0)}% (없으면 ${(100 * share(none, (q) => q.pass!.target === z)).toFixed(0)}%), 던지는 때 ${t0.toFixed(2)} → ${t.toFixed(2)}초, 색 ${(100 * share(all, (q) => !!q.sack)).toFixed(0)}%`]; });
-})));
+const hotCells = (blitz: Record<string, readonly [Play, readonly string[]]>, targets: string[], sacks: boolean) => () => Object.entries(O).flatMap(([on, o]) => Object.entries(blitz).flatMap(([bn, [d, who]]) => {
+  const b = send(d, who), without = run(hot(o), b), none = thrown(without), t0 = mean(none.map((r) => r.pass!.throwTime)), k0 = share(without, (q) => !!q.sack);
+  return targets.map((z): [string, boolean, string] => { const all = run(hot(o, z), b), r = thrown(all), s = share(r, (q) => q.pass!.target === z), t = mean(r.map((q) => q.pass!.throwTime)), k = share(all, (q) => !!q.sack);
+    return [`${on} ${z} × ${bn}`, s >= 0.6 && t < t0 && (!sacks || k <= k0), `${z} ${(100 * s).toFixed(0)}% (없으면 ${(100 * share(none, (q) => q.pass!.target === z)).toFixed(0)}%), 던지는 때 ${t0.toFixed(2)} → ${t.toFixed(2)}초, 색 ${(100 * k0).toFixed(0)} → ${(100 * k).toFixed(0)}%`]; });
+}));
+group("K4", "핫 리드: 러셔 여섯이면 60% 이상 핫 리드로, 없을 때보다 일찍", hotCells(BLITZ, ["Z", "H"], false));
+const hooks2 = D.C2.assignments.filter((a) => a.task.kind === "cover_zone" && /^hook_(left|right)$/.test((a.task as { zone: string }).zone)).map((a) => a.slot);
+group("K6", "핫 리드 H2의 새 칸: K4의 기준에 색이 늘지 않음", hotCells({ "C1 N+SS": [D.C1, ["N", "SS"]], "C3 N+SS": [D.C3, ["N", "SS"]], "C2 훅 둘": [D.C2, hooks2] }, ["X", "Y"], true));
 group("K5", "맡을 사람이 다 있으면 핫 리드가 없는 것과 같음", () => Object.entries(O).flatMap(([on, o]) => {
   const same = (p: Play, d: Play) => { try { assert.deepEqual(run(hot(p, "Z"), d), run(hot(p), d)); return true; } catch { return false; } }, six = edit(o, (p) => { p.assignments.find((a) => a.slot === "F")!.task = { kind: "block", scheme: "pass_pro_man", direction: "none" } as Task; qb(p).progression = qb(p).progression.filter((s) => s !== "F"); });
   return [[`${on} × C1 W (다섯)`, same(o, send(D.C1, ["W"])), ""], [`${on} + 백이 막음 × C3 W+M`, same(six, send(D.C3, ["W", "M"])), ""]] as [string, boolean, string][];

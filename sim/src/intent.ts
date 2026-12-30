@@ -83,6 +83,26 @@ const pct = (x: number) => `${(100 * x).toFixed(0)}%`, yd = (x: number) => `${x.
 export interface IntentTest { id: string; title: string; run: () => { pass: boolean; measured: string } }
 const OL = ["LT", "LG", "C", "RG", "RT"];
 
+// 오래 걸리는 두 시험(R10, X4)의 조각. 그림마다 난수의 줄기가 따로라 어디서 나누어 돌려도 같은 값이다 (intent_parts.ts가 나누어 돌린다)
+/** R10의 그림 from번부터 to번 앞까지의 야드. */
+export function r10Gains(engine: Engine, seedBase: number, from = 0, to = R10_DRAWINGS): number[] {
+  const iz = ex("inside_zone"), c1 = ex("defense_man_free");
+  return Array.from({ length: to - from }, (_, q) => {
+    const i = from + q, r = rng(((3 * 1000003 + i) * 2654435761 + 31) >>> 0), a = redrawn(iz, 0.1, r), b = redrawn(c1, 0.1, r, undefined, iz);
+    return Array.from({ length: R10_SEEDS }, (_, k) => engine.runPlay(a, b, { setup: SETUP, limits: LIMITS }, seedBase + 1_000_000 + i * R10_SEEDS + k).gain);
+  }).flat();
+}
+export const r10Verdict = (g: number[]) => { const m = mean(g), t = share(g, (x) => x >= 10); return { pass: m >= 3 && m <= 6 && t <= 0.15, measured: `평균 ${m.toFixed(2)}야드 (다시 그린 그림 ${R10_DRAWINGS}장), 10야드 이상 ${pct(t)}` }; };
+/** X4의 칸 c (런 셋 × 수비 셋의 차례로 0~8)의 그림 20장. */
+export function x4Cell(engine: Engine, seedBase: number, c: number): { n: number; mean: number; var: number; loss: number }[] {
+  const G = 20, K = 300, o = ex(["inside_zone", "outside_zone", "power"][Math.floor(c / 3)]), d = ex(["defense_cover3", "defense_cover2", "defense_man_free"][c % 3]);
+  return Array.from({ length: G }, (_, g) => {
+    const r = rng((((c + 1) * 1000003 + g) * 2654435761 + 31) >>> 0), a = redrawn(o, 0.1, r), b = redrawn(d, 0.1, r, undefined, o), y = Array.from({ length: K }, (_, k) => engine.runPlay(a, b, { setup: SETUP, limits: LIMITS }, seedBase + 1_000_000 + g * K + k).gain), m = mean(y);
+    return { n: K, mean: m, var: y.reduce((s, x) => s + (x - m) ** 2, 0) / (K - 1), loss: share(y, (x) => x <= 0) };
+  });
+}
+export const x4Verdict = (cells: { n: number; mean: number; var: number; loss: number }[][]) => { const { S, SL } = sensitivity(cells); return { pass: S <= 0.18, measured: `그림에 따른 평균 야드의 표준편차 ${S.toFixed(2)}야드, 0야드 이하 ${(100 * SL).toFixed(1)}%p` }; };
+
 /** 엔진 하나에 대한 시험들. 시험은 엔진을 공통 인터페이스(engine.ts)로만 부른다. seedBase를 바꾸면 같은 시험을 다른 시드 묶음으로 돌린다(잡음의 크기를 잴 때). */
 export function buildTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919): { intent: IntentTest[]; postHoc: IntentTest[] } {
   const CTX = { setup: SETUP, limits: LIMITS };
@@ -154,10 +174,7 @@ export function buildTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919): { 
     } },
     { id: "R10", title: "Inside Zone 대 Cover 1은 보통의 런", run: () => {
       // 다시 그린 그림(±0.1야드) 여러 장의 평균 (N50). 그림의 번호와 시드는 X4의 같은 칸(Inside Zone 대 Cover 1)과 같은 식
-      const g = R10_ONE ? runs(iz, c1).map((s) => s.gain) : Array.from({ length: R10_DRAWINGS }, (_, i) => {
-        const r = rng(((3 * 1000003 + i) * 2654435761 + 31) >>> 0), a = redrawn(iz, 0.1, r), b = redrawn(c1, 0.1, r, undefined, iz);
-        return Array.from({ length: R10_SEEDS }, (_, k) => engine.runPlay(a, b, CTX, seedBase + 1_000_000 + i * R10_SEEDS + k).gain);
-      }).flat(), m = mean(g), t = share(g, (x) => x >= 10);
+      const g = R10_ONE ? runs(iz, c1).map((s) => s.gain) : r10Gains(engine, seedBase), m = mean(g), t = share(g, (x) => x >= 10);
       return { pass: m >= 3 && m <= 6 && t <= 0.15, measured: `평균 ${R10_ONE ? yd(m) : `${m.toFixed(2)}야드 (다시 그린 그림 ${R10_DRAWINGS}장)`}, 10야드 이상 ${pct(t)}` };
     } },
     { id: "R11", title: "블록 임무를 지운 가드는 막지 않는다", run: () => {
@@ -256,11 +273,8 @@ export function buildTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919): { 
   } });
   const postHoc: IntentTest[] = [lossTest("X1", "Inside Zone", iz), lossTest("X2", "Outside Zone", oz), lossTest("X3", "Power", power),
     { id: "X4", title: "같은 뜻으로 다시 그린 그림은 비슷한 야드를 낸다", run: () => { // N31. 22명의 자리를 ±0.1야드 옮긴 그림 20장 × 시드 300, 런 셋 × 수비 셋
-      const G = 20, K = 300, cells = [iz, oz, power].flatMap((o, i) => [c3, c2, c1].map((d, j) => Array.from({ length: G }, (_, g) => {
-        const r = rng((((i * 3 + j + 1) * 1000003 + g) * 2654435761 + 31) >>> 0), a = redrawn(o, 0.1, r), b = redrawn(d, 0.1, r, undefined, o), y = Array.from({ length: K }, (_, k) => engine.runPlay(a, b, CTX, seedBase + 1_000_000 + g * K + k).gain), m = mean(y);
-        return { n: K, mean: m, var: y.reduce((s, x) => s + (x - m) ** 2, 0) / (K - 1), loss: share(y, (x) => x <= 0) };
-      }))), { S, SL } = sensitivity(cells);
-      return { pass: S <= 0.18, measured: `그림에 따른 평균 야드의 표준편차 ${S.toFixed(2)}야드, 0야드 이하 ${(100 * SL).toFixed(1)}%p` };
+      const cells = Array.from({ length: 9 }, (_, c) => x4Cell(engine, seedBase, c));
+      return x4Verdict(cells);
     } }];
   return { intent, postHoc };
 }
@@ -280,6 +294,13 @@ export function runAllTests(engine: Engine = DEFAULT_ENGINE, seedBase = 7919, on
   return { intent: t.intent.filter(f).map(runTest), postHoc: t.postHoc.filter(f).map(runTest) };
 }
 
+/** 기록 params/intent_tests.json을 쓴다. */
+export function writeRecord(res: TestResult[], postHoc: TestResult[]): void {
+  const passed = res.filter((r) => r.pass).length, passedX = postHoc.filter((r) => r.pass).length;
+  writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
+    post_hoc: { passed: passedX, total: postHoc.length, tests: postHoc } }, null, 1) + "\n");
+}
+
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
   // --handoff=n21 --no-aim: N21의 스크립트와 겨냥점을 모르는 볼캐리어로 돌려 본다. --w-aim=2: 겨냥점 쪽 무게를 바꿔 본다 (N22의 견주는 측정. 기록은 쓰지 않는다)
   const SHARED = process.argv.includes("--shared"), N21 = process.argv.includes("--handoff=n21"), NO_AIM = process.argv.includes("--no-aim"), OVER = ruleOverrides(), KICK = Object.keys(schemeOverrides()).length > 0, QB = qbArg(), ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(","), PASS = process.argv.includes("--pass-n39") ? "n39" : process.argv.find((a) => a.startsWith("--pass="))?.slice(7), variant = PASS !== undefined || QB !== undefined || ONLY !== undefined || N21 || NO_AIM || spreadArg() !== undefined || snapArg() !== undefined || Object.keys(OVER).length > 0 || SHARED || KICK; // --pass=…: 패스 쪽의 후보 엔진 (passengine.ts, N41), --qb=…: 쿼터백의 규칙 (N40, qb.ts의 qbArg), --only=P,Y,D: 이 글자로 시작하는 번호만. --shared: 한 번에 푸는 배정 (N33). --aim-cap, --aim-hole, --front-hold도 같은 길 (N23)
@@ -291,6 +312,5 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/intent.ts")) {
   console.log(`\n${passed} / ${res.length} 통과 (${(100 * passed / res.length).toFixed(0)}%)`);
   console.log("\n사후 추가 시험 (따로 센다):"); (md ? table : lines)(postHoc);
   console.log(`\n${passedX} / ${postHoc.length} 통과`);
-  if (!OLD_BACK && !R10_ONE && !variant) writeFileSync(file("params/intent_tests.json"), JSON.stringify({ note: "의도 시험의 결과 (sim/src/intent.ts). 기대와 통과 기준은 docs/intent_tests.md에 있다. post_hoc은 결과를 보고 추가한 시험이라 따로 센다.", seeds: { run: N_RUN, pass: N_PASS }, passed, total: res.length, tests: res,
-    post_hoc: { passed: passedX, total: postHoc.length, tests: postHoc } }, null, 1) + "\n");
+  if (!OLD_BACK && !R10_ONE && !variant) writeRecord(res, postHoc);
 }

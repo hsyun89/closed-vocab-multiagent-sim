@@ -12,7 +12,7 @@ import { assignBlockers, DEFAULT_RUSH_RULE, drawShedAfter, rng, stepRush, type B
 import { DEFAULT_AFTER_CATCH, simulateAfterCatch, type AfterCatchOutcome, type AfterCatchRule, type Body } from "./aftercatch.ts";
 import type { DefClass } from "./run.ts";
 import { NFL_FIELD } from "./field.ts";
-import { DEFAULT_FAKE_RULE, DROP_KINDS, dropFrames, dropKind, fakeClass, hotTarget, type DropKinds, type FakeRule } from "./dropkinds.ts";
+import { DEFAULT_FAKE_RULE, DROP_KINDS, dropFrames, dropKind, fakeClass, HOT_RUSHER, hotTarget, type DropKinds, type FakeRule } from "./dropkinds.ts";
 
 export interface PassOutcome {
   target: string; reason: "open" | "last_read" | "pressure";
@@ -169,8 +169,8 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   // 리시버마다 던질 수 있게 되는 시각: 꺾기 시작한 뒤 releaseAfterBreak. 꺾임이 없는 루트는 처음부터 가능
   const readyTime = new Map([...new Set([...task.progression, ...(hot ? [hot] : [])])].map((slot) => { const b = breakTime(trace(slot).frames.map((f) => f.pos)); return [slot, b === undefined ? 0 : b + qbRule.releaseAfterBreak] as const; }));
 
-  /** 핫 리드만 본다: 퀵 드롭을 마쳤고 그 리시버가 꺾은 뒤 releaseAfterBreak가 지났으면, 열렸는지 묻지 않고 던진다 (경기장 밖이면 기다린다) */
-  const hotRead = (t: number, i: number): ReadDecision => (t >= Math.max(setTime, readyTime.get(hot!)!) - 1e-9 && !project(hot!, i).out ? { throwTo: hot, looking: hot!, reason: "open" } : { looking: hot!, reason: "waiting" });
+  /** 핫 리드만 본다: 퀵 드롭을 마쳤고, 그 리시버가 꺾은 뒤 releaseAfterBreak가 지났거나 러셔가 HOT_RUSHER 안에 들었으면, 열렸는지 묻지 않고 던진다 (경기장 밖이면 기다린다) */
+  const hotRead = (t: number, i: number): ReadDecision => (t >= setTime - 1e-9 && (t >= readyTime.get(hot!)! - 1e-9 || nearestRusher(i).d <= HOT_RUSHER) && !project(hot!, i).out ? { throwTo: hot, looking: hot!, reason: "open" } : { looking: hot!, reason: "waiting" });
 
   // 읽기와 패스
   // QB가 보는 예상 거리의 오차 (readNoise). 리시버마다 플레이 동안 같은 값이고, 난수의 줄기를 따로 쓴다

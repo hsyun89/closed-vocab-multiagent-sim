@@ -4,6 +4,7 @@ import { N39_QB_RULE, qbCandidate, type QbRule } from "./qb.ts";
 import { DEFAULT_ZONE_RULE, type ZoneRule } from "./zone.ts";
 import { DEFAULT_AFTER_CATCH, type AfterCatchRule } from "./aftercatch.ts";
 import { DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
+import { DEFAULT_MAN_RULE, type ManRule } from "./coverage.ts";
 
 /** N43과 N44의 후보. e1:오차,문턱 (예상 거리에 오차), e2:문턱 (수비수의 반응을 모름), e3:오차,문턱 (둘 다). 아니면 undefined. */
 export function sightRule(name: string): QbRule | undefined {
@@ -28,13 +29,13 @@ export function sightRule(name: string): QbRule | undefined {
 }
 /** n39: N39의 엔진. q0: N40의 표와 경기장. r: 거기에 경기장 안의 루트. e1~e3, f1~f3, g: r 위의 N43~N45의 후보. 그 밖에는 지역 수비의 값(JSON)을 r 위에 얹는다. */
 export function engineOf(name: string): Engine {
-  // N46: <위의 이름>@{"zone":{...},"after":{...},"ball":{...},"qb":{...}}  앞의 엔진(r 또는 g:...) 위에 부품마다의 값을 얹는다
+  // N46: <위의 이름>@{"zone":{...},"after":{...},"ball":{...},"qb":{...},"man":{...}}  앞의 엔진(r 또는 g:...) 위에 부품마다의 값을 얹는다
   const at = name.indexOf("@");
   if (at > 0) {
-    const base = name.slice(0, at), over = JSON.parse(name.slice(at + 1)) as { zone?: Partial<ZoneRule>; after?: Partial<AfterCatchRule>; ball?: Partial<BallRule>; qb?: Partial<QbRule> }, known = ["zone", "after", "ball", "qb"];
+    const base = name.slice(0, at), over = JSON.parse(name.slice(at + 1)) as { zone?: Partial<ZoneRule>; after?: Partial<AfterCatchRule>; ball?: Partial<BallRule>; qb?: Partial<QbRule>; man?: Partial<ManRule> }, known = ["zone", "after", "ball", "qb", "man"];
     const qbRule = base === "r" ? qbCandidate() : sightRule(base);
     if (!qbRule || Object.keys(over).some((k) => !known.includes(k))) throw new Error(`엔진의 이름을 읽을 수 없습니다: ${name}`);
-    return ruleEngine({ qbRule: { ...qbRule, ...over.qb }, inBounds: 1, ...(over.zone ? { zoneRule: { ...DEFAULT_ZONE_RULE, ...over.zone } } : {}), ...(over.after ? { afterCatchRule: { ...DEFAULT_AFTER_CATCH, ...over.after } } : {}), ...(over.ball ? { ballRule: { ...DEFAULT_BALL_RULE, ...over.ball } } : {}) });
+    return ruleEngine({ qbRule: { ...qbRule, ...over.qb }, inBounds: 1, ...(over.zone ? { zoneRule: { ...DEFAULT_ZONE_RULE, ...over.zone } } : {}), ...(over.after ? { afterCatchRule: { ...DEFAULT_AFTER_CATCH, ...over.after } } : {}), ...(over.man ? { manRule: { ...DEFAULT_MAN_RULE, ...over.man } } : {}), ...(over.ball ? { ballRule: { ...DEFAULT_BALL_RULE, ...over.ball } } : {}) });
   }
   if (name === "n39") return ruleEngine({ qbRule: N39_QB_RULE });
   if (name === "q0") return ruleEngine({ qbRule: qbCandidate() });

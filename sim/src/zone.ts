@@ -49,7 +49,10 @@ export interface ZoneRule {
   matchTop?: number;        // 그 비율의 끝 (0~1)
 }
 
-export const DEFAULT_ZONE_RULE: ZoneRule = { readDelay: 0.6, perceptionDelay: 0.15, gain: 1.5, dropSpeed: 8, anchorToStart: 0.75, matchRadius: 7, matchWeight: 0.4, deepWidth: 6, deepCushion: 6.5, deepWeight: 0.3 };
+/** N45까지의 값 (예전 숫자를 다시 낼 때) */
+export const N39_ZONE_RULE: ZoneRule = { readDelay: 0.6, perceptionDelay: 0.15, gain: 1.5, dropSpeed: 8, anchorToStart: 0.75, matchRadius: 7, matchWeight: 0.4, deepWidth: 6, deepCushion: 6.5, deepWeight: 0.3 };
+/** 기본값 (N47의 판정으로 바뀜): N45까지의 값과 N41의 Z2(언더니스 수비수가 가라앉음)의 가운데 (N46의 λ 0.5) */
+export const DEFAULT_ZONE_RULE: ZoneRule = { readDelay: 0.7, perceptionDelay: 0.15, gain: 1.5, dropSpeed: 8.5, anchorToStart: 0.875, matchRadius: 7, matchWeight: 0.45, deepWidth: 7, deepCushion: 5.25, deepWeight: 0.65, sinkWidth: 4, sinkWeight: 0.5, sinkMax: 24 };
 
 export interface ZoneDefender { pos: Vec; vel: Vec; role: ZoneRole; home: Vec; losY: number }
 /** 같은 편 지역 수비수들의 자리. 짝짓기에서 누가 누구를 맡는지 모두가 같은 답을 내도록 함께 본다. */

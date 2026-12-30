@@ -10,6 +10,7 @@ import type { PassPlayResult } from "./passplay.ts";
 import { DEFAULT_ENGINE, ruleEngine, type Engine } from "./engine.ts";
 import { opponentCodes } from "./defense.ts";
 import { simulate } from "./sim.ts";
+import { N39_PASS } from "./passengine.ts";
 import { breakTime, DEFAULT_QB_RULE, qbArg, type DropKind } from "./qb.ts";
 import { rng } from "./protection.ts";
 import { rdp } from "./rdp.ts";
@@ -211,7 +212,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/pass_check.ts")) {
   const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), wantHeld = process.argv.includes("--held"), t0 = Date.now();
   const season = arg("season"), all = loadDropbacks(routeArg(arg("route-to") ?? arg("route-extra")), season || arg("file") ? arg("file") ?? `data/derived/pass_dropbacks_${season}.json` : undefined), step = +(arg("step") ?? 1), qb = arg("qb"), whole = season !== undefined, cases = all.cases.filter((_, i) => whole || all.held[i] === wantHeld).filter((_, i) => i % step === 0), seeds = Array.from({ length: +(arg("seeds") ?? 4) }, (_, i) => i + 1);
   console.log(`어휘가 덮는 드롭백: ${cases.length}/${whole ? all.total[0] + all.total[1] : all.total[+wantHeld]}`);
-  const rule = qbArg(), engine = rule ? ruleEngine({ qbRule: rule }) : DEFAULT_ENGINE;
+  const rule = qbArg(), engine = rule ? ruleEngine({ ...N39_PASS, qbRule: rule }) : process.argv.includes("--pass-n39") ? ruleEngine(N39_PASS) : DEFAULT_ENGINE; // --qb는 N40의 후보 (N45까지의 엔진 위에), --pass-n39는 N45까지의 기본값
   const run = check(cases, seeds, (arg("order") ?? "break") as ReadOrder, engine);
   print(`${whole ? `${season} 시즌` : wantHeld ? "남긴 절반" : "맞추는 절반"}${qb ? `, QB ${qb}` : ""}`, run, cases);
   if (arg("out")) writeFileSync(arg("out")!, JSON.stringify({ real: run.real, sim: run.sim, err: run.err, plays: cases.map((c) => ({ g: c.real.g, p: c.real.p, cov: c.real.cov, type: c.real.type })) }));

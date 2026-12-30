@@ -44,7 +44,8 @@ export const DEFAULT_RESULT_MODEL: PassResultModel = {sepKnots: [0.5, 1, 1.5, 2,
   complete: [-1.996466, 0.636356, 1.16269, -0.012356, 0.408267, 0.03801, -0.36912, -0.191929, -0.427265, 0.033876, -0.600639, -0.80269, -0.492572, 0.080418, 0.469693], 
   intercept: [-2.669099, 0.445101, -0.836999, 0.10139, -0.35276, -0.581761, -0.378906, 0.049883, 0.195325, 0.446941, 0.37103, 1.163295, -0.658712, -0.290256, 0.68703] };
 
-export const DEFAULT_QB_RULE: QbRule = {
+/** N39까지의 규칙 (예전 숫자를 다시 낼 때. --pass-n39, pass_check.ts의 --qb=n39). */
+export const N39_QB_RULE: QbRule = {
   shotgunMinDepth: 3,
   dropEffort: {
     shotgun: { reactionDelay: 0.2, accelScale: 0.4, cruiseSpeed: 2, cornerTolerance: 0.2 },
@@ -60,8 +61,8 @@ export const DEFAULT_QB_RULE: QbRule = {
   catchRadius: 1, pressureRelease: 0.1,
 };
 
-/** N39까지의 규칙 (예전 숫자를 다시 낼 때. pass_check.ts의 --qb=n39). */
-export const N39_QB_RULE: QbRule = { ...DEFAULT_QB_RULE };
+/** 기본값 (N47의 판정으로 바뀜): 빗나간 패스까지 센 결과의 표와 경기장(N40), 깊을수록 덜 열려도 던짐과 오차(N45), 지역 수비 사이로 달려 올라가는 리시버(N46), 대인 수비의 문턱(N47). params/pass_engine.json과 같다. */
+export const DEFAULT_QB_RULE: QbRule = { ...N39_QB_RULE, resultModel: DEFAULT_RESULT_MODEL, fieldCheck: true, openSeparation: 1.5, openDeep: 1, readNoise: 0.5, runNeed: 99, manNeed: 0.5 };
 /** N40의 후보. 인자가 없으면 Q0 (결과의 표와 경기장만), pOpen이 있으면 Q1, readNoise까지 있으면 Q2. */
 export const qbCandidate = (c: { pOpen?: number; readDwell?: number; readNoise?: number } = {}): QbRule => ({ ...N39_QB_RULE, resultModel: DEFAULT_RESULT_MODEL, fieldCheck: true, ...c });
 /** 명령줄의 --qb=n39 | base | pOpen,readDwell[,readNoise]. 없으면 undefined (엔진의 기본값). */

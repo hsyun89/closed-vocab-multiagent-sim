@@ -5,7 +5,7 @@ import { loadDropbacks, LOS } from "./pass_check.ts";
 import { mean, quantile } from "./realroutes.ts";
 import { BINS, zoneScene } from "./zone_diag.ts";
 import type { Vec } from "./types.ts";
-import { DEFAULT_ZONE_RULE, playZoneTeam, type ZoneRule } from "./zone.ts";
+import { N39_ZONE_RULE, playZoneTeam, type ZoneRule } from "./zone.ts";
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y), Q5 = [0.1, 0.25, 0.5, 0.75, 0.9], WEIGHT = [0.4, 0.4, 0.2];
 type Scene = ReturnType<typeof zoneScene>;
@@ -23,14 +23,14 @@ export function zoneLoss(set: Scene[], rule: ZoneRule, base: number): { L: numbe
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/zone_match_fit.ts")) {
   const cand = process.argv.find((a) => a.startsWith("--cand="))?.slice(7) ?? "now", a21 = loadDropbacks(0), a18 = loadDropbacks(0, "data/derived/pass_dropbacks_2018_fit.json");
   const all = [...a21.cases.filter((_, i) => !a21.held[i]), ...a18.cases].filter((c) => c.real.type === "Zone").map(zoneScene), quick = all.filter((_, i) => i % 4 === 0);
-  const baseQ = zoneLoss(quick, DEFAULT_ZONE_RULE, 1).pos, baseA = zoneLoss(all, DEFAULT_ZONE_RULE, 1).pos;
+  const baseQ = zoneLoss(quick, N39_ZONE_RULE, 1).pos, baseA = zoneLoss(all, N39_ZONE_RULE, 1).pos;
   const say = (n: string, l: ReturnType<typeof zoneLoss>) => console.log(`${n} L ${l.L.toFixed(3)}  거리의 차 ${l.gap.toFixed(3)} (던질 때 ${l.bins[0].map((x) => x.toFixed(2)).join("/")}, 0.5초 전 ${l.bins[1].map((x) => x.toFixed(2)).join("/")})  자리의 오차 ${l.pos.toFixed(3)}`);
   const grid = (lo: number, hi: number, step: number) => Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => +(lo + i * step).toFixed(3));
   const grids: Partial<Record<keyof ZoneRule, number[]>> = { gain: grid(0.5, 4, 0.5), readDelay: grid(0, 1.2, 0.2), dropSpeed: grid(3, 9, 1), anchorToStart: grid(0, 1, 0.25), matchRadius: grid(3, 13, 2), matchWeight: grid(0, 1, 0.1), deepWidth: grid(2, 14, 2), deepCushion: grid(0, 8, 1), deepWeight: grid(0, 1, 0.1) };
-  let rule: ZoneRule = { ...DEFAULT_ZONE_RULE };
+  let rule: ZoneRule = { ...N39_ZONE_RULE };
   if (cand === "Z2") { Object.assign(rule, { sinkWidth: 6, sinkWeight: 0.4, sinkMax: 14 }); Object.assign(grids, { sinkWidth: grid(2, 12, 2), sinkWeight: grid(0, 1, 0.1), sinkMax: grid(8, 24, 2) }); }
   if (cand === "Z3") { Object.assign(rule, { matchFrom: 1.2, matchRate: 0.4, matchTop: 0.8 }); Object.assign(grids, { matchFrom: grid(0.4, 2.4, 0.4), matchRate: [0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.2, 2], matchTop: grid(0.4, 1, 0.1) }); }
-  if (cand === "now") say("지금", zoneLoss(all, DEFAULT_ZONE_RULE, baseA));
+  if (cand === "now") say("지금", zoneLoss(all, N39_ZONE_RULE, baseA));
   else {
     let best = zoneLoss(quick, rule, baseQ).L;
     for (let sweep = 1; sweep <= 2; sweep++) {

@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { ruleEngine } from "./engine.ts";
 import { check, judge, loadDropbacks, type PassCase } from "./pass_check.ts";
+import { N39_PASS } from "./passengine.ts";
 import { qbCandidate } from "./qb.ts";
 import { localPath, mean, quantile } from "./realroutes.ts";
 
@@ -17,7 +18,7 @@ export function choiceLoss(run: ReturnType<typeof check>) {
   return { L: depth / 1.5 + sep / 0.5 + time / 0.3, depth, sep, time };
 }
 const name = (c: Cand) => (c.pOpen === undefined ? "Q0" : `${c.readNoise ? "Q2" : "Q1"} ${[c.pOpen, c.readDwell, c.readNoise].filter((x) => x !== undefined).join(",")}`);
-const run = (cases: PassCase[], c: Cand, seeds: number[]) => check(cases, seeds, "break", ruleEngine({ qbRule: qbCandidate(c) }));
+const run = (cases: PassCase[], c: Cand, seeds: number[]) => check(cases, seeds, "break", ruleEngine({ ...N39_PASS, qbRule: qbCandidate(c) }));
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/qbchoice_fit.ts")) {
   const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), all = loadDropbacks(), fit = all.cases.filter((_, i) => !all.held[i]);

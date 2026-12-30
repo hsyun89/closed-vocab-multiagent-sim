@@ -1,0 +1,12 @@
+{
+  "note": "패스 쪽 엔진의 기본값 가운데 N45~N47에서 고른 QB의 값과 경기장의 선 (sim/src/qb.ts의 DEFAULT_QB_RULE, sim/src/passplay.ts의 DEFAULT_IN_BOUNDS와 같아야 한다). 2018 시즌의 맞추는 절반에서 고르고 남긴 절반에서 판정했다. 단위는 야드. 지역 수비의 값은 zone_coverage.json, 결과의 표는 pass_result.json. 예전 값은 --pass-n39.",
+  "qb": {
+    "openSeparation": 1.5,
+    "openDeep": 1,
+    "readNoise": 0.5,
+    "runNeed": 99,
+    "manNeed": 0.5,
+    "fieldCheck": true
+  },
+  "inBounds": 1
+}

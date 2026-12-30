@@ -32,9 +32,10 @@ export interface PassPlayResult extends SimResult {
 /** seed를 주면 러셔가 블로커를 벗겨 내는 일이 그 시드대로 일어난다. 없으면 블로커가 끝까지 버틴다. */
 export interface PassPlayOptions extends SimOptions { manRule?: ManRule; zoneRule?: ZoneRule; ballRule?: BallRule; qbRule?: QbRule; rushRule?: RushRule; seed?: number;
   afterCatchRule?: AfterCatchRule | false; // false면 잡은 뒤를 돌리지 않는다
-  inBounds?: number; // 루트를 뛰는 선수를 사이드라인과 엔드라인에서 이만큼 안쪽에 둔다 (야드. N41). 없으면 밖으로도 나간다
+  inBounds?: number | false; // 루트를 뛰는 선수를 사이드라인과 엔드라인에서 이만큼 안쪽에 둔다 (야드. N41). 없으면 DEFAULT_IN_BOUNDS, false면 밖으로도 나간다 (N45까지의 엔진)
   goalY?: number }                         // 골라인 (필드 좌표). 없으면 터치다운이 없다
 
+export const DEFAULT_IN_BOUNDS = 1;
 const DT = 0.1;
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -48,8 +49,9 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     return p;
   };
 
-  if (opt.inBounds !== undefined) {
-    const m = opt.inBounds, top = opt.goalY === undefined ? Infinity : opt.goalY + 10 - m, runs = new Set(play.assignments.filter((a) => a.task.kind === "route").map((a) => a.slot));
+  const inBounds = opt.inBounds ?? DEFAULT_IN_BOUNDS;
+  if (inBounds !== false) {
+    const m = inBounds, top = opt.goalY === undefined ? Infinity : opt.goalY + 10 - m, runs = new Set(play.assignments.filter((a) => a.task.kind === "route").map((a) => a.slot));
     for (const p of base.players) if (runs.has(p.slot)) p.frames = p.frames.map((f, i, all) => {
       const cut = (q: Vec): Vec => ({ x: Math.min(NFL_FIELD.width - m, Math.max(m, q.x)), y: Math.min(top, q.y) }), pos = cut(f.pos);
       return pos.x === f.pos.x && pos.y === f.pos.y ? f : { ...f, pos, speed: i ? dist(pos, cut(all[i - 1].pos)) / DT : f.speed };

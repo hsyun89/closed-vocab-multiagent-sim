@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_ENGINE, ruleEngine } from "../src/engine.ts";
 import { engineOf, sightRule } from "../src/passengine.ts";
-import { DEFAULT_QB_RULE, openNeed, qbCandidate, type QbRule } from "../src/qb.ts";
+import { N39_QB_RULE, openNeed, qbCandidate, type QbRule } from "../src/qb.ts";
 import { sightLoss } from "../src/qbsight_fit.ts";
+import { DEFAULT_ZONE_RULE } from "../src/zone.ts";
 import { loadLimits } from "../src/sim.ts";
 import { loadPlay } from "../src/validate.ts";
 
@@ -14,9 +15,10 @@ const ctx = { setup: { ballX: 160 / 6, losY: 30 }, limits: loadLimits(fileURLToP
 const smash = ex("smash"), c2 = ex("defense_cover2"), c3 = ex("defense_cover3");
 const passes = (q: QbRule, d = c3) => Array.from({ length: 30 }, (_, k) => ruleEngine({ qbRule: q, inBounds: 1 }).passPlay(smash, d, ctx, 500 + k)).flatMap((r) => (r.pass ? [r.pass] : []));
 
-test("QB가 보는 것의 선택지는 기본값에 없다", () => {
-  for (const k of ["foresee", "openDeep", "reactScatter", "readNoise"] as const) assert.equal(DEFAULT_QB_RULE[k], undefined);
-  assert.deepEqual(DEFAULT_ENGINE.passPlay(smash, c3, ctx, 9).pass, engineOf("n39").passPlay(smash, c3, ctx, 9).pass);
+test("QB가 보는 것의 선택지는 예전 규칙(N39)에 없고, 이름 default는 기본 엔진이다", () => {
+  for (const k of ["foresee", "openDeep", "reactScatter", "readNoise"] as const) assert.equal(N39_QB_RULE[k], undefined);
+  assert.deepEqual(DEFAULT_ENGINE.passPlay(smash, c3, ctx, 9).pass, engineOf("default").passPlay(smash, c3, ctx, 9).pass);
+  assert.deepEqual(DEFAULT_ENGINE.passPlay(smash, c3, ctx, 9), engineOf(`g:1.5,1,0.5@{"qb":{"runNeed":99,"manNeed":0.5},"zone":${JSON.stringify(DEFAULT_ZONE_RULE)}}`).passPlay(smash, c3, ctx, 9));
 });
 test("깊이의 문턱: 5야드까지 openSeparation, 20야드부터 openDeep, 사이는 곧은 선. openDeep이 없으면 깊이와 상관없다", () => {
   const q = { ...qbCandidate(), openSeparation: 2, openDeep: 1 };

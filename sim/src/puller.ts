@@ -6,6 +6,7 @@
 // 사용법: node src/puller.ts [--seeds=4] [--pull-gain= --pull-meet= 등 run.ts의 ruleOverrides의 인자] [--out=파일(저장소 밖)]
 //         node src/puller.ts --cells=28,32,34,43 [--drawings=40 --seeds=25] [--no-aim]   칸의 풀러(LG)와 엔드(SDE)를 같은 자로
 //         node src/puller.ts --fit   2단계: 부품에서 G(gain)와 M(gain × meet)을 고르고 5겹 교차 검증 (끝을 다른 블로커가 맡지 않은 런)
+//         node src/puller.ts --yards [--seeds=4] [규칙의 인자]   갭과 풀러의 런만의 야드와 0야드 이하 (parts_vs_full.ts와 같은 런, 같은 시드), 지금과 명령줄의 규칙
 import { writeFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, assignSchemeBlocks, claimedBy, lineEdges, ruleOverrides, simulateRun, stepCarrier, stepRunDefender, stepSchemeBlocker, type BlockRole, type Mover, type RunDefender, type RunRule } from "./run.ts";
@@ -107,6 +108,12 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/puller.ts")) {
           rows.push([measure({ dir: 1 }, { p: s.blockers[b], e: s.defenders[q], c: s.carrier, target: -1, end: s.carrier.length - 1 }, Math.ceil(t * 10))]); } }
       const all = avg(rows.map((r) => (Number.isFinite(r[0].car) ? 1 : 0)));
       console.log(`| ${c.cell} ${c.concept} × ${c.def} | ${cum(rows, "t12").map(pct).join(" / ")} | ${cum(rows, "t09").map(pct).join(" / ")} | ${cum(rows, "carAny").map(pct).join(" / ")} (${pct(all)}) | ${[0, 1, 2].map((i) => f2(med(rows.map((r) => r[0].gap[i])))).join(" / ")} | ${[0, 1, 2].map((i) => f2(med(rows.map((r) => r[0].side[i])))).join(" / ")} | ${f2(med(ct))} |`); }
+  } else if (process.argv.includes("--yards")) {
+    const { loadRunPlays, wideZoneFlow } = await import("./run_lab.ts"), { inputOf, VARIANTS } = await import("./gap.ts"), half = loadRunPlays("game").filter((p) => !p.heldOut), wide = wideZoneFlow(half), l3 = VARIANTS.find((v) => v.name.startsWith("L3"))!, S = +(arg("seeds") ?? 4);
+    const runs = half.map((pl, i) => ({ pl, i })).filter(({ pl }) => pl.lab.scheme === "gap" && pl.lab.pulls?.length && inputOf(pl, l3, wide)).map(({ pl, i }) => ({ pl, i, inp: inputOf(pl, VARIANTS[0], wide)! })), of = (r: RunRule) => runs.map((x) => Array.from({ length: S }, (_, k) => simulateRun(x.inp, r, 12, rng((k + 1) * 100003 + x.i)).gain));
+    const a = of(DEFAULT_RUN_RULE), b = of(rule), games = runs.map((r) => r.pl.s.g), all = runs.map((_, i) => i), show = (name: string, ix: number[]) => { const m = (g: number[][], js: number[]) => avg(js.map((j) => avg(g[j]))), l = (g: number[][], js: number[]) => avg(js.map((j) => avg(g[j].map((x) => (x <= 0 ? 1 : 0))))), real = runs.map((r) => [r.pl.s.gain]), gs = ix.map((i) => games[i]), at = (js: number[]) => js.map((j) => ix[j]);
+      console.log(`${name} ${ix.length}런: 실제 ${f2(m(real, ix))}야드 ${(100 * l(real, ix)).toFixed(1)}%; 지금 ${f2(m(a, ix))}, ${(100 * l(a, ix)).toFixed(1)}%; 이 규칙 ${f2(m(b, ix))}, ${(100 * l(b, ix)).toFixed(1)}%. 이 규칙 − 지금: 야드 ${boot(gs, (js) => m(b, at(js)) - m(a, at(js))).map(f2).join("~")}, 0야드 이하 ${boot(gs, (js) => l(b, at(js)) - l(a, at(js))).map((x) => (100 * x).toFixed(1)).join("~")}%p`); };
+    show("갭과 풀러의 모든 런", all); show("샷건", all.filter((i) => ["SHOTGUN", "PISTOL"].includes(runs[i].pl.s.formation))); show("그 밖", all.filter((i) => !["SHOTGUN", "PISTOL"].includes(runs[i].pl.s.formation)));
   } else if (process.argv.includes("--fit")) {
     const { loadRunPlays, wideZoneFlow } = await import("./run_lab.ts"), fit = loadRunPlays("game").filter((p) => !p.heldOut), runs = pullRuns(fit, wideZoneFlow(fit)).filter((r) => !r.claimed), games = runs.map((r) => r.pl.s.g), real = runs.map((r) => [measure(r, realTrace(r), r.pl.stop)]), ix = runs.map((_, i) => i);
     const cands: Cand[] = GAINS.flatMap((gain) => MEETS.map((meet) => ({ gain, meet, recs: runs.map((r) => [measure(r, hybrid(r, { ...rule, pullGain: gain, pullMeet: meet }, false, false, r.pl.stop), r.pl.stop)]) }))), now = cands.find((c) => c.gain === 2 && c.meet === 2.5)!;

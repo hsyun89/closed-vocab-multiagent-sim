@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Vec } from "./types.ts";
 import type { MotionLimits } from "./kinematics.ts";
-import { assignRunBlocks, assignSchemeBlocks, claimedBy, lineEdges, quantileDraw, simulateRun, stepCarrier, stepRunBlocker, stepRunDefender, stepSchemeBlocker, turned,
+import { assignRunBlocks, assignSchemeBlocks, claimedBy, lineEdges, markBox, quantileDraw, simulateRun, stepCarrier, stepRunBlocker, stepRunDefender, stepSchemeBlocker, turned,
   type BlockRole, type CarrierPolicy, type DefClass, type Mover, type RunDefender, type RunInput, type RunOutcome, type RunRule, type SchemeRule } from "./run.ts";
 import { rng } from "./protection.ts";
 import { limits, localPath, mean, quantile } from "./realroutes.ts";
@@ -73,6 +73,7 @@ const edgeU = (g: number, p: number, j: number) => { let h = (Math.imul(g, 26544
 export function simDefenders(pl: LabPlay, rule: RunRule, to = pl.stop, tap?: (k: number, ds: RunDefender[]) => void): Vec[][] {
   const ds: RunDefender[] = pl.def.map((d) => ({ pos: { ...d.p[0] }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls }));
   if (rule.edgeOne) { const e = lineEdges(pl.off.map((o) => o.p[0]), pl.def.map((d) => d.p[0])); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, edgeU(pl.s.g, pl.s.p, j)); } } // N25, N26 S
+  markBox(ds, pl.off.map((o) => o.p[0]), rule); // N55
   if (rule.lbHoldQ) ds.forEach((d, j) => { if (d.cls === "lb") d.lbDepth = quantileDraw(rule.lbHoldQ!, edgeU(pl.s.g, pl.s.p, j)); }); // N38 Q
   if (rule.contactQ) ds.forEach((d, j) => { d.reach = quantileDraw(rule.contactQ!, edgeU(pl.s.g, pl.s.p, j + 100)); }); // N50 B
   const out = ds.map((d) => [{ ...d.pos }]);

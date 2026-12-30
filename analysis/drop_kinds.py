@@ -74,12 +74,12 @@ for week in range(1, 9):
             D = [i for i in tr if rl.get(i) == "Coverage"]
             if len(D) == 7:
                 k, names = ROLES[cov]; by_depth = sorted(D, key=lambda i: -tr[i][20, 0])
-                for i in by_depth[:k]: zones.append((pa, "deep", tr[i][:, 0]))
-                for nm, i in zip(names, sorted(by_depth[k:], key=lambda i: tr[i][20, 1])): zones.append((pa, "hook" if nm.startswith("hook") else "flat", tr[i][:, 0]))
+                for i in by_depth[:k]: zones.append((pa, "deep", tr[i][:, 0], st))
+                for nm, i in zip(names, sorted(by_depth[k:], key=lambda i: tr[i][20, 1])): zones.append((pa, "hook" if nm.startswith("hook") else "flat", tr[i][:, 0], st))
 
 r2 = lambda v: round(float(v), 2)
 q5 = lambda v: [r2(a) for a in np.percentile(v, [10, 25, 50, 75, 90])]
-out = {"note": "2021 시즌 1~8주 패스 플레이에서 잰 모은 통계 (analysis/drop_kinds.py, 연구 그래프의 N54). 단위는 초, 야드. 분위수는 10/25/50/75/90%. path의 줄은 [시각, 스크리미지 라인 뒤의 깊이의 중앙값, 스냅 때 자리에서 옆으로 간 거리의 중앙값, 남은 드롭백의 수].", "half": HALF, "games": len(mine), "qb": {}, "zone_depth": {}, "blitz": {}}
+out = {"note": "2021 시즌 1~8주 패스 플레이에서 잰 모은 통계 (analysis/drop_kinds.py, 연구 그래프의 N54). 단위는 초, 야드. 분위수는 10/25/50/75/90%. path의 줄은 [시각, 스크리미지 라인 뒤의 깊이의 중앙값, 스냅 때 자리에서 옆으로 간 거리의 중앙값, 남은 드롭백의 수].", "half": HALF, "games": len(mine), "qb": {}, "zone_depth": {}, "zone_depth_shotgun": {}, "blitz": {}}
 for kind in ("rollout", "play_action", "drop"):
     out["qb"][kind] = {}
     for st in ("shotgun", "underCenter"):
@@ -87,16 +87,16 @@ for kind in ("rollout", "play_action", "drop"):
         if len(d) < 20: out["qb"][kind][st] = {"n": len(d)}; continue
         path = [[k / 10, r2(np.median([a["q"][k, 0] for a in d if len(a["q"]) > k])), r2(np.median([a["q"][k, 1] for a in d if len(a["q"]) > k])), sum(len(a["q"]) > k for a in d)] for k in range(0, 46)]
         out["qb"][kind][st] = {"n": len(d), "throw_time": q5([a["t"] for a in th]), "side_at_throw": q5([a["q"][-1, 1] for a in th]), "depth_at_throw": q5([a["q"][-1, 0] for a in th]), "pressure_share": r2(np.mean([a["press"] for a in d])), "sack_share": r2(np.mean([not a["thrown"] for a in d])), "play_action_share": r2(np.mean([a["pa"] == 1 for a in d])), "path": [r for r in path if r[3] >= 30]}
-for cls in ("hook", "flat", "deep"):
+for cls, key, styles in [(c, k, s) for c in ("hook", "flat", "deep") for k, s in (("zone_depth", None), ("zone_depth_shotgun", "shotgun"))]:
     rows = []
     for k in range(0, 31):
-        a, c = ([v[k] for q, m, v in zones if q == w and m == cls and len(v) > k] for w in (1, 0))
+        a, c = ([v[k] for q, m, v, s in zones if q == w and m == cls and len(v) > k and styles in (None, s)] for w in (1, 0))
         if len(a) >= 50: rows.append([k / 10, r2(np.median(a)), r2(np.median(c)), r2(np.median(a) - np.median(c)), len(a), len(c)])
-    out["zone_depth"][cls] = rows
+    out[key][cls] = rows
 for nm, ok in (("unaccounted", lambda r, b: r > b), ("accounted", lambda r, b: r <= b), ("six_vs_five", lambda r, b: r == 6 and b == 5), ("five_vs_five", lambda r, b: r == 5 and b == 5), ("four_vs_five", lambda r, b: r == 4 and b == 5)):
     v = [t for r, b, t, near in blitz if ok(r, b)]; w = [near for r, b, t, near in blitz if ok(r, b) and near == near]; out["blitz"][nm] = {"n": len(v), "throw_time": q5(v), "rusher_at_throw": q5(w)} if len(v) >= 20 else {"n": len(v)}
 if "out" in opt: json.dump(out, open(opt["out"], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 for kind, d in out["qb"].items():
     for st, v in d.items(): print(kind, st, {k: x for k, x in v.items() if k != "path"}); print("   ", [r for r in v.get("path", []) if round(r[0] * 10) % 5 == 0])
-for cls, rows in out["zone_depth"].items(): print(cls, [r for r in rows if round(r[0] * 10) % 5 == 0])
+for cls, rows in [(f"{c} {k[11:]}", r) for k in ("zone_depth", "zone_depth_shotgun") for c, r in out[k].items()]: print(cls, [r for r in rows if round(r[0] * 10) % 5 == 0])
 for k, v in out["blitz"].items(): print(k, v)

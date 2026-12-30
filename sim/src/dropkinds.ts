@@ -30,7 +30,7 @@ export type FakeClass = "hook" | "flat";
 /** 플레이 액션에 언더니스 지역 수비수가 하는 일: until초까지 스냅의 자리보다 step야드 얕은 곳을 겨냥하고, 그 뒤에 평소대로 내려간다. */
 export interface FakeStep { step: number; until: number }
 export type FakeRule = Record<FakeClass, FakeStep>;
-export const DEFAULT_FAKE_RULE: FakeRule = { hook: { step: 0.5, until: 1.9 }, flat: { step: 1.5, until: 1.0 } };
+export const DEFAULT_FAKE_RULE: FakeRule = { hook: { step: 0, until: 1.9 }, flat: { step: 0, until: 1.3 } };
 export const fakeClass = (role: string): FakeClass | undefined => (role.startsWith("hook") ? "hook" : /flat/.test(role) ? "flat" : undefined);
 
 /** 드롭의 이름에서 종류와 쪽(오른쪽 +1). 다른 드롭이면 undefined. */

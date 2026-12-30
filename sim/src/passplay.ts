@@ -72,7 +72,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   const kinds = opt.dropKinds === false ? undefined : opt.dropKinds ?? DEFAULT_DROP_KINDS, named = dropKind(task.drop), curve = named && kinds?.[named.kind]?.[style], blockSlots = play.assignments.filter((a) => a.task.kind === "block").map((a) => a.slot);
   // 핫 리드 (N54): 맡을 사람이 없는 러셔가 있으면 퀵 드롭을 하고 핫 리드만 본다
   const hot = kinds && hotTarget(task, D.rushers.length, blockSlots.length), hotPressure = kinds && task.hotRead?.trigger === "pressure_time" ? task.hotRead.target : undefined;
-  for (const s of [hot, hotPressure]) if (s !== undefined && play.assignments.find((a) => a.slot === s)?.task.kind !== "route") throw new Error(`핫 리드 ${s}에게 루트가 없다`);
+  for (const s of kinds && task.hotRead?.target ? [task.hotRead.target] : []) if (play.assignments.find((a) => a.slot === s)?.task.kind !== "route") throw new Error(`핫 리드 ${s}에게 루트가 없다`);
   // 드롭의 종류를 모르는 이름과, 읽지 않기로 한 롤아웃과 플레이 액션은 5step으로 본다
   const kind = hot ? "quick" : (["quick", "3step", "5step", "7step"].includes(task.drop) ? task.drop : "5step") as DropKind;
   const depth = Math.max(startDepth + 0.5, qbRule.dropDepth[style][kind]);
@@ -105,7 +105,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
   const zoneRoles = D.zone.map((d) => {
     const role = ZONE_ROLES[d.coverage]?.[d.role];
     if (!role) throw new Error(`${d.coverage}에 없는 구역: ${d.role}`);
-    const fc = task.drop === "play_action" && kinds ? fakeClass(d.role) : undefined;
+    const fc = task.drop === "play_action" && kinds && !hot ? fakeClass(d.role) : undefined;
     return { start: d.start, role, lim: limOf(d.position), ...(fc ? { fake: (opt.fakeRule ?? DEFAULT_FAKE_RULE)[fc] } : {}) };
   });
   playZoneTeam(recs, zoneRoles, origin, opt.zoneRule ?? DEFAULT_ZONE_RULE).forEach((path, i) => defenders.push(toTrace(D.zone[i].slot, D.zone[i].position, D.zone[i].role, path)));

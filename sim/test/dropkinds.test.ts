@@ -44,7 +44,9 @@ test("핫 리드: 러셔가 블로커보다 많을 때만 켜지고, 그때는 �
   assert.equal(hotTarget(t, 6, 5), "Z"); assert.equal(hotTarget(t, 5, 5), undefined);
   for (const r of play(hot("blitz_unaccounted"), send(c1, "W", "N"))) assert.equal(r.pass?.target, "Z");
   assert.deepEqual(play(hot("blitz_unaccounted"), send(c1, "W")), play(cold, send(c1, "W")));
-  assert.throws(() => play(hot("blitz_unaccounted", "LT"), send(c1, "W", "N"), DEFAULT_ENGINE, 1), /루트가 없다/);
+  for (const d of [send(c1, "W", "N"), c1]) assert.throws(() => play(hot("blitz_unaccounted", "LT"), d, DEFAULT_ENGINE, 1), /루트가 없다/); // 블리츠가 아니어도 드러난다
+  const pa = qb(hot("blitz_unaccounted"), (q) => { q.drop = "play_action"; }), b3 = send(c3, "W", "M"); // 핫 리드가 켜지면 페이크가 없으므로 수비수도 끌려오지 않는다
+  assert.deepEqual(play(pa, b3), play(hot("blitz_unaccounted"), b3));
 });
 test("핫 리드의 pressure_time: 압박을 받아 던질 때만 그 리시버에게 간다", () => {
   const b = send(c1, "W", "SS"), a = play(hot("pressure_time", "H"), b, DEFAULT_ENGINE, 150), z = play(cold, b, DEFAULT_ENGINE, 150);

@@ -1,5 +1,5 @@
 // 플레이 액션에 언더니스 수비수가 끌려 올라오는 정도(step, until)를 맞추는 절반의 깊이의 차에 맞춘다 (연구 그래프의 N54).
-// 자: 플레이 액션과 아닌 것의 "스냅 뒤의 깊이의 움직임"의 차 (스냅 때 이미 서 있던 자리의 차를 뺌). 실제는 params/drop_kinds.json의 zone_depth, 엔진은 콘셉트 넷 × Cover 2, 3의 평균.
+// 자: 플레이 액션과 아닌 것의 "스냅 뒤의 깊이의 움직임"의 차 (스냅 때 이미 서 있던 자리의 차를 뺌). 실제는 params/drop_kinds.json의 zone_depth_shotgun, 엔진은 콘셉트 넷 × Cover 2, 3의 평균.
 // 사용법: node src/dropkinds_fit.ts [--held=<남긴 절반의 결과 파일>] [--qb=<결과 파일>]   (--held를 주면 맞추지 않고 기본값을 그 파일과 견주고, --qb를 주면 쿼터백의 길을 견준다)
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -24,7 +24,7 @@ type Row = [number, number, number, number, number, number]; // 시각, 플레�
 export const realShift = (rows: Row[]) => AT.map((t) => rows.find((r) => r[0] === t)![3] - rows[0][3]);
 const engineShift = (cls: FakeClass, f: FakeStep) => { const a = depth(cls, f), b = depth(cls); return a.map((x, i) => x - b[i]); }, err = (a: number[], b: number[]) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length, show = (a: number[]) => a.map((x) => x.toFixed(2)).join(" ");
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/dropkinds_fit.ts")) {
-  const held = process.argv.find((a) => a.startsWith("--held="))?.slice(7), Z = JSON.parse(readFileSync(held ?? file("params/drop_kinds.json"), "utf8")).zone_depth;
+  const held = process.argv.find((a) => a.startsWith("--held="))?.slice(7), Z = JSON.parse(readFileSync(held ?? file("params/drop_kinds.json"), "utf8")).zone_depth_shotgun; // 엔진의 예제가 모두 샷건이라 실제도 샷건끼리 견준다 (대형을 섞은 것은 zone_depth)
   for (const cls of ["hook", "flat"] as const) {
     const real = realShift(Z[cls]);
     if (held) { const e = engineShift(cls, DEFAULT_FAKE_RULE[cls]); console.log(`${cls}: 실제 ${show(real)} | 엔진 ${show(e)} | 평균 |차| ${err(e, real).toFixed(2)}야드`); continue; }

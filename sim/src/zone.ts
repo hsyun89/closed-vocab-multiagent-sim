@@ -4,6 +4,7 @@
 import type { Vec } from "./types.ts";
 import type { MotionLimits } from "./kinematics.ts";
 import { stepTowardVelocity, type Observed } from "./coverage.ts";
+import type { FakeStep } from "./dropkinds.ts";
 
 /** x는 공 기준 좌우(공격이 볼 때 오른쪽 +), depth는 스크리미지 라인에서 수비 쪽(야드). */
 export interface ZoneSpot { x: number; depth: number }
@@ -62,7 +63,7 @@ export const DEFAULT_ZONE_RULE: ZoneRule = { readDelay: 0.7, perceptionDelay: 0.
 
 /** 깊은 수비수가 리시버 위로 두는 여유 */
 export const cushionOf = (role: ZoneRole, rule: ZoneRule): number => (role.top === "half" ? rule.halfCushion : role.top === "third" ? rule.thirdCushion : role.top === "middle" ? rule.middleCushion : undefined) ?? rule.deepCushion;
-export interface ZoneDefender { pos: Vec; vel: Vec; role: ZoneRole; home: Vec; losY: number }
+export interface ZoneDefender { pos: Vec; vel: Vec; role: ZoneRole; home: Vec; losY: number; /** 플레이 액션에 끌려 올라옴 (N54): until초까지 이 자리를 겨냥한다 */ fake?: { spot: Vec; until: number } }
 /** 같은 편 지역 수비수들의 자리. 짝짓기에서 누가 누구를 맡는지 모두가 같은 답을 내도록 함께 본다. */
 export interface ZoneTeam { homes: { home: Vec; deep: boolean }[]; me: number }
 
@@ -75,11 +76,11 @@ function matched(team: ZoneTeam, recs: Vec[], rule: ZoneRule): Vec | undefined {
 }
 
 /** origin은 스냅 때 공의 위치(x)와 스크리미지 라인(y)이다. */
-export function initZoneDefender(start: Vec, role: ZoneRole, origin: Vec, rule: ZoneRule = DEFAULT_ZONE_RULE): ZoneDefender {
+export function initZoneDefender(start: Vec, role: ZoneRole, origin: Vec, rule: ZoneRule = DEFAULT_ZONE_RULE, fake?: FakeStep): ZoneDefender {
   const abs = { x: origin.x + role.landmark.x, y: origin.y + role.landmark.depth };
   const rel = { x: start.x + (role.landmark.x - role.start.x), y: start.y + (role.landmark.depth - role.start.depth) };
   const a = rule.anchorToStart;
-  return { pos: { ...start }, vel: { x: 0, y: 0 }, role, home: { x: a * rel.x + (1 - a) * abs.x, y: a * rel.y + (1 - a) * abs.y }, losY: origin.y };
+  return { pos: { ...start }, vel: { x: 0, y: 0 }, role, home: { x: a * rel.x + (1 - a) * abs.x, y: a * rel.y + (1 - a) * abs.y }, losY: origin.y, ...(fake ? { fake: { spot: { x: start.x, y: start.y - fake.step }, until: fake.until } } : {}) };
 }
 
 /** 지역 수비수를 dt만큼 움직인다. seen은 perceptionDelay 전의 리시버들이다. */
@@ -106,6 +107,7 @@ export function stepZoneDefender(d: ZoneDefender, t: number, seen: Observed[], l
     else if (r) target = { x: d.home.x + w * (r.x - d.home.x), y: d.home.y + w * (r.y - d.home.y) };
     else target = { ...d.home };
   }
+  if (d.fake && t < d.fake.until) target = { ...d.fake.spot };
   const gain = d.role.deep ? rule.deepGain ?? rule.gain : rule.gain;
   let want = { x: gain * (target.x - d.pos.x), y: gain * (target.y - d.pos.y) };
   const w = Math.hypot(want.x, want.y), cap = Math.min(rule.dropSpeed, lim.vMax);
@@ -115,14 +117,14 @@ export function stepZoneDefender(d: ZoneDefender, t: number, seen: Observed[], l
 }
 
 /** 리시버들의 궤적(0.1초 간격)이 주어졌을 때 지역 수비수 한 명의 궤적을 같은 간격으로 만든다. */
-export function playZone(receivers: Vec[][], start: Vec, role: ZoneRole, origin: Vec, lim: MotionLimits, rule: ZoneRule = DEFAULT_ZONE_RULE, dt = 0.02, team?: ZoneTeam): Vec[] {
+export function playZone(receivers: Vec[][], start: Vec, role: ZoneRole, origin: Vec, lim: MotionLimits, rule: ZoneRule = DEFAULT_ZONE_RULE, dt = 0.02, team?: ZoneTeam, fake?: FakeStep): Vec[] {
   const n = receivers[0].length, sub = Math.round(0.1 / dt);
   const at = (rec: Vec[], t: number): Observed => {
     const u = Math.min(Math.max(t / 0.1, 0), n - 1), i = Math.min(Math.floor(u), n - 2), f = u - i;
     const a = rec[i], b = rec[i + 1], p = rec[Math.max(0, i - 1)];
     return { pos: { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }, vel: t <= 0 || i === 0 ? { x: 0, y: 0 } : { x: (a.x - p.x) / 0.1, y: (a.y - p.y) / 0.1 } };
   };
-  const d = initZoneDefender(start, role, origin, rule);
+  const d = initZoneDefender(start, role, origin, rule, fake);
   const out: Vec[] = [{ ...d.pos }];
   for (let k = 1; k < n; k++) {
     for (let j = 0; j < sub; j++) {
@@ -135,7 +137,7 @@ export function playZone(receivers: Vec[][], start: Vec, role: ZoneRole, origin:
 }
 
 /** 지역 수비수 모두의 궤적. 짝짓기(matchRate)를 쓰는 규칙은 서로의 자리를 함께 본다. */
-export function playZoneTeam(receivers: Vec[][], defenders: { start: Vec; role: ZoneRole; lim: MotionLimits }[], origin: Vec, rule: ZoneRule = DEFAULT_ZONE_RULE): Vec[][] {
+export function playZoneTeam(receivers: Vec[][], defenders: { start: Vec; role: ZoneRole; lim: MotionLimits; fake?: FakeStep }[], origin: Vec, rule: ZoneRule = DEFAULT_ZONE_RULE): Vec[][] {
   const homes = defenders.map((d) => ({ home: initZoneDefender(d.start, d.role, origin, rule).home, deep: d.role.deep }));
-  return defenders.map((d, me) => playZone(receivers, d.start, d.role, origin, d.lim, rule, 0.02, { homes, me }));
+  return defenders.map((d, me) => playZone(receivers, d.start, d.role, origin, d.lim, rule, 0.02, { homes, me }, d.fake));
 }

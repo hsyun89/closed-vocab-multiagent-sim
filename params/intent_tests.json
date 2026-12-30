@@ -4,7 +4,7 @@
   "run": 1000,
   "pass": 400
  },
- "passed": 19,
+ "passed": 22,
  "total": 27,
  "tests": [
   {
@@ -154,20 +154,20 @@
   {
    "id": "D1",
    "title": "플레이 액션에 라인배커가 끌려 올라온다",
-   "pass": false,
-   "measured": "1.5초에 훅 수비수의 깊이가 0.0야드 얕아짐"
+   "pass": true,
+   "measured": "1.5초에 훅 수비수의 깊이가 1.2야드 얕아짐"
   },
   {
    "id": "D2",
    "title": "롤아웃하면 QB가 옆으로 나가서 던진다",
-   "pass": false,
-   "measured": "던지는 순간 QB는 공보다 0.0야드 오른쪽"
+   "pass": true,
+   "measured": "던지는 순간 QB는 공보다 6.7야드 오른쪽"
   },
   {
    "id": "D3",
    "title": "맡을 사람이 없는 블리츠에는 핫 리드로 던진다",
-   "pass": false,
-   "measured": "Z 0%, 던지는 시각 평균 2.02초"
+   "pass": true,
+   "measured": "Z 100%, 던지는 시각 평균 1.85초"
   }
  ],
  "post_hoc": {

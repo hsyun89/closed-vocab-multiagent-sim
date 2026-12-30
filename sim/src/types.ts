@@ -15,7 +15,8 @@ export interface RouteTask {
   delay?: number; // 스냅 뒤 출발을 늦추는 시간(초)
 }
 export interface BlockTask { kind: "block"; scheme: string; direction?: string }
-export interface PassTask { kind: "pass"; drop: string; progression: string[] }
+/** hotRead: blitz_unaccounted는 러셔가 블로커보다 많을 때, pressure_time은 압박이 왔을 때 target에게 던진다. */
+export interface PassTask { kind: "pass"; drop: string; progression: string[]; hotRead?: { trigger: "blitz_unaccounted" | "pressure_time"; target: string } }
 export interface CarryTask { kind: "carry"; aimPoint?: AnchoredPoint }
 /** 대인 수비. target은 상대 공격 선수의 번호(L1, R2, B1 등). */
 export interface CoverManTask { kind: "cover_man"; target: string }

@@ -63,11 +63,13 @@ fn run(name: &str, a: &Value, limits: &Limits) -> Value {
     let points = |k: &str| get::<Vec<Vec2>>(&a[k]);
     let lim = || get::<MotionLimits>(&a["lim"]);
     match name {
-        "compileRoute" => route_json(&compile_route(&get(&a["task"]), get(&a["start"]), setup(&a["setup"]))),
+        "compileRoute" => route_json(&compile_route(&get(&a["task"]), get(&a["start"]), setup(&a["setup"]), a.get("settleLength").map_or(SETTLE_LENGTH, f))),
         "effortFor" => {
             let (r, rule) = (route_of(&a["route"]), get::<TempoRule>(&a["rule"]));
             let e = effort_for(&r, &rule, a.get("tempo").map(get), opt(a, "delay"));
-            json!({ "depth": n(designed_depth(&r, &rule)), "effort": { "reactionDelay": n(e.reaction_delay), "accelScale": n(e.accel_scale), "cruiseSpeed": n(e.cruise_speed), "cornerTolerance": n(e.corner_tolerance) } })
+            let mut out = json!({ "depth": n(designed_depth(&r, &rule)), "effort": { "reactionDelay": n(e.reaction_delay), "accelScale": n(e.accel_scale), "cruiseSpeed": n(e.cruise_speed), "cornerTolerance": n(e.corner_tolerance) } });
+            if let Some(t) = e.stop_time { out["effort"]["stopTime"] = n(t); }
+            out
         }
         "followPath" => frames_json(&follow_path(&route_of(&a["route"]), &lim(), &get(&a["effort"]), f(&a["duration"]))),
         "cruiseForDepth" => n(cruise_for_depth(f(&a["depth"]), &get(&a["rule"]))),

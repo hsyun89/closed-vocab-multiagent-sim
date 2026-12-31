@@ -13,7 +13,9 @@ pub type Limits = HashMap<String, MotionLimits>;
 /// 실행 방식. 한계 안에서 얼마나 쓰는가.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Effort { pub reaction_delay: f64, pub accel_scale: f64, pub cruise_speed: f64, pub corner_tolerance: f64 }
+pub struct Effort { pub reaction_delay: f64, pub accel_scale: f64, pub cruise_speed: f64, pub corner_tolerance: f64,
+    /// 꺾은 뒤 멈추는 루트에서 속도를 줄이는 데 쓰는 시간(초). 없으면 감속 한계의 0.9배로 선다 (N79)
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub stop_time: Option<f64> }
 
 #[derive(Clone, Copy, Debug)]
 pub struct MoverState { pub pos: Vec2, pub vel: Vec2, pub progress: f64, pub stopping: bool }
@@ -82,8 +84,9 @@ pub fn step_along_path(state: MoverState, route: &CompiledRoute, path: &Path, li
         return MoverState { pos: v2(state.pos.x + vel.x * dt, state.pos.y + vel.y * dt), vel, ..state };
     }
     let progress = path.project(state.pos, state.progress, 4.0);
-    let d_eff = lim.d_max * 0.9; // 감속 여유
     let last = path.points.len() - 1;
+    let mut d_eff = lim.d_max * 0.9; // 감속 여유
+    if let Some(t) = eff.stop_time && route.stop_at_end && last > 1 { d_eff = js::min(d_eff, eff.cruise_speed / t); }
     // 앞에 있는 꺾는 지점과 끝점이 허용하는 속도
     let mut v_target = js::min(eff.cruise_speed, lim.v_max);
     for i in 1..path.points.len() {

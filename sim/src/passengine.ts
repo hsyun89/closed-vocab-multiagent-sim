@@ -5,6 +5,7 @@ import { DEFAULT_ZONE_RULE, N39_ZONE_RULE, type ZoneRule } from "./zone.ts";
 import { DEFAULT_AFTER_CATCH, type AfterCatchRule } from "./aftercatch.ts";
 import { DEFAULT_BALL_RULE, type BallRule } from "./ballreact.ts";
 import { DEFAULT_MAN_RULE, type ManRule } from "./coverage.ts";
+import { DEFAULT_RULE, type TempoRule } from "./tempo.ts";
 
 /** N45까지의 기본값 (N39의 엔진). 예전 숫자를 다시 낼 때 이 위에 바꿀 것만 얹는다. */
 export const N39_PASS = { qbRule: N39_QB_RULE, zoneRule: N39_ZONE_RULE, inBounds: false } as const satisfies RuleEngineOptions;
@@ -33,14 +34,14 @@ export function sightRule(name: string): QbRule | undefined {
 export const V_PASS = { zone: { halfCushion: 14.5, thirdCushion: 6, middleCushion: 3, deepGain: 3.5, deepWeight: 0.05, deepWidth: 9, sinkWeight: 0.75 }, qb: { runFar: 1, runNeed: 2 } } as const;
 /** default: 지금의 기본값. v: N49의 V. n39: N39의 엔진 (N45까지의 기본값). q0: N40의 표와 경기장. r: 거기에 경기장 안의 루트. e1~e3, f1~f3, g: r 위의 N43~N45의 후보. 그 밖에는 지역 수비의 값(JSON)을 r 위에 얹는다. */
 export function engineOf(name: string): Engine {
-  // N46: <위의 이름>@{"zone":{...},"after":{...},"ball":{...},"qb":{...},"man":{...}}  앞의 엔진(r 또는 g:...) 위에 부품마다의 값을 얹는다
+  // N46: <위의 이름>@{"zone":{...},"after":{...},"ball":{...},"qb":{...},"man":{...},"tempo":{...}}  앞의 엔진(r 또는 g:...) 위에 부품마다의 값을 얹는다
   const at = name.indexOf("@");
   if (at > 0) {
-    const base = name.slice(0, at), over = JSON.parse(name.slice(at + 1)) as { zone?: Partial<ZoneRule>; after?: Partial<AfterCatchRule>; ball?: Partial<BallRule>; qb?: Partial<QbRule>; man?: Partial<ManRule> }, known = ["zone", "after", "ball", "qb", "man"];
-    if (base === "k" && Object.keys(over).every((k) => known.includes(k))) return ruleEngine({ qbRule: { ...DEFAULT_QB_RULE, ...over.qb }, zoneRule: { ...DEFAULT_ZONE_RULE, ...over.zone }, ...(over.after ? { afterCatchRule: { ...DEFAULT_AFTER_CATCH, ...over.after } } : {}), ...(over.man ? { manRule: { ...DEFAULT_MAN_RULE, ...over.man } } : {}), ...(over.ball ? { ballRule: { ...DEFAULT_BALL_RULE, ...over.ball } } : {}) });
+    const base = name.slice(0, at), over = JSON.parse(name.slice(at + 1)) as { zone?: Partial<ZoneRule>; after?: Partial<AfterCatchRule>; ball?: Partial<BallRule>; qb?: Partial<QbRule>; man?: Partial<ManRule>; tempo?: Partial<TempoRule> }, known = ["zone", "after", "ball", "qb", "man", "tempo"], tempo = over.tempo ? { rule: { ...DEFAULT_RULE, ...over.tempo } } : {};
+    if (base === "k" && Object.keys(over).every((k) => known.includes(k))) return ruleEngine({ ...tempo, qbRule: { ...DEFAULT_QB_RULE, ...over.qb }, zoneRule: { ...DEFAULT_ZONE_RULE, ...over.zone }, ...(over.after ? { afterCatchRule: { ...DEFAULT_AFTER_CATCH, ...over.after } } : {}), ...(over.man ? { manRule: { ...DEFAULT_MAN_RULE, ...over.man } } : {}), ...(over.ball ? { ballRule: { ...DEFAULT_BALL_RULE, ...over.ball } } : {}) });
     const qbRule = base === "r" ? qbCandidate() : sightRule(base);
     if (!qbRule || Object.keys(over).some((k) => !known.includes(k))) throw new Error(`엔진의 이름을 읽을 수 없습니다: ${name}`);
-    return ruleEngine({ ...N39_PASS, qbRule: { ...qbRule, ...over.qb }, inBounds: 1, ...(over.zone ? { zoneRule: { ...N39_ZONE_RULE, ...over.zone } } : {}), ...(over.after ? { afterCatchRule: { ...DEFAULT_AFTER_CATCH, ...over.after } } : {}), ...(over.man ? { manRule: { ...DEFAULT_MAN_RULE, ...over.man } } : {}), ...(over.ball ? { ballRule: { ...DEFAULT_BALL_RULE, ...over.ball } } : {}) });
+    return ruleEngine({ ...N39_PASS, ...tempo, qbRule: { ...qbRule, ...over.qb }, inBounds: 1, ...(over.zone ? { zoneRule: { ...N39_ZONE_RULE, ...over.zone } } : {}), ...(over.after ? { afterCatchRule: { ...DEFAULT_AFTER_CATCH, ...over.after } } : {}), ...(over.man ? { manRule: { ...DEFAULT_MAN_RULE, ...over.man } } : {}), ...(over.ball ? { ballRule: { ...DEFAULT_BALL_RULE, ...over.ball } } : {}) });
   }
   // N48: k@{"zone":{...},"qb":{...}}  지금의 기본값 위에 얹는다 (위에서 읽음)
   if (name === "default") return ruleEngine();

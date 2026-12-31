@@ -25,7 +25,7 @@ export interface Engine {
   runFromSnap(inp: RunInput, seed?: number): RunOutcome;
 }
 
-export interface RuleEngineOptions extends Pick<PassPlayOptions, "manRule" | "zoneRule" | "ballRule" | "qbRule" | "rushRule" | "afterCatchRule" | "inBounds" | "dropKinds" | "fakeRule"> {
+export interface RuleEngineOptions extends Pick<PassPlayOptions, "rule" | "manRule" | "zoneRule" | "ballRule" | "qbRule" | "rushRule" | "afterCatchRule" | "inBounds" | "dropKinds" | "fakeRule"> {
   name?: string; runRule?: RunRule; schemeRule?: SchemeRule;
   /** false면 블록의 스킴을 읽지 않고 블록 임무를 받은 모두가 가장 가까운 수비수를 막는다 (스킴 블로킹을 넣기 전의 엔진). */
   schemeBlocking?: boolean;
@@ -48,7 +48,7 @@ export function ruleEngine(opt: RuleEngineOptions = {}): Engine {
   return {
     name: opt.name ?? "rules",
     runPlay: (offense, defense, ctx, seed) => simulateRunPlay(offense, defense, { ...ctx, duration: 12, runRule, schemeRule, schemeBlocking: scheme, seed, carrierPolicy: opt.carrierPolicy, handoffAccel: opt.handoffAccel, handoff: opt.handoff, noAim: opt.noAim, handoffSpread: opt.handoffSpread, snapSpread: opt.snapSpread, leaveAim: opt.leaveAim }),
-    passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, manRule: opt.manRule, zoneRule: opt.zoneRule, ballRule: opt.ballRule, qbRule: opt.qbRule, rushRule: opt.rushRule, afterCatchRule: opt.afterCatchRule, inBounds: opt.inBounds, dropKinds: opt.dropKinds, fakeRule: opt.fakeRule, seed }),
+    passPlay: (offense, defense, ctx, seed) => simulatePassPlay(offense, defense, { ...ctx, duration: 6, rule: opt.rule, manRule: opt.manRule, zoneRule: opt.zoneRule, ballRule: opt.ballRule, qbRule: opt.qbRule, rushRule: opt.rushRule, afterCatchRule: opt.afterCatchRule, inBounds: opt.inBounds, dropKinds: opt.dropKinds, fakeRule: opt.fakeRule, seed }),
     runFromSnap: (inp, seed) => simulateRun({ ...inp, schemeRule, carrierPolicy: opt.carrierPolicy, blockers: scheme ? inp.blockers : inp.blockers.map((b) => ({ ...b, role: undefined })) }, runRule, 12, seed === undefined ? undefined : rng(seed)),
   };
 }

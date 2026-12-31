@@ -16,6 +16,7 @@ export interface Effort {
   accelScale: number;      // a0에 곱하는 값
   cruiseSpeed: number;     // 루트에서 내는 속도 상한 (vMax 이하)
   cornerTolerance: number; // 꺾는 지점에서 그린 선을 벗어나도 되는 거리(야드)
+  stopTime?: number;       // 꺾은 뒤 멈추는 루트에서 속도를 줄이는 데 쓰는 시간(초). 없으면 감속 한계의 0.9배로 선다 (N79)
 }
 
 export interface MoverState { pos: Vec; vel: Vec; progress: number; stopping?: boolean }
@@ -93,7 +94,8 @@ export function stepAlongPath(state: MoverState, route: CompiledRoute, path: Pat
     return { ...state, pos: { x: state.pos.x + vel.x * dt, y: state.pos.y + vel.y * dt }, vel };
   }
   const progress = path.project(state.pos, state.progress);
-  const dEff = lim.dMax * 0.9; // 감속 여유
+  let dEff = lim.dMax * 0.9; // 감속 여유
+  if (eff.stopTime !== undefined && route.stopAtEnd && path.points.length > 2) dEff = Math.min(dEff, eff.cruiseSpeed / eff.stopTime);
 
   // 앞에 있는 꺾는 지점과 끝점이 허용하는 속도
   let vTarget = Math.min(eff.cruiseSpeed, lim.vMax);

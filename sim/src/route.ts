@@ -12,7 +12,7 @@ const SETTLE_LENGTH = 1.5;
 const SIDELINE_MARGIN = 1;
 
 /** 루트 모양을 필드 좌표의 꺾은선으로 바꾼다. 바깥(+)은 볼에서 멀어지는 쪽이다. */
-export function compileRoute(task: RouteTask, start: Vec, setup: FieldSetup, field = NFL_FIELD): CompiledRoute {
+export function compileRoute(task: RouteTask, start: Vec, setup: FieldSetup, field = NFL_FIELD, settleLength = SETTLE_LENGTH): CompiledRoute {
   const outSign = start.x >= setup.ballX ? 1 : -1;
   const dir = (deg: number): Vec => {
     const r = (deg * Math.PI) / 180;
@@ -38,7 +38,7 @@ export function compileRoute(task: RouteTask, start: Vec, setup: FieldSetup, fie
   let openEnd = breaks.length === 0;
   breaks.forEach((b, i) => {
     const isLast = i === breaks.length - 1;
-    const len = b.length ?? (b.settle ? SETTLE_LENGTH : OPEN_END);
+    const len = b.length ?? (b.settle ? settleLength : OPEN_END);
     push(dir(b.directionDeg), len);
     if (isLast && b.settle) stopAtEnd = true;
     if (isLast) openEnd = b.length === undefined && !b.settle;

@@ -12,11 +12,11 @@ pub struct CompiledRoute {
     pub open_end: bool,
 }
 const OPEN_END: f64 = 40.0;
-const SETTLE_LENGTH: f64 = 1.5;
+pub const SETTLE_LENGTH: f64 = 1.5;
 const SIDELINE_MARGIN: f64 = 1.0;
 
 /// 루트 모양을 필드 좌표의 꺾은선으로 바꾼다. 바깥(+)은 볼에서 멀어지는 쪽이다.
-pub fn compile_route(task: &RouteTask, start: Vec2, setup: FieldSetup) -> CompiledRoute {
+pub fn compile_route(task: &RouteTask, start: Vec2, setup: FieldSetup, settle_length: f64) -> CompiledRoute {
     let out_sign = if start.x >= setup.ball_x { 1.0 } else { -1.0 };
     let dir = |deg: f64| { let r = (deg * PI) / 180.0; v2(js::sin(r) * out_sign, js::cos(r)) };
     let mut pts = vec![start];
@@ -36,7 +36,7 @@ pub fn compile_route(task: &RouteTask, start: Vec2, setup: FieldSetup) -> Compil
     let (mut stop_at_end, mut open_end) = (false, breaks.is_empty());
     for (i, b) in breaks.iter().enumerate() {
         let (last, settle) = (i == breaks.len() - 1, b.settle.unwrap_or(false));
-        push(dir(b.direction_deg), b.length.unwrap_or(if settle { SETTLE_LENGTH } else { OPEN_END }));
+        push(dir(b.direction_deg), b.length.unwrap_or(if settle { settle_length } else { OPEN_END }));
         if last && settle { stop_at_end = true; }
         if last { open_end = b.length.is_none() && !settle; }
     }

@@ -68,7 +68,7 @@ pub static DEFAULT_RESULT_MODEL: PassResultModel = RESULT_MODEL;
 const fn qb_rule(result_model: Option<PassResultModel>, field_check: Option<bool>, open_deep: Option<f64>, read_noise: Option<f64>, run_need: Option<f64>, man_need: Option<f64>) -> QbRule {
     QbRule {
         shotgun_min_depth: 3.0,
-        drop_effort: ByStyle { shotgun: Effort { reaction_delay: 0.2, accel_scale: 0.4, cruise_speed: 2.0, corner_tolerance: 0.2 }, under_center: Effort { reaction_delay: 0.2, accel_scale: 1.0, cruise_speed: 3.75, corner_tolerance: 0.2 } },
+        drop_effort: ByStyle { shotgun: Effort { reaction_delay: 0.2, accel_scale: 0.4, cruise_speed: 2.0, corner_tolerance: 0.2, stop_time: None }, under_center: Effort { reaction_delay: 0.2, accel_scale: 1.0, cruise_speed: 3.75, corner_tolerance: 0.2, stop_time: None } },
         drop_depth: ByStyle { shotgun: ByDrop { quick: 5.5, step3: 6.5, step5: 8.0, step7: 9.5 }, under_center: ByDrop { quick: 3.0, step3: 5.0, step5: 8.3, step7: 10.0 } },
         read_dwell: 0.5, release_after_break: 0.3, open_separation: 1.5, anticipate: true,
         interception_by_separation: Borrowed(&[[0.42, 0.037], [0.75, 0.049], [1.23, 0.052], [1.76, 0.027], [2.48, 0.02], [3.91, 0.007], [7.06, 0.001]]), air_time: AirTime { a: 0.282, b: 0.022, c: 0.000486 },

@@ -108,7 +108,7 @@ impl Scene<'_> {
     /// 공이 i번째 프레임에 떠서 j번째에 aim에 닿을 때 수비수 m의 궤적
     fn react(&self, m: usize, d: &PlayerTrace, aim: Vec2, target: Vec2, i: usize, j: usize, rule: &BallRule) -> Vec<Vec2> {
         let f = &d.frames;
-        break_on_ball(f[i].pos, velocity(f, i), aim, target, j - i, &self.lims[m], rule, Some(&|k| f[(i + k).min(self.n - 1)].pos))
+        break_on_ball(f[i].pos, velocity(f, i), aim, target, j - i, &self.lims[m], &rule.of(m < self.n_man), Some(&|k| f[(i + k).min(self.n - 1)].pos))
     }
     fn throw(&self, defenders: &[PlayerTrace], rec: &[Frame], i: usize) -> Throw {
         let (rules, last, from) = (self.opt.rules, self.n - 1, self.qb[i].pos);

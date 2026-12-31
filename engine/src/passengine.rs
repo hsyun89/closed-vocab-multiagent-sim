@@ -21,7 +21,7 @@ fn values(s: &str, want: usize) -> Option<Vec<f64>> {
     (v.len() == want && v.iter().all(|x| x.is_finite())).then_some(v)
 }
 /// TypeScript가 ??나 참과 거짓으로만 읽는 값: null이 없는 것과 같다.
-const NULL_IS_NONE: [&str; 20] = ["arrive", "halfCushion", "thirdCushion", "middleCushion", "deepGain", "sinkWeight", "matchRate", "readNoise", "reactScatter", "runNeed", "runFar", "manNeed", "runSkip", "fieldCheck", "foresee", "resultModel", "closeDepth", "breakSlow", "turnDelay", "keepSpeed"];
+const NULL_IS_NONE: [&str; 23] = ["arrive", "keep", "arriveMan", "keepMan", "halfCushion", "thirdCushion", "middleCushion", "deepGain", "sinkWeight", "matchRate", "readNoise", "reactScatter", "runNeed", "runFar", "manNeed", "runSkip", "fieldCheck", "foresee", "resultModel", "closeDepth", "breakSlow", "turnDelay", "keepSpeed"];
 /// { ...base, ...v }. 자바스크립트처럼 null은 셈과 크기 견주기에서 0, 참과 거짓에서 거짓이다.
 fn over<T: Serialize + DeserializeOwned>(base: &T, v: &Value) -> Res<T> {
     let mut v = v.clone();

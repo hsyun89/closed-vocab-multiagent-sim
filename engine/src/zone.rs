@@ -57,8 +57,8 @@ pub struct ZoneRule {
 }
 /// N45까지의 값 (예전 숫자를 다시 낼 때)
 pub const N39_ZONE_RULE: ZoneRule = ZoneRule { read_delay: 0.6, perception_delay: 0.15, gain: 1.5, drop_speed: 8.0, anchor_to_start: 0.75, match_radius: 7.0, match_weight: 0.4, deep_width: 6.0, deep_cushion: 6.5, deep_weight: 0.3, half_cushion: None, third_cushion: None, middle_cushion: None, deep_gain: None, sink_width: None, sink_weight: None, sink_max: None, match_from: None, match_rate: None, match_top: None };
-/// 기본값 (N47의 판정으로 바뀜)
-pub const DEFAULT_ZONE_RULE: ZoneRule = ZoneRule { read_delay: 0.7, drop_speed: 8.5, anchor_to_start: 0.875, match_weight: 0.45, deep_width: 7.0, deep_cushion: 5.25, deep_weight: 0.65, sink_width: Some(4.0), sink_weight: Some(0.5), sink_max: Some(24.0), ..N39_ZONE_RULE };
+/// 기본값 (N47의 판정으로 바뀜). half_cushion은 N63의 값 (사람이 받아들이고 N77에서 판정). 그 앞의 값은 5.25
+pub const DEFAULT_ZONE_RULE: ZoneRule = ZoneRule { read_delay: 0.7, drop_speed: 8.5, anchor_to_start: 0.875, match_weight: 0.45, deep_width: 7.0, deep_cushion: 5.25, half_cushion: Some(10.5), deep_weight: 0.65, sink_width: Some(4.0), sink_weight: Some(0.5), sink_max: Some(24.0), ..N39_ZONE_RULE };
 
 /// 깊은 수비수가 리시버 위로 두는 여유
 pub fn cushion_of(role: &ZoneRole, rule: &ZoneRule) -> f64 { match role.top { Some(ZoneTop::Half) => rule.half_cushion, Some(ZoneTop::Third) => rule.third_cushion, Some(ZoneTop::Middle) => rule.middle_cushion, None => None }.unwrap_or(rule.deep_cushion) }

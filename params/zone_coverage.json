@@ -1,5 +1,5 @@
 {
-  "note": "지역 수비 규칙. sim/src/zone_fit.ts가 실제 Cover 2, Cover 3 플레이(2021 시즌)의 절반에 맞추고 나머지 절반으로 잰 값이다. 단위는 초, 야드, yd/s. rule은 N46에서 고르고 N47의 판정으로 기본값이 된 값(rule_n39와 N41의 Z2의 가운데)이고, 아래의 오차와 거리는 rule_n39로 잰 것이다.",
+  "note": "지역 수비 규칙. sim/src/zone_fit.ts가 실제 Cover 2, Cover 3 플레이(2021 시즌)의 절반에 맞추고 나머지 절반으로 잰 값이다. 단위는 초, 야드, yd/s. rule은 N46에서 고르고 N47의 판정으로 기본값이 된 값(rule_n39와 N41의 Z2의 가운데)이고, halfCushion(Cover 2 세이프티의 여유)만 N63에서 2018 시즌의 절반에 맞춰 N77에서 넣은 값이며, 아래의 오차와 거리는 rule_n39로 잰 것이다.",
   "rule": {
     "readDelay": 0.7,
     "perceptionDelay": 0.15,
@@ -10,6 +10,7 @@
     "matchWeight": 0.45,
     "deepWidth": 7,
     "deepCushion": 5.25,
+    "halfCushion": 10.5,
     "deepWeight": 0.65,
     "sinkWidth": 4,
     "sinkWeight": 0.5,

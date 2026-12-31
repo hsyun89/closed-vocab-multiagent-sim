@@ -4,7 +4,7 @@
   "run": 1000,
   "pass": 400
  },
- "passed": 23,
+ "passed": 24,
  "total": 27,
  "tests": [
   {
@@ -77,7 +77,7 @@
    "id": "P1",
    "title": "Smash는 Cover 2에서 코너 루트로 간다",
    "pass": true,
-   "measured": "코너 루트 비율: Cover 2 78%, Cover 3 34%"
+   "measured": "코너 루트 비율: Cover 2 81%, Cover 3 34%"
   },
   {
    "id": "P2",
@@ -100,8 +100,8 @@
   {
    "id": "P5",
    "title": "Four Verticals 대 Cover 2는 수직 루트로 간다",
-   "pass": false,
-   "measured": "수직 루트 19%"
+   "pass": true,
+   "measured": "수직 루트 87%"
   },
   {
    "id": "P6",

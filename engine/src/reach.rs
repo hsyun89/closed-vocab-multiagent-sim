@@ -174,6 +174,43 @@ fn look(lab: &Lab, cand: &SchemeRule) {
     }
 }
 
+/// 진단 (N61 뒤): 1선 수비수가 플레이 쪽으로 흐른 거리. 같은 런, 같은 자리에서 실제, 22명 모두 엔진(지금, 후보). 묶음은 스냅 때 센터에서 플레이 쪽으로의 거리. 평균과 분위만 낸다.
+fn front(plays: &[LabPlay], wide: f64, cand: &SchemeRule) -> Res<()> {
+    let bs = V3_VARIANTS.iter().find(|v| v.name.starts_with("Bs")).unwrap();
+    const SIDES: [(&str, f64, f64); 4] = [("백사이드 끝 -8~-3", -8.0, -3.0), ("백사이드 안 -3~0", -3.0, 0.0), ("플레이 쪽 안 0~3", 0.0, 3.0), ("플레이 쪽 끝 3~8", 3.0, 8.0)];
+    println!("| 런 | 1선 수비수의 자리 | 수비수 | 0.5초의 흐름 실제 / 지금 / 후보 | 1.0초의 흐름 | 1.0초의 깊이의 변화 | 라인맨 다섯의 1.0초의 이동 |");
+    for (name, group) in [("넓은 존", SchemeGroup::ZoneWide), ("좁은 존", SchemeGroup::ZoneNarrow), ("갭", SchemeGroup::Gap)] {
+        let set: Vec<&LabPlay> = plays.iter().filter(|p| group_of(p, wide) == group && p.stop >= 10 && line_of(p).len() == 5).collect();
+        let sims: Vec<Option<[RunOutcome; 2]>> = set.par_iter().map(|p| -> Res<Option<[RunOutcome; 2]>> {
+            let s = (100003 + p.i) as f64;
+            let one = |sr: &SchemeRule| -> Res<Option<RunOutcome>> { let Some(mut inp) = input_of(p, bs, wide, Some(s))? else { return Ok(None) }; inp.scheme_rule = Some(*sr); Ok(Some(simulate_run(&inp, &DEFAULT_RUN_RULE, 12.0, Some(&mut Rng::of(s)), DT))) };
+            Ok(match (one(&DEFAULT_SCHEME_RULE)?, one(cand)?) { (Some(a), Some(b)) => Some([a, b]), _ => None })
+        }).collect::<Res<Vec<_>>>()?;
+        for (side, lo, hi) in SIDES {
+            let (mut rows, mut line): (Vec<[[f64; 3]; 3]>, Vec<[f64; 3]>) = (vec![], vec![]);
+            for (p, sim) in set.iter().zip(&sims) {
+                let Some(sim) = sim else { continue };
+                if sim.iter().any(|r| r.carrier.len() < 11) { continue; }
+                let (d, l) = (label_dir(p), line_of(p));
+                let c = p.off[l[2]].p[0];
+                for (j, q) in p.def.iter().enumerate() {
+                    let o = d * (q.p[0].x - c.x);
+                    if q.p[0].y - c.y > 3.0 || o < lo || o >= hi { continue; }
+                    let f = |a: &[Vec2]| [d * (a[5].x - a[0].x), d * (a[10].x - a[0].x), a[10].y - a[0].y];
+                    rows.push([f(&q.p), f(&sim[0].defenders[j]), f(&sim[1].defenders[j])]);
+                    let m = |g: &dyn Fn(usize) -> f64| mean(&l.iter().map(|&i| d * g(i)).collect::<Vec<_>>());
+                    line.push([m(&|i| p.off[i].p[10].x - p.off[i].p[0].x), m(&|i| sim[0].blockers[i][10].x - sim[0].blockers[i][0].x), m(&|i| sim[1].blockers[i][10].x - sim[1].blockers[i][0].x)]);
+                }
+            }
+            if rows.is_empty() { continue; }
+            let three = |g: &dyn Fn(usize) -> f64| (0..3).map(|w| f2(g(w))).collect::<Vec<_>>().join(" / ");
+            let col = |m: usize| three(&|w| mean(&rows.iter().map(|r| r[w][m]).collect::<Vec<_>>()));
+            println!("| {name} | {side} | {} | {} | {} | {} | {} |", rows.len(), col(0), col(1), col(2), three(&|w| mean(&line.iter().map(|r| r[w]).collect::<Vec<_>>())));
+        }
+    }
+    Ok(())
+}
+
 /// 한 런의 야드, 0야드 이하의 비율, 넘는 자리들.
 #[derive(Clone)]
 struct Out { gain: f64, loss: f64, cross: Vec<f64> }
@@ -248,6 +285,12 @@ pub fn main(argv: &[String]) -> Res<()> {
     let cand = args::over(&DEFAULT_SCHEME_RULE, &over)?;
     let given = || if over.as_object().is_none_or(|o| o.is_empty()) { Err("--reach나 --wide-zone으로 후보 하나를 준다".to_string()) } else { Ok(()) };
     if has("--cells") { given()?; return cells(&cand); }
+    if has("--front") && !has("--held") {
+        let (all, _) = aligned(load_run_plays(Split::Game)?);
+        let half: Vec<LabPlay> = all.into_iter().filter(|p| !p.held_out && p.lab.scheme.is_some()).collect();
+        let wide = wide_zone_flow(half.iter());
+        return front(&half, wide, &cand);
+    }
     let held = has("--held");
     if has("--fit") && held { return Err("고르기는 맞추는 절반에서만".into()); }
     if !has("--fit") { given()?; }

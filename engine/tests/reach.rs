@@ -22,7 +22,7 @@ fn only_outside_zone() {
     let limits = load_limits();
     let on = rule_engine(RuleEngineOptions { scheme_rule: rule(&["--reach=1,5", "--reach-past=0.5"]).unwrap(), ..Default::default() });
     let run = |e: &RuleEngine, name: &str| { let (o, d) = (example(name, false).unwrap(), example("defense_cover3", false).unwrap()); e.run_play(&o, &d, &PlayContext::new(SETUP, &limits), Some(7919.0)).unwrap() };
-    let paths = |r: &RunPlayResult| r.players.iter().map(|p| p.frames.iter().map(|f| (f.pos.x.to_bits(), f.pos.y.to_bits())).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let paths = |r: &football_engine::runplay::RunPlayResult| r.players.iter().map(|p| p.frames.iter().map(|f| (f.pos.x.to_bits(), f.pos.y.to_bits())).collect::<Vec<_>>()).collect::<Vec<_>>();
     let base = RuleEngine::default();
     for name in ["inside_zone", "power"] { assert_eq!(paths(&run(&base, name)), paths(&run(&on, name)), "{name}"); }
     assert_ne!(paths(&run(&base, "outside_zone")), paths(&run(&on, "outside_zone")));

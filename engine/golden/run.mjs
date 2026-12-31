@@ -18,7 +18,7 @@ const RULE_ARGS = [["w-aim", n1(0, 3)], ["aim-kind", () => pickOf(["lane", "miss
   ["seven", () => [U(0.4, 1), U(0, 0.6), U(0.3, 2), U(0.2, 0.9), U(0.4, 0.9), U(0.8, 1.6), U(0, 1.5)].map((x) => x.toFixed(3)).join(",")]];
 const flag = ([name, val]) => (val ? `--${name}=${val()}` : `--${name}`);
 const argvOf = () => { const n = pickOf([0, 1, 1, 2, 2, 3, 5]); return Array.from({ length: n }, () => flag(pickOf(RULE_ARGS))); };
-const KICKS = [[], ["--kick"], ["--kick=help"], ["--kick=k3"], ["--reach=1,5"], ["--reach=0.8,4.5,2,0.1"], ["--wide-zone=0.7,5"], ["--reach=0.6,3", "--wide-zone=0.5,6", "--kick"], ["--wr-climb"], ["--wr-release"], ["--wr-climb=1.5,3", "--kick=k3"]];
+const KICKS = [[], ["--kick"], ["--kick=help"], ["--kick=k3"], ["--reach=1,5"], ["--reach=0.8,4.5,2,0.1"], ["--wide-zone=0.7,5"], ["--reach=0.6,3", "--wide-zone=0.5,6", "--kick"], ["--wr-climb"], ["--wr-release"], ["--no-wr-release"], ["--wr-climb=1.5,3", "--kick=k3"]];
 const addArgs = (argv) => add("rule_args", { argv }, run(() => nulls(R.ruleOverrides(argv))));
 for (const a of RULE_ARGS) addArgs([flag(a)]);
 for (const s of ["--seven=1,2", "--seven=1,2,3,4,5,6,x", "--contact=foo", "--contact-q=1,2", "--contact-q=1,1,1,1,1,1,1,1,1,1,0", "--box-back=1", "--box-back=-1,1", "--box-back=a,b", "--box-back=1,0", "--box-back=", "--lane=foo", "--lane=inside:x", "--lane=inside:-1", "--lane=pick:1,2", "--w-aim=", "--w-aim= 0x10", "--w-aim=+1e-1", "--w-aim=.5", "--w-aim=5.", "--pursuit-speed=", "--unknown=3", "--box-back=1,2,3"]) addArgs([s]);
@@ -61,7 +61,7 @@ const plain = (st) => st.map((s) => ({ home: s.home, target: s.target, reserved:
 for (let i = 0; i < 4000; i++) {
   const s = sceneOf(), b = s.blockers.map((x) => ({ pos: x.pos, role: x.role ?? { scheme: "man", dir: 1 } })), d = s.defenders.map(({ pos, cls }) => ({ pos, cls })), bp = b.map((x) => x.pos), dp = d.map((x) => x.pos);
   const scheme = { ...schemePatch(), ...R.schemeOverrides(KICKS[i % KICKS.length]) }, sr = { ...R.DEFAULT_SCHEME_RULE, ...scheme }, leave = chance(0.2) ? int(d.length) : -1, maxReach = pickOf([12, 12, 4]), shared = pickOf(SHAREDS); Object.assign(R.SHARED, shared);
-  add("assign", { blockers: b, defenders: d, scheme, leave, maxReach, shared }, { plan: plain(R.assignSchemeBlocks(b, d, sr, maxReach, leave)), run: R.assignRunBlocks(bp, dp, maxReach), edges: R.lineEdges(bp, dp), span: R.lineSpan(bp) ?? null,
+  add("assign", { blockers: b, defenders: d, scheme: nulls(scheme), leave, maxReach, shared }, { plan: plain(R.assignSchemeBlocks(b, d, sr, maxReach, leave)), run: R.assignRunBlocks(bp, dp, maxReach), edges: R.lineEdges(bp, dp), span: R.lineSpan(bp) ?? null,
     box: [R.BOX_BACK, R.BOX_BACK_DEPTH].map((bb) => dp.map((p) => R.boxWeight(p, R.lineSpan(bp), bb))) });
 }
 Object.assign(R.SHARED, SHARED0);
@@ -122,7 +122,7 @@ for (let i = 0; i < RUNS; i++) {
   if (usePolicy) inp.carrierPolicy = policy;
   const o = R.simulateRun(inp, rule, duration, seed === undefined ? undefined : rng(seed), dt), full = i % FULL === 0;
   const { carrierPolicy, ...rest } = inp;
-  add("run", { inp: rest, scheme: inp.schemeRule ? scheme : null, argv, extra, policy: usePolicy, seed: seed ?? null, duration, dt }, { contactTime: o.contactTime ?? null, contactY: o.contactY ?? null, endTime: o.endTime, gain: o.gain, ended: o.ended, laneX: o.laneX ?? null, engaged: o.engaged ?? null, frames: o.carrier.length, hash: hash(o), ...(full ? { paths: [o.carrier, ...o.blockers, ...o.defenders].map((q) => q.flatMap((p) => [p.x, p.y])) } : {}) });
+  add("run", { inp: rest, scheme: inp.schemeRule ? nulls(scheme) : null, argv, extra, policy: usePolicy, seed: seed ?? null, duration, dt }, { contactTime: o.contactTime ?? null, contactY: o.contactY ?? null, endTime: o.endTime, gain: o.gain, ended: o.ended, laneX: o.laneX ?? null, engaged: o.engaged ?? null, frames: o.carrier.length, hash: hash(o), ...(full ? { paths: [o.carrier, ...o.blockers, ...o.defenders].map((q) => q.flatMap((p) => [p.x, p.y])) } : {}) });
 }
 // 큰 글은 한 번에 만들지 않는다
 // ---- 구멍 뽑기: 사이드라인 가까이와, 고를 구멍이 하나도 없는 자리 (seed가 없을 때만. 답은 NaN이라 null로 적힌다) ----

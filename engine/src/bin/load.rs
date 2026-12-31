@@ -1,7 +1,7 @@
 //! 박스에 수비수를 더 넣으면 덜 나가는가를 그림 여러 장에서 잰다 (의도 시험 R9의 뜻. docs/nodes/N69.md).
 //! 사용법: load [--def=defense_cover3] [--off=inside_zone] [--pictures=300] [--n=1500] [--salt=6161] [--seed-base=81000000] [--spots] [run.rs의 scheme_overrides, 예: --wr-climb]
 //!   그림마다 공격과 수비를 ±0.1야드 다시 그리고, 슬롯 수비수 둘(N, SS)을 박스로 내린 것과 견준다. 내린 자리는 좌우 6야드, 깊이 3야드에서 ±0.1야드.
-//!   --spots: 둘을 따로따로 좌우 3.5~6.4야드, 깊이 2.5~6야드의 아무 자리에. --off-too: 같은 그림을 선택지 없는 엔진으로도.
+//!   --spots[=시작,폭]: 둘을 따로따로 좌우 3.5~6.4야드(또는 시작에서 폭만큼), 깊이 2.5~6야드의 아무 자리에. --off-too: 같은 그림을 선택지 없는 엔진으로도.
 use football_engine::{args::*, engine::*, intent::example, js, js::Rng, kinematics::*, redraw::redrawn, run::*, sim::*, stats::mean, types::*};
 use rayon::prelude::*;
 
@@ -12,7 +12,8 @@ fn put(p: &mut Play, slot: &str, x: f64, y: f64) -> Res<()> {
 }
 fn run(a: &[String]) -> Res<()> {
     let num = |k: &str, d: f64| arg(a, k).map_or(Ok(d), |x| x.parse::<f64>().map_err(|_| format!("--{k}는 수: {x}")));
-    let (pictures, n, salt, base, spots) = (num("pictures", 300.0)? as usize, num("n", 1500.0)? as usize, num("salt", 6161.0)?, num("seed-base", 81_000_000.0)?, has(a, "--spots"));
+    let (pictures, n, salt, base, spots) = (num("pictures", 300.0)? as usize, num("n", 1500.0)? as usize, num("salt", 6161.0)?, num("seed-base", 81_000_000.0)?, has(a, "--spots").then_some([3.5, 2.9]));
+    let spots = match arg(a, "spots") { Some(v) => { let w = v.split(',').map(|x| x.parse::<f64>().map_err(|_| format!("--spots는 수 둘: {v}"))).collect::<Res<Vec<_>>>()?; Some([w[0], *w.get(1).ok_or("--spots는 수 둘")?]) } None => spots };
     let limits: Limits = load_limits();
     let (off, def) = (example(arg(a, "off").unwrap_or("inside_zone"), false)?, example(arg(a, "def").unwrap_or("defense_cover3"), false)?);
     let with = |over_scheme: &serde_json::Value| -> Res<RuleEngine> { Ok(rule_engine(RuleEngineOptions { scheme_rule: over(&DEFAULT_SCHEME_RULE, over_scheme)?, ..Default::default() })) };
@@ -24,7 +25,7 @@ fn run(a: &[String]) -> Res<()> {
         let mut l = d.clone();
         for (slot, side) in [("N", -1.0), ("SS", 1.0)] {
             let (u, v) = (r.next(), r.next());
-            let (x, y) = if spots { (3.5 + 2.9 * u, 2.5 + 3.5 * v) } else { (6.0 + 0.2 * u - 0.1, 3.0 + 0.2 * v - 0.1) };
+            let (x, y) = if let Some([from, wide]) = spots { (from + wide * u, 2.5 + 3.5 * v) } else { (6.0 + 0.2 * u - 0.1, 3.0 + 0.2 * v - 0.1) };
             put(&mut l, slot, side * x, y)?;
         }
         Ok((o, d, l))

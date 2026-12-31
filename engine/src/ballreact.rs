@@ -38,3 +38,18 @@ pub fn break_on_ball(pos: Vec2, vel: Vec2, aim: Vec2, target: Vec2, frames: usiz
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// 공과 함께 도착하는 규칙이 맞추는 도구(sim/src/ballflight_fit.ts의 F3, c=0.3)와 같은 궤적을 낸다.
+    #[test]
+    fn arrive_matches_the_fitting_tool() {
+        let lim = MotionLimits { v_max: 10.1, a0: 7.1, v0: 12.23, d_max: 5.9, a_lat: 6.13 };
+        let rule = BallRule { arrive: Some(0.3), ..DEFAULT_BALL_RULE };
+        let path = break_on_ball(v2(20.0, 30.0), v2(1.0, 5.0), v2(22.0, 45.0), v2(19.0, 29.0), 20, &lim, &rule, None);
+        for (k, x, y) in [(5, 20.444589241743735, 32.70146315147835), (12, 21.164188191284037, 37.79478490583652), (20, 22.17958582840455, 44.9817699697722)] {
+            assert!((path[k].x - x).abs() < 1e-12 && (path[k].y - y).abs() < 1e-12, "{k}: {:?}", path[k]);
+        }
+    }
+}

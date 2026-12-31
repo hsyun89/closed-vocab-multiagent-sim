@@ -219,7 +219,7 @@ pub fn simulate_pass_play(play: &Play, defense: &Play, opt: &PassPlayOptions) ->
 
     let mut defenders: Vec<PlayerTrace> = Vec::with_capacity(man.len() + zone.len());
     // 대인 수비수: 맡은 선수의 궤적을 따라간다
-    for d in &man { defenders.push(to_trace(&d.slot, &d.position, format!("man on {}", d.covers), &cover_receiver(&positions(&players[index_of(&players, &d.covers)?]), d.start, &group_limits(opt.limits, &d.position)?, &rules.man_rule))); }
+    for d in &man { defenders.push(to_trace(&d.slot, &d.position, format!("man on {}", d.covers), &cover_receiver(&positions(&players[index_of(&players, &d.covers)?]), d.start, &group_limits(opt.limits, &d.position)?, &rules.man_rule, opt.setup.ball_x))); }
     // 지역 수비수: 자기 구역으로 내려가며 구역에 들어온 리시버에 반응한다
     let recs = routes.iter().map(|s| Ok(positions(&players[index_of(&players, s)?]))).collect::<Res<Vec<_>>>()?;
     let fooled = task.drop == "play_action" && kinds.is_some() && hot.is_none();

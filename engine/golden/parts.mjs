@@ -37,7 +37,7 @@ for (let c = 0; c < 4000; c++) {
 for (let c = 0; c < 2000; c++) add("cornerSpeed", { theta: chance(0.2) ? pick([0, 1e-3, 9.99e-4, Math.PI, Math.PI / 2]) : range(0, Math.PI), aLat: range(3, 9), tol: pick([0, range(0, 2)]) }, (a) => K.cornerSpeed(a.theta, a.aLat, a.tol));
 
 // ---- 대인 수비와 한 걸음
-const manRule = () => (chance(0.25) ? C.DEFAULT_MAN_RULE : { perceptionDelay: pick([0, 0.1, 0.15, 0.3]), gain: range(0, 3), backpedalSpeed: range(0, 6), breakCushion: range(0, 8), trailDepth: range(-2, 3), accelScale: range(0.4, 1), ...maybe({ closeGain: range(0, 3), closeDepth: range(-1, 2), breakSlow: range(0, 1), breakTurn: pick([0, 30, 60, 180, range(0, 120)]) }, 0.6) });
+const manRule = () => (chance(0.25) ? C.DEFAULT_MAN_RULE : { perceptionDelay: pick([0, 0.1, 0.15, 0.3]), gain: range(0, 3), backpedalSpeed: range(0, 6), breakCushion: range(0, 8), trailDepth: range(-2, 3), accelScale: range(0.4, 1), ...maybe({ closeGain: range(0, 3), closeDepth: range(-1, 2), breakSlow: range(0, 1), breakTurn: pick([0, 30, 60, 180, range(0, 120)]) }, 0.6), ...(chance(0.4) ? { cushionTime: range(0.02, 2), ...maybe({ comeDown: range(0, 1.5), wideShare: range(0, 1), hipRead: range(0, 1) }, 0.8) } : {}) });
 for (const noOvershoot of [false, true]) for (let c = 0; c < 4000; c++) {
   const v = chance(0.2) ? { x: 0, y: 0 } : spot(-7, 7, -7, 7), want = chance(0.1) ? { x: 0, y: 0 } : chance(0.1) ? { x: 2 * v.x, y: 2 * v.y } : spot(-12, 12, -12, 12);
   add("stepTowardVelocity", { noOvershoot, pos: spot(0, 50, 0, 60), vel: v, want, lim: lim(), accelScale: range(0.2, 1), dt: pick([0.02, 0.1]) }, (a) => { C.STEER.noOvershoot = a.noOvershoot; try { const r = C.stepTowardVelocity(a.pos, a.vel, a.want, a.lim, a.accelScale, a.dt); return [r.pos, r.vel]; } finally { C.STEER.noOvershoot = false; } });
@@ -45,8 +45,8 @@ for (const noOvershoot of [false, true]) for (let c = 0; c < 4000; c++) {
 const track = (n) => { const st = { ballX: 160 / 6, losY: 30 }, start = { x: range(4, 50), y: 30 - range(0, 6) }; let r; do r = R.compileRoute(routeTask(), start, st); while (r.points.length < 2); return S.followPath(r, pick(LIM), T.effortFor(r, tempoRule()), (n - 1) / 10).map((f) => f.pos); };
 for (let c = 0; c < 2500; c++) {
   const n = pick([1, 2, 5, 40, 61]), rec = track(n), start = { x: rec[0].x + range(-6, 6), y: rec[0].y + range(-1, 12) };
-  add("coverReceiver", { rec, start, lim: lim(), rule: manRule() }, (a) => C.coverReceiver(a.rec, a.start, a.lim, a.rule));
-  const d = { pos: spot(5, 45, 30, 50), vel: spot(-5, 5, -5, 5), trailing: chance(0.3), leverage: range(-3, 3), peak: pick([0, range(0, 9)]), broke: chance(0.2) };
+  add("coverReceiver", { rec, start, lim: lim(), rule: manRule(), ballX: range(18, 35) }, (a) => C.coverReceiver(a.rec, a.start, a.lim, a.rule, a.ballX));
+  const d = { pos: spot(5, 45, 30, 50), vel: spot(-5, 5, -5, 5), trailing: chance(0.3), leverage: range(-3, 3), peak: pick([0, range(0, 9)]), broke: chance(0.2), wide: range(0, 1) };
   add("stepManDefender", { d, seen: { pos: spot(5, 45, 28, 50), vel: spot(-7, 7, -7, 9), ...(chance(0.7) ? { past: spot(-7, 7, -7, 9) } : {}) }, lim: lim(), rule: manRule() }, (a) => C.stepManDefender(a.d, a.seen, a.lim, a.rule, 0.02));
 }
 

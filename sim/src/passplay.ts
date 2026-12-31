@@ -98,7 +98,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     ({ slot, position, label, frames: pos.map((p, i) => ({ t: +(i * DT).toFixed(3), pos: p, speed: i ? dist(p, pos[i - 1]) / DT : 0 })) });
   // 대인 수비수: 맡은 선수의 궤적을 따라간다
   const defenders: PlayerTrace[] = D.man.map((d) =>
-    toTrace(d.slot, d.position, `man on ${d.covers}`, coverReceiver(trace(d.covers).frames.map((f) => f.pos), d.start, limOf(d.position), manRule)));
+    toTrace(d.slot, d.position, `man on ${d.covers}`, coverReceiver(trace(d.covers).frames.map((f) => f.pos), d.start, limOf(d.position), manRule, opt.setup.ballX)));
   // 지역 수비수: 자기 구역으로 내려가며 구역에 들어온 리시버에 반응한다
   const recs = play.assignments.filter((a) => a.task.kind === "route").map((a) => trace(a.slot).frames.map((f) => f.pos));
   const origin = { x: opt.setup.ballX, y: opt.setup.losY };

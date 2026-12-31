@@ -12,8 +12,8 @@ import { limits, mean, quantile } from "./realroutes.ts";
 import { POSITION_GROUP } from "./sim.ts";
 import type { Vec } from "./types.ts";
 
-export type Cover = (receiver: Vec[], start: Vec, lim: MotionLimits) => Vec[];
-export interface Pair { g: number; rec: Vec[]; def: Vec[]; lim: MotionLimits; cushion: number; shape: Shape; from: number }
+export type Cover = (receiver: Vec[], start: Vec, lim: MotionLimits, ballX: number) => Vec[];
+export interface Pair { g: number; rec: Vec[]; def: Vec[]; lim: MotionLimits; ballX: number; cushion: number; shape: Shape; from: number }
 export const SHAPES = ["멈춤", "옆으로", "위로", "꺾지 않음"] as const;
 type Shape = (typeof SHAPES)[number];
 export const CUSHION: [string, number, number][] = [["2.5야드 안", -99, 2.5], ["2.5~5야드", 2.5, 5], ["5야드 넘게", 5, 99]];
@@ -30,7 +30,7 @@ export function allPairs(file = "pass_dropbacks_2018_fit", use: (held: boolean) 
       if (r?.group !== "route" || !q || !r.path[T] || !q.path[T]) return [];
       const rec = r.path.slice(0, T + 1), def = q.path.slice(0, T + 1);
       if (rec.some((p) => !p) || def.some((p) => !p)) return [];
-      const bt = breakTime(r.path.filter(Boolean)), b = bt === undefined ? NaN : Math.round(bt * 10), pair = { g: c.real.g, rec, def, lim: limits[POSITION_GROUP[d.position]], cushion: def[0].y - rec[0].y };
+      const bt = breakTime(r.path.filter(Boolean)), b = bt === undefined ? NaN : Math.round(bt * 10), pair = { g: c.real.g, rec, def, lim: limits[POSITION_GROUP[d.position]], ballX: c.ballX, cushion: def[0].y - rec[0].y };
       if (!(b + 3 <= T)) return [{ ...pair, shape: "꺾지 않음" as const, from: 0 }];
       const k = Math.min(T, b + 6), v0 = D(rec[Math.max(0, b - 1)], rec[Math.max(0, b - 4)]) / 0.3, v = D(rec[k - 3], rec[k]) / 0.3, up = (rec[k].y - rec[k - 3].y) / 0.3;
       return [{ ...pair, shape: v < 0.45 * v0 ? "멈춤" as const : up / v > 0.6 ? "위로" as const : "옆으로" as const, from: b }];
@@ -39,7 +39,7 @@ export function allPairs(file = "pass_dropbacks_2018_fit", use: (held: boolean) 
 }
 export interface Cell { cushion: string; shape: Shape; t: number; n: number; real: number[]; got: number[]; place: number; sep: number }
 export function ruleLoss(pairs: Pair[], cover: Cover): { L: number; cells: Cell[]; sim: Vec[][] } {
-  const sim = pairs.map((p) => cover(p.rec, p.def[0], p.lim));
+  const sim = pairs.map((p) => cover(p.rec, p.def[0], p.lim, p.ballX));
   const cells = CUSHION.flatMap(([cushion, lo, hi]) => SHAPES.flatMap((shape) => (shape === "꺾지 않음" ? SNAP : AFTER).flatMap((t) => {
     const idx = pairs.flatMap((p, i) => (p.shape === shape && p.cushion >= lo && p.cushion < hi && p.from + t > 0 && p.from + t < p.rec.length ? [i] : []));
     if (idx.length < 10) return [];

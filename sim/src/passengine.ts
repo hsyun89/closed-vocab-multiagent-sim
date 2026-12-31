@@ -37,7 +37,7 @@ export function engineOf(name: string): Engine {
   const at = name.indexOf("@");
   if (at > 0) {
     const base = name.slice(0, at), over = JSON.parse(name.slice(at + 1)) as { zone?: Partial<ZoneRule>; after?: Partial<AfterCatchRule>; ball?: Partial<BallRule>; qb?: Partial<QbRule>; man?: Partial<ManRule> }, known = ["zone", "after", "ball", "qb", "man"];
-    if (base === "k" && Object.keys(over).every((k) => k === "zone" || k === "qb")) return ruleEngine({ qbRule: { ...DEFAULT_QB_RULE, ...over.qb }, zoneRule: { ...DEFAULT_ZONE_RULE, ...over.zone } });
+    if (base === "k" && Object.keys(over).every((k) => k === "zone" || k === "qb" || k === "ball")) return ruleEngine({ qbRule: { ...DEFAULT_QB_RULE, ...over.qb }, zoneRule: { ...DEFAULT_ZONE_RULE, ...over.zone }, ...(over.ball ? { ballRule: { ...DEFAULT_BALL_RULE, ...over.ball } } : {}) });
     const qbRule = base === "r" ? qbCandidate() : sightRule(base);
     if (!qbRule || Object.keys(over).some((k) => !known.includes(k))) throw new Error(`엔진의 이름을 읽을 수 없습니다: ${name}`);
     return ruleEngine({ ...N39_PASS, qbRule: { ...qbRule, ...over.qb }, inBounds: 1, ...(over.zone ? { zoneRule: { ...N39_ZONE_RULE, ...over.zone } } : {}), ...(over.after ? { afterCatchRule: { ...DEFAULT_AFTER_CATCH, ...over.after } } : {}), ...(over.man ? { manRule: { ...DEFAULT_MAN_RULE, ...over.man } } : {}), ...(over.ball ? { ballRule: { ...DEFAULT_BALL_RULE, ...over.ball } } : {}) });

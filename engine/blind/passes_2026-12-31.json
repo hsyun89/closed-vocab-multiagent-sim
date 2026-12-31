@@ -1,0 +1,1630 @@
+{
+ "note": "엔진의 결과를 본 적 없는 코치 셋이 그린 패스 작전과 기대. 다른 코치가 서명한 시험만 남겼다. 엔진을 돌리기 전에 커밋했고, 쓰는 법은 docs/nodes/N72.md에 있다. 방향은 자기 쪽 사이드라인이 +, F는 오른쪽이 +.",
+ "plays": [
+  {
+   "coach": "deep",
+   "name": "snag_flat_corner_right",
+   "idea": "Triangle on the right: Y runs a flat corner route behind Z's snag and F's flat. Two-deep must cover the corner route with a half safety coming from the hash, while in three-deep the corner is already standing there and the ball belongs underneath.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -30,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 5,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": 45,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 4,
+     "breaks": [
+      {
+       "direction": -45,
+       "length": 4,
+       "settle": false
+      },
+      {
+       "direction": 180,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 75,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "5step",
+   "progression": [
+    "Y",
+    "Z",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_vs",
+     "defense": "cover2",
+     "defense_b": "cover3",
+     "slots": [
+      "Y"
+     ],
+     "value": 0.1,
+     "reason": "In cover 2 the right corner is a flat player held down by F's flat and Z's snag, so only SS, starting inside at 7 yards from the middle, can get to Y's corner route near the sideline at 16 to 20 yards. In cover 3 the right corner bails into the deep outside third with no other vertical route to honor, so he sits on top of Y's corner route.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "Z",
+      "F"
+     ],
+     "value": 0.45,
+     "reason": "The cover 3 right corner is deep on Y, so SS in the curl-flat is alone against two: if he sits on Z's snag, F is free in the flat, and if he widens with F, Z is free. H's in-cut holds the hook defender M from helping out to the snag.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "man_free",
+     "slots": [
+      "Y"
+     ],
+     "value": 0.3,
+     "reason": "The nickel plays Y from slightly inside, so the corner route breaks away from his leverage. Z's snag takes the right corner inside and short, and FS is in the deep middle, held by X's post and too far away to reach the sideline.",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "coach": "deep",
+   "name": "split_half_with_stick",
+   "idea": "X's corner and H's post pull the left half safety in two directions while Z's go pins the other one. If the middle of the field is closed, both deep routes have a man on top and the quarterback comes to the stick side, Y and F against the curl-flat defender.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": 40,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": -30,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 75,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "5step",
+   "progression": [
+    "H",
+    "X",
+    "Y",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_vs",
+     "defense": "cover2",
+     "defense_b": "cover3",
+     "slots": [
+      "H",
+      "X"
+     ],
+     "value": 0.1,
+     "reason": "In cover 2 FS is the only deep man on the left and has X breaking to the sideline and H breaking to the empty deep middle; SS cannot help because Z's go holds him wide. In cover 3 the left corner is on top of X and FS stands in the deep middle where H's post goes, so there is a deep man for each route.",
+     "confidence": "high",
+     "original_value": 0.15
+    },
+    {
+     "kind": "at_least",
+     "defense": "cover2",
+     "slots": [
+      "H",
+      "X"
+     ],
+     "value": 0.4,
+     "reason": "The left half safety FS is in conflict between X's corner and H's post. If the left corner sinks under X, FS still has to stay over the top of X or give up H inside, and SS is pinned by Z's go, so one of the two deep routes wins.",
+     "confidence": "medium"
+    },
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "Y",
+      "F"
+     ],
+     "value": 0.4,
+     "reason": "FS caps H's post and the left corner caps X's corner. On the right Z's go runs the corner off, and SS in the curl-flat has Y sitting at 6 yards and F going to the flat behind him, so the ball should come down to the stick side.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "deep",
+   "name": "back_rail_behind_post",
+   "idea": "Z's post and Y's in-cut empty the right side, and F wheels up into the vacated lane. Against man coverage this isolates a linebacker on a back running deep down the sideline.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 2,
+     "breaks": [
+      {
+       "direction": 80,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 5,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": -35,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 80,
+       "length": 10,
+       "settle": false
+      },
+      {
+       "direction": 0,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "7step",
+   "progression": [
+    "F",
+    "Z",
+    "Y"
+   ],
+   "tests": [
+    {
+     "kind": "at_least",
+     "defense": "man_free",
+     "slots": [
+      "F"
+     ],
+     "value": 0.3,
+     "reason": "The linebacker has to chase F from the middle of the field out to the numbers and then turn and run deep with him. The right corner is gone inside with Z's post, the nickel is gone inside with Y's in-cut, and FS is held in the deep middle by Z's post, so the linebacker has no help.",
+     "confidence": "high"
+    },
+    {
+     "kind": "deep_enough",
+     "defense": "man_free",
+     "slots": [
+      "F"
+     ],
+     "value": 8,
+     "reason": "The play is drawn to beat the linebacker up the sideline after the turn, not to throw a flat route to the back. On a 7-step drop F has already turned upfield when the ball can leave, so the catch should come at 10 yards or deeper.",
+     "confidence": "high",
+     "original_value": 10
+    }
+   ]
+  },
+  {
+   "coach": "deep",
+   "name": "slot_post_dig_shallow",
+   "idea": "High-low through the middle: H's post lifts the deep middle man, Y's shallow cross pulls the underneath men down, and X's dig comes into the space between them.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -30,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 3,
+     "breaks": [
+      {
+       "direction": -85,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "F",
+     "delay": 1,
+     "stem": 3,
+     "breaks": [
+      {
+       "direction": 180,
+       "settle": true
+      }
+     ]
+    }
+   ],
+   "drop": "5step",
+   "progression": [
+    "H",
+    "X",
+    "Y"
+   ],
+   "tests": [
+    {
+     "kind": "more_than",
+     "defense": "cover3",
+     "slots": [
+      "X"
+     ],
+     "slots_b": [
+      "H"
+     ],
+     "value": 0.1,
+     "reason": "H's post runs straight at FS, who is already in the deep middle third and stays on top of it. That keeps FS off X's dig, while Y's shallow cross and F's checkdown hold W and M down, so the dig at 12 yards is open behind the hooks and in front of FS.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_most",
+     "defense": "cover3",
+     "slots": [
+      "H"
+     ],
+     "value": 0.35,
+     "reason": "FS starts at 14.5 yards in the middle, exactly where H's post is going, and no other deep route in the middle pulls him away. A post into a deep middle defender who is standing on it should be looked at and passed up.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "deep",
+   "name": "smash_corner_post",
+   "idea": "H sells the corner route of a smash and then breaks back to the post. The half safety who widens for the corner loses the deep middle; with a true middle safety there the ball goes to the hitch and flat under the bailing corner.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": 35,
+       "length": 5,
+       "settle": false
+      },
+      {
+       "direction": -40,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": -75,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "7step",
+   "progression": [
+    "H",
+    "X",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_vs",
+     "defense": "cover2",
+     "defense_b": "cover3",
+     "slots": [
+      "H"
+     ],
+     "value": 0.1,
+     "reason": "In cover 2 FS must widen for H's corner stem because the left corner is held in the flat by X's hitch and F; H then breaks back inside him into a deep middle nobody owns, and SS is held wide by Z's go. In cover 3 FS is a middle-third player who never has to widen, and H's second break runs right to him.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "X",
+      "F"
+     ],
+     "value": 0.45,
+     "reason": "The left corner bails to his deep third with H's corner stem and FS waits on the post, so H is capped. N in the curl-flat is alone against X's hitch at 6 yards and F in the flat, and the hook defender W is too far inside to help.",
+     "confidence": "high"
+    },
+    {
+     "kind": "deep_enough",
+     "defense": "cover2",
+     "slots": [
+      "H"
+     ],
+     "value": 15,
+     "reason": "The route is meant to be thrown after the second break, behind FS in the deep middle. The first break comes at 10 yards and the second near 14, so a ball caught short of 15 yards was thrown before the double move had done its work on FS.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "deep",
+   "name": "yankee_post_over",
+   "idea": "Two deep routes against one middle safety: X's post goes over the top while Y's deep crosser comes underneath it from the other side. A middle safety who stays deep on the post gives up the crosser behind the linebackers.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 15,
+     "breaks": [
+      {
+       "direction": -30,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 2,
+     "breaks": [
+      {
+       "direction": 80,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -72,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "F",
+     "delay": 1,
+     "stem": 3,
+     "breaks": [
+      {
+       "direction": 180,
+       "settle": true
+      }
+     ]
+    }
+   ],
+   "drop": "7step",
+   "progression": [
+    "X",
+    "Y",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_than",
+     "defense": "cover3",
+     "slots": [
+      "Y"
+     ],
+     "slots_b": [
+      "X"
+     ],
+     "value": 0.1,
+     "reason": "FS keeps the deep middle third and the left corner keeps the deep outside third, so X's post is squeezed between two deep men. Y's crosser at 13 to 16 yards runs under FS and behind W and M, who are held by F's checkdown, and into the left side where H's flat has pulled N down and out.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "man_free",
+     "slots": [
+      "X",
+      "Y"
+     ],
+     "value": 0.4,
+     "reason": "FS is the only free deep defender and has X's post above him and Y's crosser in front of him; he can help the left corner or the nickel but not both. M sits at hook depth underneath the crosser, so one of the two deep routes should get the ball ahead of the checkdown.",
+     "confidence": "medium",
+     "original_value": 0.5
+    }
+   ]
+  },
+  {
+   "coach": "middle",
+   "name": "dig_out_exchange",
+   "idea": "The left slot breaks out at 6 while the outside man runs a dig at 12 behind him. Whoever owns the flat must choose between the out in front of him and the dig coming into the space he leaves. Against man, the out runs away from an inside-shaded defender.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": 90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "F",
+     "delay": 1,
+     "stem": 3,
+     "breaks": [
+      {
+       "direction": 180,
+       "settle": true
+      }
+     ]
+    }
+   ],
+   "drop": "3step",
+   "progression": [
+    "H",
+    "X",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_vs",
+     "defense": "man_free",
+     "defense_b": "cover2",
+     "slots": [
+      "H"
+     ],
+     "value": 0.15,
+     "reason": "In man the safety on H plays inside of him and must chase the out toward the sideline with nobody helping outside. In cover 2 the left corner already sits in the flat at (-13.6, 3.9), exactly where the out arrives at about 1.9 s, so the quarterback has to come off H.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "H",
+      "X"
+     ],
+     "value": 0.55,
+     "reason": "N is the only curl-flat defender on the left and the corner bails to his deep third. If N widens with the out by H, the dig by X enters the space behind him, in front of the FS and outside W. If N sinks under the dig, H is alone in the flat. The back should only get the leftovers.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "middle",
+   "name": "levels_right",
+   "idea": "Z runs a 5-yard in under a deeper dig by Y from the same side, so the hook defenders see one man cross in front of them and another behind them. H bends down the middle to keep the safeties deep.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": -20,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 13,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 5,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 1,
+     "stem": 3,
+     "breaks": [
+      {
+       "direction": 180,
+       "settle": true
+      }
+     ]
+    }
+   ],
+   "drop": "5step",
+   "progression": [
+    "Y",
+    "Z",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "at_least",
+     "defense": "cover2",
+     "slots": [
+      "Y",
+      "Z"
+     ],
+     "value": 0.5,
+     "reason": "S (hook right) and then M (hook middle) are high-lowed: Z crosses at 5 yards in front of them while Y crosses at about 11 behind them. If they step up to Z the dig is open under the half safeties, and if they sink under Y the shallow in is open. The right corner is left in the flat with nobody to cover.",
+     "confidence": "high",
+     "original_value": 0.55
+    },
+    {
+     "kind": "deep_enough",
+     "defense": "cover2",
+     "slots": [
+      "Y"
+     ],
+     "value": 9,
+     "reason": "Y is drawn as the high man of the high-low on S and M. A ball thrown to him before the break, in front of those hook defenders, is not this route. It has to arrive behind them near 11 yards.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "middle",
+   "name": "snag_triangle",
+   "idea": "Z slants in and sits at 5, the back runs to the flat and Y runs a corner over them. The snag and the flat stretch the curl-flat defender sideways, and the corner and the flat stretch a squatting corner up and down.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 14,
+     "breaks": [
+      {
+       "direction": -30,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": 40,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 2,
+     "breaks": [
+      {
+       "direction": -50,
+       "length": 5,
+       "settle": false
+      },
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 70,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "3step",
+   "progression": [
+    "Y",
+    "Z",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "Z",
+      "F"
+     ],
+     "value": 0.6,
+     "reason": "The right corner has the deep outside third and no other deep man to worry about, so he sits on top of the corner route by Y. That leaves SS alone underneath with Z sitting inside at about (11, 5) and the back running past him to the flat. He can take only one, so the ball belongs to one of those two.",
+     "confidence": "high"
+    },
+    {
+     "kind": "more_vs",
+     "defense": "cover2",
+     "defense_b": "cover3",
+     "slots": [
+      "Y"
+     ],
+     "value": 0.15,
+     "reason": "In cover 2 the right corner has the flat and is held down by the back and the snag, so Y breaks into the hole behind him and outside the half safety, who has to run from (7.2, 14) toward the sideline. In cover 3 the corner is already deep outside and covers that same route.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "middle",
+   "name": "curl_flat_hook_triangle",
+   "idea": "Z curls at 12, the back goes to the flat and Y sits down inside at 5 to pin the hook defender. The curl-flat defender has the curl behind him and the back in front of him and gets no help from inside.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 4,
+     "breaks": [
+      {
+       "direction": -60,
+       "length": 4,
+       "settle": false
+      },
+      {
+       "direction": 180,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 70,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "5step",
+   "progression": [
+    "Z",
+    "F",
+    "Y"
+   ],
+   "tests": [
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "Z",
+      "F"
+     ],
+     "value": 0.55,
+     "reason": "SS is the only curl-flat defender on the right, the corner is bailing to his deep third and M is held inside by Y sitting at 5 yards. If SS sinks under the curl the back is free in the flat, and if he runs with the back the curl is open behind him. Either way the ball goes to Z or F, with Y only as the outlet.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "middle",
+   "name": "mesh_with_dig",
+   "idea": "The two slots cross each other low over the ball from opposite sides, with a dig behind them and the back pulling his linebacker to the flat. Man defenders have to chase through traffic, and one robber cannot take two crossers.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 2,
+     "breaks": [
+      {
+       "direction": -85,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 4,
+     "breaks": [
+      {
+       "direction": -85,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 75,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "3step",
+   "progression": [
+    "H",
+    "Y",
+    "Z",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "at_least",
+     "defense": "man_free",
+     "slots": [
+      "H",
+      "Y"
+     ],
+     "value": 0.5,
+     "reason": "The safety on H and the nickel on Y both have to chase their men across the whole formation through each other. Only M is free in the middle hook and he can jump one crosser, not two. The linebacker who could help is pulled to the flat by the back. The dig by Z breaks toward an inside-shaded corner and the FS, so the ball should go to a crosser.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "middle",
+   "name": "stick_back_flat",
+   "idea": "Z clears deep, Y turns out and sits at 6 and the back shoots to the flat: a quick two-man stretch on whoever has the flat. A corner who squats on the back leaves the stick open inside him.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 3,
+     "breaks": [
+      {
+       "direction": -45,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": 90,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 75,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "quick",
+   "progression": [
+    "Y",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_than",
+     "defense": "cover2",
+     "slots": [
+      "Y"
+     ],
+     "slots_b": [
+      "F"
+     ],
+     "value": 0.1,
+     "reason": "The right corner owns the flat at (13.6, 3.9) and the back runs straight to him. S starts at (5.1, 4.4), about four yards inside Y, and Y turns away from him to the outside, so the stick sits in the gap between S and the corner. The stick is the throw and the flat is not.",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "coach": "whole",
+   "name": "snag_triangle_back_flat",
+   "idea": "Z slants in and sits, Y runs the corner over him and F shoots the flat, a three-man triangle on the right. The flat corner of cover 2 is caught between F and Y; the curl-flat safety of cover 3 is caught between F and Z.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": 40,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 2,
+     "breaks": [
+      {
+       "direction": -50,
+       "length": 5.5,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 80,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "3step",
+   "progression": [
+    "Y",
+    "Z",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_vs",
+     "defense": "cover2",
+     "defense_b": "cover3",
+     "slots": [
+      "Y"
+     ],
+     "value": 0.15,
+     "reason": "In cover 2 the right corner has the flat and F runs straight at him, so Y's corner route opens behind him and breaks away from the half safety, who is inside. In cover 3 the right corner has the deep third and no vertical route from Z, so he sinks and sits on top of Y.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "Z",
+      "F"
+     ],
+     "value": 0.5,
+     "reason": "The deep-third corner caps Y. The curl-flat safety (SS) is alone against F in the flat and Z sitting inside at about 5 yards: if he widens with F, Z is open between him and the hook defender M; if he stays on Z, F is open.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "man_free",
+     "slots": [
+      "Y",
+      "F"
+     ],
+     "value": 0.5,
+     "reason": "Y breaks to the sideline away from the nickel's inside leverage and far from the FS, and F outflanks the linebacker through Z's traffic. Z sits down in front of a corner who is already inside him and drives on him, so the ball should mostly go to the two men running away.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "whole",
+   "name": "mesh_under_post_and_dig",
+   "idea": "Y and H cross shallow over the ball and rub each other's man defender, while F's flat pulls the linebacker out and X's post pulls the free safety and the left corner away. Z's dig above the crossers is the third read.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": -30,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 4,
+     "breaks": [
+      {
+       "direction": -85,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 2,
+     "breaks": [
+      {
+       "direction": -80,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 14,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 80,
+       "length": 14,
+       "settle": true
+      }
+     ]
+    }
+   ],
+   "drop": "5step",
+   "progression": [
+    "Y",
+    "H",
+    "Z",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "at_least",
+     "defense": "man_free",
+     "slots": [
+      "Y",
+      "H"
+     ],
+     "value": 0.45,
+     "reason": "The nickel on Y and the safety on H must chase through each other where the two crossers meet, and then trail across the field. M in the middle hook can take only one of them, and X's post has emptied the left side Y runs into. One of the two crossers should come out open.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_most",
+     "defense": "man_free",
+     "slots": [
+      "Z"
+     ],
+     "value": 0.35,
+     "reason": "Z's dig breaks into the corner's inside leverage and toward M and the FS, and he is only the third look after two crossers built to beat man.",
+     "confidence": "high",
+     "original_value": 0.25
+    }
+   ]
+  },
+  {
+   "coach": "whole",
+   "name": "slant_sit_slot_wheel",
+   "idea": "Z slants inside and sits, taking a man corner with him, while Y bends to the flat and turns up the vacated sideline. A deep-third corner stays home on the wheel and the ball should go inside instead.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 14,
+     "breaks": [
+      {
+       "direction": 150,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 2,
+     "breaks": [
+      {
+       "direction": 80,
+       "length": 6,
+       "settle": false
+      },
+      {
+       "direction": 0,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 3,
+     "breaks": [
+      {
+       "direction": -45,
+       "length": 8,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 1,
+     "stem": 3,
+     "breaks": [
+      {
+       "direction": 180,
+       "settle": true
+      }
+     ]
+    }
+   ],
+   "drop": "5step",
+   "progression": [
+    "Y",
+    "Z",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_vs",
+     "defense": "man_free",
+     "defense_b": "cover3",
+     "slots": [
+      "Y"
+     ],
+     "value": 0.15,
+     "reason": "In man the right corner follows Z inside and the nickel, who starts inside Y, trails the wheel through that traffic, with H's seam keeping the FS in the middle: nobody is over Y. In cover 3 the right corner owns the deep outside third, lets the short slant go and stays on top of the wheel.",
+     "confidence": "high"
+    },
+    {
+     "kind": "deep_enough",
+     "defense": "man_free",
+     "slots": [
+      "Y"
+     ],
+     "value": 10,
+     "reason": "The throw is the wheel up the sideline over the trailing nickel, not the flat part of the route. At the end of a 5-step drop Y is already about 10 yards deep and still running.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "whole",
+   "name": "crosser_flood_right",
+   "idea": "Z runs the right corner off, F takes the flat and H comes across the field at 11 to 14 yards into the space behind the curl-flat defender. X's post keeps the free safety deep and Y's short hook keeps the underneath men low.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -30,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": -75,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 80,
+       "length": 14,
+       "settle": true
+      }
+     ]
+    }
+   ],
+   "drop": "7step",
+   "progression": [
+    "Z",
+    "H",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "H",
+      "F"
+     ],
+     "value": 0.55,
+     "reason": "The right corner stays on top of Z in his deep third, so Z is only a clear-out. That leaves the curl-flat safety (SS) with F in the flat in front of him and H crossing behind him, while Y's hook holds him and M low and X's post holds the FS. He can take only one of the two.",
+     "confidence": "high"
+    },
+    {
+     "kind": "deep_enough",
+     "defense": "cover3",
+     "slots": [
+      "H"
+     ],
+     "value": 10,
+     "reason": "H is meant to be hit on the crosser over the hook defenders W and M and behind the SS. After the 7-step drop he is about 11 yards deep and still climbing, so a shorter catch would not be this route.",
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "coach": "whole",
+   "name": "man_out_left_corner_flat_right",
+   "idea": "The left side is for man: H's out breaks away from the inside safety while X's deep dig clears the corner. The right side is for cover 2: F holds the flat corner down and Y runs the corner route behind him over Z's dig.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 14,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 6,
+     "breaks": [
+      {
+       "direction": 90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": 40,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 10,
+     "breaks": [
+      {
+       "direction": -90,
+       "settle": false
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 80,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "3step",
+   "progression": [
+    "H",
+    "Y",
+    "F"
+   ],
+   "tests": [
+    {
+     "kind": "more_vs",
+     "defense": "man_free",
+     "defense_b": "cover2",
+     "slots": [
+      "H"
+     ],
+     "value": 0.15,
+     "reason": "In man the safety on H is 3.5 yards off and inside, and X takes the left corner upfield, so the out runs into empty grass. In cover 2 the left corner sits in the flat at about 4 yards, exactly where the out is going, and the quarterback must move on.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "man_free",
+     "slots": [
+      "H"
+     ],
+     "value": 0.35,
+     "reason": "H is the first look and breaks straight away from the inside leverage of the safety covering him. M and the FS are in the middle and the left corner is running with X, so nobody helps to the outside.",
+     "confidence": "high"
+    },
+    {
+     "kind": "at_least",
+     "defense": "cover2",
+     "slots": [
+      "Y"
+     ],
+     "value": 0.25,
+     "reason": "The left corner takes away H's out, so the read goes to the right. There the flat corner has F in front of him and Y breaking behind him, and the half safety (SS) is inside Y with Z's dig crossing in front of him.",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "coach": "whole",
+   "name": "back_flat_curl_seam_clear",
+   "idea": "F's flat and Z's curl stretch the curl-flat defender sideways while Y's seam takes the inside help up the field. H sits down on the other side of the ball as the outlet.",
+   "routes": [
+    {
+     "slot": "X",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "H",
+     "delay": 0,
+     "stem": 5,
+     "breaks": [
+      {
+       "direction": -90,
+       "length": 3.5,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "Y",
+     "delay": 0,
+     "stem": 40,
+     "breaks": []
+    },
+    {
+     "slot": "Z",
+     "delay": 0,
+     "stem": 12,
+     "breaks": [
+      {
+       "direction": -160,
+       "settle": true
+      }
+     ]
+    },
+    {
+     "slot": "F",
+     "delay": 0,
+     "stem": 1,
+     "breaks": [
+      {
+       "direction": 80,
+       "settle": false
+      }
+     ]
+    }
+   ],
+   "drop": "3step",
+   "progression": [
+    "F",
+    "Z",
+    "H"
+   ],
+   "tests": [
+    {
+     "kind": "at_least",
+     "defense": "cover3",
+     "slots": [
+      "F",
+      "Z"
+     ],
+     "value": 0.5,
+     "reason": "The curl-flat safety (SS) has both F in the flat and Z's curl at 12. The right corner is bailing to his deep third and Y's seam occupies M and the FS, so nobody helps him: if he drives on F the curl is open, if he drops under the curl F is open.",
+     "confidence": "high"
+    }
+   ]
+  }
+ ]
+}

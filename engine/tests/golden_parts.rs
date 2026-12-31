@@ -114,7 +114,7 @@ fn run(name: &str, a: &Value, limits: &Limits) -> Value {
         "breakOnBall" => {
             let before: Option<Vec<Vec2>> = a.get("before").map(get);
             let seen = |k: usize| before.as_ref().unwrap()[k];
-            break_on_ball(get(&a["pos"]), get(&a["vel"]), get(&a["aim"]), f(&a["frames"]) as usize, &lim(), &get(&a["rule"]), before.as_ref().map(|_| &seen as &dyn Fn(usize) -> Vec2)).into_iter().map(p).collect()
+            break_on_ball(get(&a["pos"]), get(&a["vel"]), get(&a["aim"]), get(&a["aim"]), f(&a["frames"]) as usize, &lim(), &get(&a["rule"]), before.as_ref().map(|_| &seen as &dyn Fn(usize) -> Vec2)).into_iter().map(p).collect()
         }
         "resolveDefense" => {
             let (off, def, at) = (get::<Play>(&a["off"]), get::<Play>(&a["def"]), setup(&a["setup"]));

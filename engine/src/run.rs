@@ -183,8 +183,19 @@ pub fn scheme_overrides(argv: &[String]) -> Res<Value> {
     if args::has(argv, "--kick=k3") { (out["kick"], out["kickHelp"], out["pull2Past"]) = (json!(-1.0), json!("idle"), json!(true)); }
     else if args::has(argv, "--kick=help") { (out["kick"], out["kickHelp"]) = (json!(0.5), json!("inside")); }
     else if args::has(argv, "--kick") { out["kick"] = json!(0.5); }
+    // W2 (N65, N69): --wr-climb[=폭[,오르는 속도]]
+    if let Some(a) = argv.iter().find(|x| **x == "--wr-climb" || x.starts_with("--wr-climb=")) {
+        let v = a.split_once('=').map_or(vec![], |x| numbers(x.1));
+        if a.contains('=') && v.is_empty() || v.len() > 2 || v.iter().any(|x| !(*x >= 0.0)) { return Err(format!("--wr-climb은 0 이상의 수 하나나 둘: {a}")); }
+        out["wrClimb"] = json!([v.first().copied().unwrap_or(WR_CLIMB[0]), v.get(1).copied().unwrap_or(WR_CLIMB[1])]);
+    }
     Ok(out)
 }
+/// W2의 기본값: 박스의 사람이 자기보다 이만큼(야드) 넘게 안쪽에 섰을 때만 놓고, 이 속도(yd/s)로 올라간다. 속도는 실제 런의 맞추는 절반에서 잰 값 (N65).
+pub const WR_CLIMB: [f64; 2] = [2.5, 2.2];
+/// 떨어져 선 리시버의 안쪽 방향(inside)과 그쪽 라인의 끝(edge)으로 본 "박스의 사람": N55의 무게가 0.5 이상이거나, 라인의 끝보다 안쪽이고 깊이 7야드 안.
+#[inline]
+pub fn in_box(d: Vec2, inside: f64, edge: f64) -> bool { box_weight(d, Some([edge, edge]), &BOX_BACK) >= 0.5 || (d.x - edge) * inside > 0.0 && d.y <= 7.0 }
 
 /// 바깥쪽 존의 첫걸음 (N59, N60): --reach=until,speed[,accel,delay] (R과 A), --wide-zone=zone_track_wide,zone_flow.wide (W), --no-reach (끔).
 pub fn reach_arg(argv: &[String]) -> Res<Value> {
@@ -506,10 +517,12 @@ pub struct SchemeRule {
     /// 넓은 존만 따로 두는 zone_track (N59의 W)과 첫걸음 (N59의 R, N60의 A). 없으면 끔
     #[serde(default, skip_serializing_if = "Option::is_none")] pub zone_track_wide: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub reach: Option<Reach>,
+    /// W2 (N65, N69): 떨어져 선 리시버가 맡은 사람이 박스에 섰으면 놓고 올라간다 (WR_CLIMB). 없으면 끔
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub wr_climb: Option<[f64; 2]>,
 }
 pub const DEFAULT_SCHEME_RULE: SchemeRule = SchemeRule {
     zone_flow: ZoneFlow { narrow: 2.0, wide: 4.0 }, zone_step: 0.0, zone_track: 0.3, zone_climb: 1.5, zone_back: 0.0, zone_front: 2.0, line_depth: 3.0,
-    down_win: 0.5, pull_depth: 0.25, pull_past: 5.0, pull_speed: 0.5, pull_meet: 2.5, hinge_flow: 0.5, kick: None, kick_help: None, pull2_past: None, shared: None, zone_track_wide: None, reach: None,
+    down_win: 0.5, pull_depth: 0.25, pull_past: 5.0, pull_speed: 0.5, pull_meet: 2.5, hinge_flow: 0.5, kick: None, kick_help: None, pull2_past: None, shared: None, zone_track_wide: None, reach: None, wr_climb: None,
 };
 impl Default for SchemeRule { fn default() -> Self { DEFAULT_SCHEME_RULE } }
 /// 두 번째 풀러와 리드의 상수 (N14b. 손으로 정한 값).
@@ -519,8 +532,10 @@ pub struct KindConst { pub pull2_inside: f64, pub pull2_delay: f64, pub lead_dep
 pub const KIND_CONST: KindConst = KindConst { pull2_inside: 2.5, pull2_delay: 0.3, lead_depth: 1.0, lead_meet: 2.5, lead_side: 4.0 };
 /// target: 막고 있는 수비수. reserved: 풀러나 리드가 가서 만날 수비수. pull_to: 올라갈 자리의 x. guard: 첫걸음에 지나치지 않을 앞의 수비수 (N61), guard_x: 그 수비수의 바로 앞의 x (속도를 잰다).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BlockState { pub role: BlockRole, pub home: Vec2, pub target: Option<usize>, pub pull_to: Option<f64>, pub arrived: bool, pub reserved: Option<usize>, pub meet_from: Option<f64>, pub touched: bool, pub guard: Option<usize>, pub guard_x: Option<f64> }
-impl BlockState { pub fn new(role: BlockRole, home: Vec2, target: Option<usize>) -> Self { BlockState { role, home, target, pull_to: None, arrived: false, reserved: None, meet_from: None, touched: false, guard: None, guard_x: None } } }
+pub struct BlockState { pub role: BlockRole, pub home: Vec2, pub target: Option<usize>, pub pull_to: Option<f64>, pub arrived: bool, pub reserved: Option<usize>, pub meet_from: Option<f64>, pub touched: bool, pub guard: Option<usize>, pub guard_x: Option<f64>,
+    /// climb: 맡은 사람을 놓고 올라가는 속도 (W2). boxed: 그때 박스에 섰던 수비수들(비트). 만나도 막지 않는다
+    pub climb: Option<f64>, pub boxed: u32 }
+impl BlockState { pub fn new(role: BlockRole, home: Vec2, target: Option<usize>) -> Self { BlockState { role, home, target, pull_to: None, arrived: false, reserved: None, meet_from: None, touched: false, guard: None, guard_x: None, climb: None, boxed: 0 } } }
 /// 수비수 q를 i가 아닌 다른 블로커가 맡았는가 (또는 맡기로 했는가).
 #[inline]
 pub fn claimed_by(plan: &[BlockState], i: usize, q: usize) -> bool { plan.iter().enumerate().any(|(m, s)| m != i && (s.target == Some(q) || s.reserved == Some(q))) }
@@ -528,8 +543,20 @@ pub fn claimed_by(plan: &[BlockState], i: usize, q: usize) -> bool { plan.iter()
 /// 블로커마다 맡을 수비수를 정한다. 스킴이 있는 라인맨이 먼저 규칙대로 고르고, 나머지(man)는 남은 수비수 중 가까운 짝부터 맺는다. max_reach는 보통 12. leave: 아무도 맡지 않을 수비수.
 pub fn assign_scheme_blocks(blockers: &[(Vec2, BlockRole)], defenders: &[(Vec2, DefClass)], sr: &SchemeRule, max_reach: f64, leave: Option<usize>) -> Vec<BlockState> {
     let mut st = assign_blocks(blockers, defenders, sr, max_reach, leave);
+    if let Some(w) = sr.wr_climb { release_box(&mut st, defenders, w); }
     if sr.reach.is_some_and(|q| q.past.is_some()) { for (s, (b, r)) in st.iter_mut().zip(blockers) { if r.scheme == Scheme::Zone && r.wide { s.guard = guard_of(*b, r.dir, defenders.iter().map(|d| d.0), sr.line_depth); } } }
     st
+}
+/// W2: 떨어져 선 리시버(맨 블록, 수비 라인을 맡지 않음, 라인의 무리 밖)가 맡은 사람이 width보다 안쪽의 박스에 섰으면 놓는다. 다른 사람의 배정은 그대로.
+fn release_box(st: &mut [BlockState], defenders: &[(Vec2, DefClass)], [width, speed]: [f64; 2]) {
+    let Some([lo, hi]) = line_span(&st.iter().map(|s| s.home).collect::<Vec<_>>()) else { return };
+    for s in st.iter_mut().filter(|s| s.role.no_front && s.role.scheme == Scheme::Man && s.role.kind.is_none() && (s.home.x < lo || s.home.x > hi)) {
+        let (inside, edge) = if s.home.x < lo { (1.0, lo) } else { (-1.0, hi) };
+        let Some(j) = s.target else { continue };
+        if !in_box(defenders[j].0, inside, edge) || (defenders[j].0.x - s.home.x) * inside <= width { continue; }
+        (s.target, s.climb) = (None, Some(speed));
+        s.boxed = defenders.iter().enumerate().filter(|(_, d)| in_box(d.0, inside, edge)).fold(0, |b, (q, _)| b | 1 << q);
+    }
 }
 /// 라인맨 b의 앞의 수비수 (N61): GUARD_SIDE와 depth 안에서 좌우로 가장 가까운 수비수. 같으면 앞의 번호.
 pub fn guard_of(b: Vec2, dir: f64, defenders: impl Iterator<Item = Vec2>, depth: f64) -> Option<usize> {
@@ -700,7 +727,7 @@ fn move_to(b: &mut Mover, spot: Vec2, gain: f64, dt: f64, cap: f64, lead: Vec2) 
 /// 스킴이 있는 블로커 한 명을 dt만큼 움직인다. defenders는 지금 위치, claimed는 다른 블로커가 맡은 수비수.
 pub fn step_scheme_blocker(b: &mut Mover, st: &mut BlockState, t: f64, defenders: &[Vec2], claimed: impl Fn(usize) -> bool, carrier: Vec2, rule: &RunRule, sr: &SchemeRule, dt: f64) {
     const STILL: Vec2 = v2(0.0, 0.0);
-    let r = st.role;
+    let (r, skip) = (st.role, st.boxed);
     let lead = r.kind == Some(BlockKind::Lead);
     let standoff = if r.pull || lead { rule.pull_standoff.unwrap_or(rule.standoff) } else { rule.standoff }; // N51
     let first = r.pull && r.kind != Some(BlockKind::Pull2);
@@ -711,7 +738,7 @@ pub fn step_scheme_blocker(b: &mut Mover, st: &mut BlockState, t: f64, defenders
     };
     let nearest_free = |b: Vec2, reach: f64, ok: &dyn Fn(f64, f64) -> bool| {
         let (mut best, mut bd) = (None, reach);
-        for (j, d) in defenders.iter().enumerate() { let s = dist(*d, b); if s < bd && ok((d.x - b.x) * r.dir, d.y - b.y) && !claimed(j) { bd = s; best = Some(j); } }
+        for (j, d) in defenders.iter().enumerate() { let s = dist(*d, b); if s < bd && ok((d.x - b.x) * r.dir, d.y - b.y) && skip >> j & 1 == 0 && !claimed(j) { bd = s; best = Some(j); } }
         best
     };
     let within = |b: Vec2, j: usize, reach: f64| (dist(defenders[j], b) < reach).then_some(j);
@@ -728,6 +755,11 @@ pub fn step_scheme_blocker(b: &mut Mover, st: &mut BlockState, t: f64, defenders
         return;
     }
     let tgt = st.target.map(|j| defenders[j]);
+    if let (None, Some(up)) = (tgt, st.climb) { // W2: 박스의 사람을 놓은 리시버. 곧게 올라가며 앞에서 만나는, 아무도 맡지 않은 수비수를 막는다
+        st.target = nearest_free(b.pos, sr.pull_meet, &|_, depth| depth > -0.5);
+        if let Some(j) = st.target { close(b, st, defenders[j]); } else { move_to(b, v2(st.home.x, st.home.y + up * t), rule.block_gain, dt, 1.0, v2(0.0, up)); }
+        return;
+    }
     if r.scheme == Scheme::Man || (tgt.is_some() && r.scheme != Scheme::Zone) { if let Some(d) = tgt { close(b, st, d); } return; }
     if r.pull { // 아직 아무도 만나지 못한 풀러
         if r.kind == Some(BlockKind::Pull2) && t < KIND_CONST.pull2_delay { return; }

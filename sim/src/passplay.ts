@@ -119,7 +119,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     const aim = rec[j].pos;
     const paths = defenders.map((d) => {
       const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos;
-      return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, aim, j - i, opt.limits[POSITION_GROUP[d.position]], ballRule, (k) => d.frames[Math.min(n - 1, i + k)].pos);
+      return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, aim, j - i, opt.limits[POSITION_GROUP[d.position]], ballRule, (k) => d.frames[Math.min(n - 1, i + k)].pos, undefined, rec[i].pos);
     });
     const guess = qbRule.foresee === "drift" ? defenders.map((d) => { const p = d.frames[i].pos, q = d.frames[Math.max(0, i - 1)].pos; return { x: p.x + (p.x - q.x) * (j - i), y: p.y + (p.y - q.y) * (j - i) }; }) : paths.map((p) => p[p.length - 1]);
     const far = guess.map((p) => dist(p, aim)), near = far.indexOf(Math.min(...far)); // defenders는 대인 수비수가 먼저, 그다음이 지역 수비수
@@ -127,14 +127,14 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
     return { j, aim, paths, out: outOfField(aim), separation: Math.min(Infinity, ...far), runUp, man: near >= 0 && near < D.man.length };
   };
   /** 수비수의 반응이 QB가 내다본 것과 다르게 되는 몫 (reactScatter). 난수의 줄기를 따로 쓴다 */
-  const scatter = (foreseen: Vec[][], aim: Vec, i: number, j: number): Vec[][] => {
+  const scatter = (foreseen: Vec[][], aim: Vec, i: number, j: number, target: Vec): Vec[][] => {
     const u = rng((opt.seed! ^ 0x3c6ef372) >>> 0), s = qbRule.reactScatter! * (j - i) * DT;
-    return defenders.map((d, m) => scatterPath(d.frames.map((f) => f.pos), POSITION_GROUP[d.position], foreseen[m], aim, i, j, s, u));
+    return defenders.map((d, m) => scatterPath(d.frames.map((f) => f.pos), POSITION_GROUP[d.position], foreseen[m], aim, i, j, s, u, target));
   };
-  const scatterPath = (frames: Vec[], group: string, foreseen: Vec[], aim: Vec, i: number, j: number, s: number, u: () => number): Vec[] => {
+  const scatterPath = (frames: Vec[], group: string, foreseen: Vec[], aim: Vec, i: number, j: number, s: number, u: () => number, target: Vec): Vec[] => {
     const r = s * Math.sqrt(-2 * Math.log(1 - u())), a = 2 * Math.PI * u(), p = frames[i], q = frames[Math.max(0, i - 1)];
     if (dist(p, aim) > ballRule.breakRange) return foreseen;
-    return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, { x: aim.x + r * Math.cos(a), y: aim.y + r * Math.sin(a) }, j - i, opt.limits[group], { ...ballRule, breakRange: Infinity }, (k) => frames[Math.min(n - 1, i + k)]);
+    return breakOnBall(p, { x: (p.x - q.x) / DT, y: (p.y - q.y) / DT }, { x: aim.x + r * Math.cos(a), y: aim.y + r * Math.sin(a) }, j - i, opt.limits[group], { ...ballRule, breakRange: Infinity }, (k) => frames[Math.min(n - 1, i + k)], undefined, target);
   };
   const separation = (slot: string, i: number) => Math.min(...defenders.map((d) => dist(d.frames[i].pos, trace(slot).frames[i].pos)));
 
@@ -205,7 +205,7 @@ export function simulatePassPlay(play: Play, defense: Play, opt: PassPlayOptions
         const rec = trace(dec.throwTo).frames, from = qb.frames[i].pos;
         const sepThrow = separation(dec.throwTo, i);
         const { j, aim, paths: foreseen, out, separation: predicted } = project(dec.throwTo, i);
-        const paths = qbRule.reactScatter && opt.seed !== undefined ? scatter(foreseen, aim, i, j) : foreseen;
+        const paths = qbRule.reactScatter && opt.seed !== undefined ? scatter(foreseen, aim, i, j, rec[i].pos) : foreseen;
         // 공이 뜨면 수비수는 잠깐 뒤 도착점으로 달리고, 공이 도착한 뒤에는 리시버를 쫓는다
         defenders.forEach((d, m) => {
           const lim = opt.limits[POSITION_GROUP[d.position]], path = paths[m];

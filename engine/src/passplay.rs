@@ -106,9 +106,9 @@ struct Scene<'a> { opt: &'a PassPlayOptions<'a>, n: usize, qb: &'a [Frame], n_ma
 impl Scene<'_> {
     fn separation(&self, defenders: &[PlayerTrace], rec: &[Frame], i: usize) -> f64 { js::min_of(defenders.iter().map(|d| dist(d.frames[i].pos, rec[i].pos))) }
     /// 공이 i번째 프레임에 떠서 j번째에 aim에 닿을 때 수비수 m의 궤적
-    fn react(&self, m: usize, d: &PlayerTrace, aim: Vec2, i: usize, j: usize, rule: &BallRule) -> Vec<Vec2> {
+    fn react(&self, m: usize, d: &PlayerTrace, aim: Vec2, target: Vec2, i: usize, j: usize, rule: &BallRule) -> Vec<Vec2> {
         let f = &d.frames;
-        break_on_ball(f[i].pos, velocity(f, i), aim, j - i, &self.lims[m], rule, Some(&|k| f[(i + k).min(self.n - 1)].pos))
+        break_on_ball(f[i].pos, velocity(f, i), aim, target, j - i, &self.lims[m], rule, Some(&|k| f[(i + k).min(self.n - 1)].pos))
     }
     fn throw(&self, defenders: &[PlayerTrace], rec: &[Frame], i: usize) -> Throw {
         let (rules, last, from) = (self.opt.rules, self.n - 1, self.qb[i].pos);
@@ -120,7 +120,7 @@ impl Scene<'_> {
             let guess = if rules.qb_rule.foresee == Some(Foresee::Drift) {
                 let (p, q, k) = (d.frames[i].pos, d.frames[i.saturating_sub(1)].pos, (j - i) as f64);
                 v2(p.x + (p.x - q.x) * k, p.y + (p.y - q.y) * k)
-            } else { *self.react(m, d, aim, i, j, &rules.ball_rule).last().unwrap() };
+            } else { *self.react(m, d, aim, rec[i].pos, i, j, &rules.ball_rule).last().unwrap() };
             let s = dist(guess, aim);
             if s.is_nan() { (separation, near) = (s, None); break; } // 자바스크립트의 Math.min은 하나라도 NaN이면 NaN이고, indexOf는 NaN을 찾지 못한다
             if s < separation { separation = s; near = Some(m); }
@@ -140,7 +140,7 @@ impl Scene<'_> {
         ReadView { separation, depth: Some(to.aim.y - self.opt.setup.los_y), run_up: to.run_up, man: to.man, p_complete: rule.p_open.map(|_| completion_probability(js::max(0.0, separation), rule, dist(self.qb[i].pos, to.aim))), ..base }
     }
     /// 공이 뜬 뒤 수비수 모두의 궤적. scatter가 있으면 수비수의 반응이 QB가 내다본 것과 달라진다 (react_scatter).
-    fn reactions(&self, defenders: &[PlayerTrace], aim: Vec2, i: usize, j: usize, scatter: Option<(f64, u32)>) -> Vec<Vec<Vec2>> {
+    fn reactions(&self, defenders: &[PlayerTrace], aim: Vec2, target: Vec2, i: usize, j: usize, scatter: Option<(f64, u32)>) -> Vec<Vec<Vec2>> {
         let rule = &self.opt.rules.ball_rule;
         let mut noise = scatter.map(|(s, seed)| (s * (j - i) as f64 * DT, Rng::new(seed ^ REACT_STREAM)));
         defenders.iter().enumerate().map(|(m, d)| {
@@ -148,9 +148,9 @@ impl Scene<'_> {
                 let r = *s * (-2.0 * js::log(1.0 - u.next())).sqrt();
                 let a = 2.0 * PI * u.next();
                 let far = dist(d.frames[i].pos, aim) > rule.break_range; // NaN은 멀지 않은 것이다 (자바스크립트와 같게)
-                if !far { return self.react(m, d, v2(aim.x + r * js::cos(a), aim.y + r * js::sin(a)), i, j, &BallRule { break_range: f64::INFINITY, ..*rule }); }
+                if !far { return self.react(m, d, v2(aim.x + r * js::cos(a), aim.y + r * js::sin(a)), target, i, j, &BallRule { break_range: f64::INFINITY, ..*rule }); }
             }
-            self.react(m, d, aim, i, j, rule)
+            self.react(m, d, aim, target, i, j, rule)
         }).collect()
     }
     /// 공이 뜨면 수비수는 잠깐 뒤 도착점으로 달리고(path), 공이 도착한 뒤에는 리시버를 쫓는다.
@@ -305,7 +305,7 @@ pub fn simulate_pass_play(play: &Play, defense: &Play, opt: &PassPlayOptions) ->
                     let rec = &players[index_of(&players, slot)?].frames;
                     let separation_at_throw = scene.separation(&defenders, rec, i);
                     let Throw { j, aim, out, separation: predicted_separation, .. } = scene.throw(&defenders, rec, i);
-                    let paths = scene.reactions(&defenders, aim, i, j, truthy(qb_rule.react_scatter).zip(seed));
+                    let paths = scene.reactions(&defenders, aim, rec[i].pos, i, j, truthy(qb_rule.react_scatter).zip(seed));
                     for (m, d) in defenders.iter_mut().enumerate() { scene.chase(m, d, &paths[m], rec, i, j); }
                     let (sep, air) = (scene.separation(&defenders, rec, j), dist(qb[i].pos, aim));
                     let catchable = !out && (j < n - 1 || dist(rec[j].pos, aim) <= qb_rule.catch_radius);

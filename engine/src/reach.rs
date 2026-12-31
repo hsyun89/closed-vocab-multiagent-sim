@@ -346,6 +346,10 @@ fn cells(cand: &Rules) -> Res<()> {
     Ok(())
 }
 
+/// 남긴 절반은 고른 후보로 한 번만 본다. 고른 것임을 --chosen으로 함께 밝혀야 열린다.
+pub fn chosen_half(held: bool, chosen: bool) -> Res<bool> {
+    if held && !chosen { Err("남긴 절반은 ⓪~④를 모두 채운 후보로 한 번만 본다. 고른 뒤에 --chosen을 함께 준다".to_string()) } else { Ok(held) }
+}
 pub fn main(argv: &[String]) -> Res<()> {
     let has = |n: &str| args::has(argv, n);
     let over = reach_arg(argv)?;
@@ -353,7 +357,7 @@ pub fn main(argv: &[String]) -> Res<()> {
     let both: Rules = (args::over(&DEFAULT_RUN_RULE, &rule_overrides(argv)?)?, cand);
     let given = || if over.as_object().is_none_or(|o| o.is_empty()) { Err("--reach나 --wide-zone으로 후보 하나를 준다".to_string()) } else { Ok(()) };
     if has("--all") { // N62의 ⓪과 ④: 표시가 있는 런 모두와 넓은 존
-        let held = has("--held");
+        let held = chosen_half(has("--held"), has("--chosen"))?;
         let (raw, _) = aligned(load_run_plays(Split::Game)?);
         let wide = wide_zone_flow(raw.iter().filter(|p| !p.held_out));
         let half: Vec<LabPlay> = raw.into_iter().filter(|p| p.held_out == held && p.lab.scheme.is_some() && line_of(p).len() == 5).collect();
@@ -373,7 +377,7 @@ pub fn main(argv: &[String]) -> Res<()> {
         if has("--mirror") { mirror(&half, wide); return Ok(()); }
         return front(&half, wide, &both);
     }
-    let held = has("--held");
+    let held = chosen_half(has("--held"), has("--chosen"))?;
     if has("--fit") && held { return Err("고르기는 맞추는 절반에서만".into()); }
     if !has("--fit") { given()?; }
     let lab = Lab::load(held)?;

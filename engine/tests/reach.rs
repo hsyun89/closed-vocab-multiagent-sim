@@ -43,3 +43,9 @@ fn front_mirror() { // N62: 선택지가 엔진까지 닿고, 읽는 동안(0.4�
     assert!(off.iter().all(|x| *x == 0.0), "{off:?}");
     assert!(with.iter().all(|x| *x > 0.02), "{with:?}");
 }
+#[test]
+fn held_half_is_locked() { // 자료를 읽지 않고 잠금만 본다
+    use football_engine::reach::chosen_half;
+    assert!(chosen_half(true, false).is_err());
+    assert_eq!((chosen_half(true, true), chosen_half(false, false)), (Ok(true), Ok(false)));
+}

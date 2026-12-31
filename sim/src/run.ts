@@ -101,7 +101,14 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...boxBackArg(argv), ...laneArg(argv), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
 }
 /** 명령줄로 바꾸는 스킴의 규칙 (N35). --kick: 끝의 수비수를 풀러에게 비워 둔다 (K). --kick=help: K2, --kick=k3: K3 */
-export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => (argv.includes("--kick=k3") ? { kick: -1, kickHelp: "idle", pull2Past: true } : argv.includes("--kick=help") ? { kick: 0.5, kickHelp: "inside" } : argv.includes("--kick") ? { kick: 0.5 } : {});
+export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => ({ ...reachArg(argv), ...(argv.includes("--kick=k3") ? { kick: -1, kickHelp: "idle", pull2Past: true } : argv.includes("--kick=help") ? { kick: 0.5, kickHelp: "inside" } : argv.includes("--kick") ? { kick: 0.5 } : {}) });
+/** N59: --reach=until,speed (R), --wide-zone=zoneTrackWide,zoneFlow.wide (W), --no-reach (끔). */
+export function reachArg(argv: string[] = process.argv): Partial<SchemeRule> {
+  if (argv.includes("--no-reach")) return { reach: undefined, zoneTrackWide: undefined };
+  const two = (n: string) => { const v = argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3); if (v === undefined) return undefined; const q = v.split(",").map(Number); if (q.length !== 2 || q.some((x) => !(x >= 0))) throw new Error(`--${n}은 0 이상의 수 둘: ${v}`); return q; };
+  const r = two("reach"), w = two("wide-zone");
+  return { ...(r ? { reach: { until: r[0], speed: r[1] } } : {}), ...(w ? { zoneTrackWide: w[0], zoneFlow: { ...DEFAULT_SCHEME_RULE.zoneFlow, wide: w[1] } } : {}) };
+}
 export const DEFAULT_RUN_RULE: RunRule = {
   look: 2, sigma: 2.5, wThreat: 2, wInertia: 4.5, wBlocked: 0.4, carrierAccel: 0.2, carrierSpeed: 0.6,
   readDelay: {"front":0.4,"lb":0.5,"back":1.1}, leadGain: {"front":1.6,"lb":1.6,"back":1.6}, pursuitSpeed: {"front":0.5,"lb":0.6,"back":0.4}, chaseSpeed: 0.7,
@@ -296,6 +303,8 @@ export interface SchemeRule {
   zoneFlow: { narrow: number; wide: number }; // 존에서 플레이 쪽으로 흐르는 속도(yd/s)
   zoneStep: number;      // 흐르기 시작할 때까지(초)
   zoneTrack: number;     // 자기 길(0이면 맡은 수비수만 따라가고 1이면 자기 길만 간다)
+  zoneTrackWide?: number; // 넓은 존만 따로 두는 zoneTrack (N59의 W). 없으면 zoneTrack 그대로
+  reach?: { until: number; speed: number }; // 넓은 존의 첫걸음 (N59의 R): 스냅 뒤 until초까지 좌우로는 맡은 수비수를 보지 않고 speed(yd/s)로 옆으로 간다. 앞뒤는 그대로. 없으면 끔
   zoneClimb: number;     // 맡은 수비수가 없을 때 올라가는 속도(yd/s)
   zoneBack: number;      // 자기보다 백사이드로 이만큼까지의 수비수는 자기 몫(야드)
   zoneFront: number;     // 자기보다 플레이 쪽으로 이만큼까지의 수비수는 자기 몫(야드)
@@ -484,9 +493,15 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
   }
   if (r.scheme === "zone") {
     const flow = t > sr.zoneStep ? r.dir * (r.wide ? sr.zoneFlow.wide : sr.zoneFlow.narrow) : 0, xf = st.home.x + r.dir * (r.wide ? sr.zoneFlow.wide : sr.zoneFlow.narrow) * Math.max(0, t - sr.zoneStep);
+    const reach = r.wide && sr.reach && t <= sr.reach.until ? sr.reach : undefined, track = r.wide ? sr.zoneTrackWide ?? sr.zoneTrack : sr.zoneTrack; // N59
+    if (reach) { // 첫걸음: 좌우는 옆으로 흐르는 길, 앞뒤는 아래의 규칙과 같음
+      if (!tgt && t > sr.zoneStep) st.target = nearestFree((o, depth) => o >= -1 && o <= 3 && depth >= -0.5 && depth <= 3, 3.5);
+      const g = st.target >= 0 ? defenders[st.target] : undefined, y = g ? g.y + ((carrier.y - g.y) / (hyp(carrier.x - g.x, carrier.y - g.y) || 1e-9)) * rule.standoff : st.home.y + sr.zoneClimb * t;
+      moveTo(b, { x: st.home.x + r.dir * reach.speed * t, y }, rule.blockGain, dt, 1, { x: r.dir * reach.speed, y: g ? 0 : sr.zoneClimb }); return;
+    }
     if (tgt) {
       const ux = carrier.x - tgt.x, uy = carrier.y - tgt.y, u = hyp(ux, uy) || 1e-9;
-      moveTo(b, { x: (1 - sr.zoneTrack) * (tgt.x + (ux / u) * rule.standoff) + sr.zoneTrack * xf, y: tgt.y + (uy / u) * rule.standoff }, rule.blockGain, dt, 1, { x: sr.zoneTrack * flow, y: 0 }); return;
+      moveTo(b, { x: (1 - track) * (tgt.x + (ux / u) * rule.standoff) + track * xf, y: tgt.y + (uy / u) * rule.standoff }, rule.blockGain, dt, 1, { x: track * flow, y: 0 }); return;
     }
     const show = t > sr.zoneStep ? nearestFree((o, depth) => o >= -1 && o <= 3 && depth >= -0.5 && depth <= 3, 3.5) : -1;
     if (show >= 0) { st.target = show; stepRunBlocker(b, defenders[show], carrier, rule, dt, so); return; }

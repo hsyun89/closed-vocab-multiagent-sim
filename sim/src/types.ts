@@ -17,7 +17,7 @@ export interface RouteTask {
 export interface BlockTask { kind: "block"; scheme: string; direction?: string }
 /** hotRead: blitz_unaccounted는 러셔가 블로커보다 많을 때, pressure_time은 압박이 왔을 때 target에게 던진다. */
 export interface PassTask { kind: "pass"; drop: string; progression: string[]; hotRead?: { trigger: "blitz_unaccounted" | "pressure_time"; target: string } }
-export interface CarryTask { kind: "carry"; aimPoint?: AnchoredPoint }
+export interface CarryTask { kind: "carry"; aimPoint?: AnchoredPoint; allowCutback?: boolean }
 /** 대인 수비. target은 상대 공격 선수의 번호(L1, R2, B1 등). */
 export interface CoverManTask { kind: "cover_man"; target: string }
 /** 지역 수비. zone은 그 커버리지의 역할 이름(예: cover2의 deep_half_left). */

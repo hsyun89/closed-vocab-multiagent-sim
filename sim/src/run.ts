@@ -3,6 +3,7 @@
 import type { Vec } from "./types.ts";
 import { hyp, type MotionLimits } from "./kinematics.ts";
 import { stepTowardVelocity } from "./coverage.ts";
+import { laneArg, pickLane, type LanePlay, type LaneRule } from "./lane.ts";
 
 export type DefClass = "front" | "lb" | "back";
 export interface RunRule {
@@ -18,6 +19,7 @@ export interface RunRule {
   readDelay: Record<DefClass, number>;     // 스냅 뒤 움직이기 시작할 때까지(초)
   leadGain: Record<DefClass, number>;      // 볼캐리어의 속도를 얼마나 앞질러 겨냥하는가 (0이면 지금 위치, 1이면 만날 지점)
   pursuitSpeed: Record<DefClass, number>;  // 추격 속도의 상한 (최고 속도에 곱하는 값)
+  lane?: LaneRule;       // N56: 작전의 컷백 허용을 읽는 방법 (lane.ts). 컷백을 허용한 작전에서만 겨냥점의 항을 바꾼다. 없으면 끔 (읽지 않음)
   boxBack?: BoxBack;     // N55: 스냅 때 박스에 선 세컨더리(back)의 읽기와 추격을 선 자리의 무게만큼 라인배커 쪽으로 옮긴다. 없으면 끔 (종류는 포지션으로만)
   chaseSpeed: number;    // 볼캐리어가 스크리미지 라인을 넘은 뒤의 추격 속도 (최고 속도에 곱하는 값)
   contact: number;       // 블로커가 이 거리 안에서 앞을 막고 있으면 붙은 것으로 본다(야드)
@@ -96,7 +98,7 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
     pullGain: num("pull-gain"), pullMeet: num("pull-meet"), // N52
     edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
-  return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...boxBackArg(argv), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
+  return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...boxBackArg(argv), ...laneArg(argv), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
 }
 /** 명령줄로 바꾸는 스킴의 규칙 (N35). --kick: 끝의 수비수를 풀러에게 비워 둔다 (K). --kick=help: K2, --kick=k3: K3 */
 export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => (argv.includes("--kick=k3") ? { kick: -1, kickHelp: "idle", pull2Past: true } : argv.includes("--kick=help") ? { kick: 0.5, kickHelp: "inside" } : argv.includes("--kick") ? { kick: 0.5 } : {});
@@ -161,17 +163,18 @@ const turnsOf = (step?: number): number[] => { if (step === undefined) return TU
  * aim(작전의 겨냥점)을 주면, 볼캐리어가 겨냥점의 깊이에 닿기 전까지는 "전진" 대신 "겨냥점 쪽으로 가는 정도"를 매긴다 (N22. 무게는 전진과 같은 1).
  * 겨냥점이 look보다 가까우면 look만큼 앞에 있는 것으로 본다 (바로 옆의 점을 향해 옆으로 꺾지 않게). 겨냥점의 깊이를 지나면 aim이 없을 때와 같다.
  */
-export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule, xMin = -Infinity, xMax = Infinity, aim?: Vec): Vec {
+export function chooseHeading(c: Mover, defenders: RunDefender[], rule: RunRule, xMin = -Infinity, xMax = Infinity, aim?: Vec, aimSide = 0): Vec {
   const speed = hyp(c.vel.x, c.vel.y), tau = rule.look / Math.max(speed, 3);
   const h0 = speed > 0.5 ? Math.atan2(c.vel.x, c.vel.y) : 0;
   let best = { x: Math.sin(h0), y: Math.cos(h0) }, bestScore = -Infinity;
   // 겨냥점의 항 (N22). 겨냥점의 깊이에 닿기 전에만 쓴다. 전진의 항은 그대로 두고, 겨냥점의 줄 위에서는 0이 되는 항을 더한다
   const w = rule.wAim ?? DEFAULT_AIM_WEIGHT, kind = aim && c.pos.y < aim.y ? rule.aimKind ?? DEFAULT_AIM_KIND : undefined;
+  const missBy = (d: number) => (aimSide ? Math.max(0, aimSide * d) : Math.abs(d)); // aimSide(N56의 B): 그쪽으로 빗나가는 것만 센다
   const forward = (dir: Vec): number => {
     if (!kind) return dir.y;
     const a = aim!;
     if (kind === "lane") return dir.y + w * dir.x * Math.max(-1, Math.min(1, (a.x - c.pos.x) / rule.look));
-    if (kind === "miss") return dir.y - w * Math.min(rule.aimCap ?? DEFAULT_AIM_CAP, Math.max(0, Math.abs(c.pos.x + (dir.x / Math.max(dir.y, 0.2)) * (a.y - c.pos.y) - a.x) - (rule.aimHole ?? DEFAULT_AIM_HOLE)) / rule.look);
+    if (kind === "miss") return dir.y - w * Math.min(rule.aimCap ?? DEFAULT_AIM_CAP, Math.max(0, missBy(c.pos.x + (dir.x / Math.max(dir.y, 0.2)) * (a.y - c.pos.y) - a.x) - (rule.aimHole ?? DEFAULT_AIM_HOLE)) / rule.look);
     const ax = a.x - c.pos.x, ay = Math.max(a.y - c.pos.y, rule.look), n = hyp(ax, ay); // "line": 미리 적었다가 버린 식. 전진 대신 겨냥점으로 가는 곧은 방향
     return (w * (dir.x * ax + dir.y * ay)) / n;
   };
@@ -197,8 +200,8 @@ export function turned(c: Mover, turn: number): Vec {
 }
 
 /** dir를 주면 방향을 고르지 않고 그쪽으로 달린다. aim은 chooseHeading에 넘기는 작전의 겨냥점. */
-export function stepCarrier(c: Mover, defenders: RunDefender[], rule: RunRule, dt: number, xMin?: number, xMax?: number, drag = 1, dir0?: Vec, aim?: Vec): void {
-  const dir = dir0 ?? chooseHeading(c, defenders, rule, xMin, xMax, aim);
+export function stepCarrier(c: Mover, defenders: RunDefender[], rule: RunRule, dt: number, xMin?: number, xMax?: number, drag = 1, dir0?: Vec, aim?: Vec, aimSide = 0): void {
+  const dir = dir0 ?? chooseHeading(c, defenders, rule, xMin, xMax, aim, aimSide);
   const sp = c.lim.vMax * rule.carrierSpeed * drag;
   const next = stepTowardVelocity(c.pos, c.vel, { x: dir.x * sp, y: dir.y * sp }, c.lim, rule.carrierAccel, dt);
   c.pos = next.pos; c.vel = next.vel;
@@ -500,6 +503,7 @@ export interface RunInput {
   xMin?: number; xMax?: number; goalY?: number;
   schemeRule?: SchemeRule;
   aim?: Vec;              // 작전의 겨냥점 (스크리미지 라인 기준 좌표). 주면 볼캐리어가 공을 받은 뒤 겨냥점의 깊이에 닿기 전까지 그쪽을 향한다 (N22). 실제 스냅을 돌리는 길은 주지 않는다
+  lane?: LanePlay;        // N56: 구멍을 고를 때 작전에서 읽는 것 (방향, 공의 좌우, 컷백 허용, 난수의 줄기). rule.lane이 있을 때만 쓴다
   carrierPolicy?: CarrierPolicy; // 볼캐리어의 방향 고르기를 바꿔 끼운다 (없으면 chooseHeading)
   planFrom?: { blockers: Vec[]; defenders: Vec[] }; // 진단용 (N31): 스냅 때의 결정(누가 누구를 맡는가, 누가 라인의 끝인가)을 이 자리로 정한다. 움직임은 진짜 자리에서 시작한다
   planSchedule?: number[][]; // 진단용 (N37의 D4): 0.1초마다 블로커의 맡은 수비수를 이것으로 바꾼다 (끝난 뒤에는 마지막 것. -1은 그대로 둠)
@@ -512,6 +516,7 @@ export interface RunOutcome {
   carrier: Vec[]; blockers: Vec[][]; defenders: Vec[][];   // 0.1초 간격 궤적
   contactTime?: number; contactY?: number;                 // 첫 접촉
   endTime: number; gain: number; ended: "tackle" | "out_of_bounds" | "touchdown" | "time";
+  laneX?: number;                                          // N56의 pick: 뽑은 구멍의 좌우
   engaged?: { mine: number; brush: number };               // 첫 접촉까지 붙어 있던 시간(초, 수비수의 합). 맡은 블로커가 거리 안에 있던 것과 없던 것. rule.chip을 준 때만 (N32)
 }
 
@@ -548,7 +553,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   if (inp.planFrom) plan.forEach((st, i) => { st.home = { ...bs[i].pos }; });
   const out: RunOutcome = { carrier: [{ ...c.pos }], blockers: bs.map((b) => [{ ...b.pos }]), defenders: ds.map((d) => [{ ...d.pos }]), endTime: duration, gain: 0, ended: "time" };
   const kind = rule.contactKind ?? "any", narrow = kind !== "any", claimed = plan.map((_, i) => { const by = claimedBy(plan, i); return inp.leave === undefined && !inp.ghosts ? by : (q: number) => q === inp.leave || !!inp.ghosts?.includes(q) || by(q); });
-  let touching = 0, touched = 0, policyDir: Vec | undefined;
+  let touching = 0, touched = 0, policyDir: Vec | undefined, aim = inp.aim, aimSide = 0;
   const finish = (t: number, how: RunOutcome["ended"]) => { out.endTime = +t.toFixed(2); out.ended = how; out.gain = c.pos.y; return out; };
   for (let k = 1; k <= Math.round(duration / 0.1); k++) {
     if (inp.planSchedule) inp.planSchedule[Math.min(k - 1, inp.planSchedule.length - 1)].forEach((q, i) => { if (q >= 0) { plan[i].target = q; plan[i].reserved = undefined; } });
@@ -558,8 +563,12 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
         const a = inp.carrierScript[k - 1], b = inp.carrierScript[k], f = (j + 1) / sub, p = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
         c.vel = { x: (b.x - a.x) / 0.1, y: (b.y - a.y) / 0.1 }; c.pos = p;
       } else {
+        if (k === hand + 1 && j === 0 && rule.lane && inp.lane?.cutback && aim) { // N56
+          if (rule.lane.kind === "off") aim = undefined; else if (rule.lane.kind === "inside") aimSide = inp.lane.dir;
+          else { aim = { x: pickLane(c, ds, bs.map((b) => b.pos), aim.x, inp.lane, rule.lane.w, inp.xMin, inp.xMax), y: aim.y }; out.laneX = aim.x; }
+        }
         if (inp.carrierPolicy && j === 0) policyDir = turned(c, inp.carrierPolicy(c, ds, bs.map((b) => b.pos), inp.xMin ?? -Infinity, inp.xMax ?? Infinity));
-        stepCarrier(c, ds, rule, dt, inp.xMin, inp.xMax, touching > 0 ? rule.contactDrag : 1, policyDir, inp.aim);
+        stepCarrier(c, ds, rule, dt, inp.xMin, inp.xMax, touching > 0 ? rule.contactDrag : 1, policyDir, aim, aimSide);
       }
       const bpos = bs.map((b) => b.pos);
       const bvel = bs.map((b) => b.vel);

@@ -521,14 +521,14 @@ pub struct SchemeRule {
     /// 넓은 존만 따로 두는 zone_track (N59의 W)과 첫걸음 (N59의 R, N60의 A). 없으면 끔
     #[serde(default, skip_serializing_if = "Option::is_none")] pub zone_track_wide: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub reach: Option<Reach>,
-    /// W2 (N65, N69): 떨어져 선 리시버가 맡은 사람이 박스에 섰으면 놓고 올라간다 (WR_CLIMB). 없으면 끔
+    /// 떨어져 선 리시버가 맡은 사람이 박스에 섰으면 놓고 올라간다 (N65의 W2. WR_CLIMB). 뜻은 docs/run_scheme.md 2절. 사람이 정하고 N78에서 켬. 없으면 끔 (--no-wr-release)
     #[serde(default, skip_serializing_if = "Option::is_none")] pub wr_climb: Option<[f64; 2]>,
     /// N78: wr_climb과 함께, 놓은 그 한 사람만 다시 막지 않고, 박스는 라인의 양 끝에서 잰다 (BOX_BACK의 무게가 0.5 이상)
     #[serde(default, skip_serializing_if = "Option::is_none")] pub wr_one: Option<bool>,
 }
 pub const DEFAULT_SCHEME_RULE: SchemeRule = SchemeRule {
     zone_flow: ZoneFlow { narrow: 2.0, wide: 4.0 }, zone_step: 0.0, zone_track: 0.3, zone_climb: 1.5, zone_back: 0.0, zone_front: 2.0, line_depth: 3.0,
-    down_win: 0.5, pull_depth: 0.25, pull_past: 5.0, pull_speed: 0.5, pull_meet: 2.5, hinge_flow: 0.5, kick: None, kick_help: None, pull2_past: None, shared: None, zone_track_wide: None, reach: None, wr_climb: None, wr_one: None,
+    down_win: 0.5, pull_depth: 0.25, pull_past: 5.0, pull_speed: 0.5, pull_meet: 2.5, hinge_flow: 0.5, kick: None, kick_help: None, pull2_past: None, shared: None, zone_track_wide: None, reach: None, wr_climb: Some(WR_CLIMB), wr_one: Some(true),
 };
 impl Default for SchemeRule { fn default() -> Self { DEFAULT_SCHEME_RULE } }
 /// 두 번째 풀러와 리드의 상수 (N14b. 손으로 정한 값).

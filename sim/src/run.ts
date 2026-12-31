@@ -334,6 +334,7 @@ export interface SchemeRule {
 export const DEFAULT_SCHEME_RULE: SchemeRule = {
   zoneFlow: { narrow: 2, wide: 4 }, zoneStep: 0, zoneTrack: 0.3, zoneClimb: 1.5, zoneBack: 0, zoneFront: 2, lineDepth: 3,
   downWin: 0.5, pullDepth: 0.25, pullPast: 5, pullSpeed: 0.5, pullMeet: 2.5, hingeFlow: 0.5,
+  wrClimb: WR_CLIMB, wrOne: true, // 맞춘 값이 아니라 뜻 (사람이 정하고 N78에서 켬). --no-wr-release로 끔
 };
 /** 새로 넣은 종류(N14b의 4, 5단계)의 상수. 손으로 정한 값이고 자료에 맞추지 않았다 (실제 런의 스킴 표시에는 Counter와 Iso가 따로 없다).
  *  pull2Inside: 두 번째 풀러는 첫 풀러보다 이만큼 안쪽에서 올라간다(야드). pull2Delay: 두 번째 풀러가 떠날 때까지(초).

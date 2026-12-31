@@ -85,8 +85,9 @@ pub fn step_along_path(state: MoverState, route: &CompiledRoute, path: &Path, li
     }
     let progress = path.project(state.pos, state.progress, 4.0);
     let last = path.points.len() - 1;
-    let mut d_eff = lim.d_max * 0.9; // 감속 여유
-    if let Some(t) = eff.stop_time && route.stop_at_end && last > 1 { d_eff = js::min(d_eff, eff.cruise_speed / t); }
+    let d_eff = lim.d_max * 0.9; // 감속 여유
+    // 꺾은 뒤 멈추는 루트의 마지막 꺾는 지점과 끝점 앞에서만 천천히 준다 (N79). 그 앞의 꺾는 지점은 예전 그대로
+    let d_stop = match eff.stop_time { Some(t) if route.stop_at_end && last > 1 => js::min(d_eff, eff.cruise_speed / t), _ => d_eff };
     // 앞에 있는 꺾는 지점과 끝점이 허용하는 속도
     let mut v_target = js::min(eff.cruise_speed, lim.v_max);
     for i in 1..path.points.len() {
@@ -96,7 +97,7 @@ pub fn step_along_path(state: MoverState, route: &CompiledRoute, path: &Path, li
         if is_end && progress >= path.cum[i - 1] { dist = hyp(path.points[i].x - state.pos.x, path.points[i].y - state.pos.y); }
         let vc = if is_end { if route.stop_at_end { 0.0 } else { f64::INFINITY } } else { corner_speed(path.turn_at(i), lim.a_lat, eff.corner_tolerance) };
         if vc == f64::INFINITY { continue; }
-        v_target = js::min(v_target, (vc * vc + 2.0 * d_eff * js::max(0.0, dist)).sqrt());
+        v_target = js::min(v_target, (vc * vc + 2.0 * (if i + 1 >= last { d_stop } else { d_eff }) * js::max(0.0, dist)).sqrt());
     }
     // 조금 앞의 경로 지점을 향한다
     let look = path.at(progress + js::max(0.5, 0.12 * speed + 0.3));

@@ -94,8 +94,9 @@ export function stepAlongPath(state: MoverState, route: CompiledRoute, path: Pat
     return { ...state, pos: { x: state.pos.x + vel.x * dt, y: state.pos.y + vel.y * dt }, vel };
   }
   const progress = path.project(state.pos, state.progress);
-  let dEff = lim.dMax * 0.9; // 감속 여유
-  if (eff.stopTime !== undefined && route.stopAtEnd && path.points.length > 2) dEff = Math.min(dEff, eff.cruiseSpeed / eff.stopTime);
+  const dEff = lim.dMax * 0.9; // 감속 여유
+  // 꺾은 뒤 멈추는 루트의 마지막 꺾는 지점과 끝점 앞에서만 천천히 준다 (N79). 그 앞의 꺾는 지점은 예전 그대로
+  const dStop = eff.stopTime !== undefined && route.stopAtEnd && path.points.length > 2 ? Math.min(dEff, eff.cruiseSpeed / eff.stopTime) : dEff;
 
   // 앞에 있는 꺾는 지점과 끝점이 허용하는 속도
   let vTarget = Math.min(eff.cruiseSpeed, lim.vMax);
@@ -107,7 +108,7 @@ export function stepAlongPath(state: MoverState, route: CompiledRoute, path: Pat
     if (isEnd && progress >= path.cum[i - 1]) dist = Math.hypot(path.points[i].x - state.pos.x, path.points[i].y - state.pos.y);
     const vc = isEnd ? (route.stopAtEnd ? 0 : Infinity) : cornerSpeed(path.turnAt(i), lim.aLat, eff.cornerTolerance);
     if (vc === Infinity) continue;
-    vTarget = Math.min(vTarget, Math.sqrt(vc * vc + 2 * dEff * Math.max(0, dist)));
+    vTarget = Math.min(vTarget, Math.sqrt(vc * vc + 2 * (i >= path.points.length - 2 ? dStop : dEff) * Math.max(0, dist)));
   }
 
   // 조금 앞의 경로 지점을 향한다

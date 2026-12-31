@@ -21,7 +21,7 @@ fn values(s: &str, want: usize) -> Option<Vec<f64>> {
     (v.len() == want && v.iter().all(|x| x.is_finite())).then_some(v)
 }
 /// TypeScript가 ??나 참과 거짓으로만 읽는 값: null이 없는 것과 같다.
-const NULL_IS_NONE: [&str; 20] = ["arrive", "halfCushion", "thirdCushion", "middleCushion", "deepGain", "sinkWeight", "matchRate", "readNoise", "reactScatter", "runNeed", "runFar", "manNeed", "runSkip", "fieldCheck", "foresee", "resultModel", "closeDepth", "breakSlow", "turnDelay", "keepSpeed"];
+const NULL_IS_NONE: [&str; 23] = ["arrive", "keep", "arriveMan", "keepMan", "halfCushion", "thirdCushion", "middleCushion", "deepGain", "sinkWeight", "matchRate", "readNoise", "reactScatter", "runNeed", "runFar", "manNeed", "runSkip", "fieldCheck", "foresee", "resultModel", "closeDepth", "breakSlow", "turnDelay", "keepSpeed"];
 /// { ...base, ...v }. 자바스크립트처럼 null은 셈과 크기 견주기에서 0, 참과 거짓에서 거짓이다.
 fn over<T: Serialize + DeserializeOwned>(base: &T, v: &Value) -> Res<T> {
     let mut v = v.clone();
@@ -49,7 +49,7 @@ pub fn sight_rule(name: &str) -> Res<Option<QbRule>> {
 }
 
 /// default: 지금의 기본값. v: N49의 V. n39: N39의 엔진 (N45까지의 기본값). q0: N40의 표와 경기장. r: 거기에 경기장 안의 루트. e1~e3, f1~f3, g: r 위의 후보. 그 밖에는 지역 수비의 값(JSON)을 r 위에 얹는다.
-/// 이름@{"zone":{…},"after":{…},"ball":{…},"qb":{…},"man":{…}}은 앞의 엔진(r, e1~g) 위에, k@{"zone":{…},"qb":{…},"ball":{…}}은 지금의 기본값 위에 부품마다의 값을 얹는다 (N46, N48).
+/// 이름@{"zone":{…},"after":{…},"ball":{…},"qb":{…},"man":{…}}은 앞의 엔진(r, e1~g) 위에, k@{…}은 지금의 기본값 위에 부품마다의 값을 얹는다 (N46, N48. man과 after는 N76부터).
 pub fn engine_of(name: &str) -> Res<RuleEngine> {
     let engine = |pass: PassRules| Ok(rule_engine(RuleEngineOptions { pass, ..Default::default() }));
     let parse = |s: &str| serde_json::from_str::<Value>(s).map_err(|e| format!("{}: {e}", unreadable(name)));
@@ -57,7 +57,7 @@ pub fn engine_of(name: &str) -> Res<RuleEngine> {
     if let Some((base, json)) = name.split_once('@').filter(|(b, _)| !b.is_empty()) {
         let parts = parse(json)?;
         let parts = parts.as_object().ok_or_else(|| unreadable(name))?;
-        let mut p = if base == "k" && parts.keys().all(|k| k == "zone" || k == "qb" || k == "ball") { PassRules::default() }
+        let mut p = if base == "k" && parts.keys().all(|k| ["zone", "after", "ball", "qb", "man"].contains(&k.as_str())) { PassRules::default() }
             else { r(if base == "r" { qb_candidate(QbCandidate::default()) } else { sight_rule(base)?.ok_or_else(|| unreadable(name))? }) };
         for (k, v) in parts {
             if v.is_null() && ["zone", "after", "ball", "qb", "man"].contains(&k.as_str()) { continue; } // 없는 것과 같다

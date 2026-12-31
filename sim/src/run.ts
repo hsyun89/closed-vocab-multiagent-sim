@@ -101,7 +101,15 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
   return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...boxBackArg(argv), ...laneArg(argv), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
 }
 /** 명령줄로 바꾸는 스킴의 규칙 (N35). --kick: 끝의 수비수를 풀러에게 비워 둔다 (K). --kick=help: K2, --kick=k3: K3 */
-export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => ({ ...reachArg(argv), ...(argv.includes("--kick=k3") ? { kick: -1, kickHelp: "idle", pull2Past: true } : argv.includes("--kick=help") ? { kick: 0.5, kickHelp: "inside" } : argv.includes("--kick") ? { kick: 0.5 } : {}) });
+export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => ({ ...reachArg(argv), ...(argv.includes("--kick=k3") ? { kick: -1, kickHelp: "idle", pull2Past: true } : argv.includes("--kick=help") ? { kick: 0.5, kickHelp: "inside" } : argv.includes("--kick") ? { kick: 0.5 } : {}), ...climbArg(argv) });
+/** 떨어져 선 리시버가 박스의 사람을 놓는다. --wr-climb[=폭[,오르는 속도]]: N65의 W2, --wr-release: 놓은 한 사람만 (N78), --no-wr-release: 끔. */
+export function climbArg(argv: string[] = process.argv): Partial<SchemeRule> {
+  const a = argv.find((x) => x === "--wr-climb" || x.startsWith("--wr-climb=")), v = a?.includes("=") ? a.slice(11).split(",").map(Number) : [];
+  if (a && (v.length > 2 || v.some((x) => !(x >= 0)))) throw new Error(`--wr-climb은 0 이상의 수 하나나 둘: ${a}`);
+  return { ...(a ? { wrClimb: [v[0] ?? WR_CLIMB[0], v[1] ?? WR_CLIMB[1]] as [number, number], wrOne: undefined } : {}), ...(argv.includes("--wr-release") ? { wrClimb: WR_CLIMB, wrOne: true } : {}), ...(argv.includes("--no-wr-release") ? { wrClimb: undefined, wrOne: undefined } : {}) };
+}
+/** W2의 기본값: 박스의 사람이 자기보다 이만큼(야드) 넘게 안쪽에 섰을 때만 놓고, 이 속도(yd/s)로 올라간다. 속도는 실제 런의 맞추는 절반에서 잰 값 (N65). */
+export const WR_CLIMB: [number, number] = [2.5, 2.2];
 /** N59: --reach=until,speed (R), --reach=until,speed,accel,delay (N60의 A), --wide-zone=zoneTrackWide,zoneFlow.wide (W), --no-reach (끔). */
 export function reachArg(argv: string[] = process.argv): Partial<SchemeRule> {
   if (argv.includes("--no-reach")) return { reach: undefined, zoneTrackWide: undefined };
@@ -318,18 +326,21 @@ export interface SchemeRule {
   kick?: number;         // 갭 (N35): 주면 풀하는 가드가 플레이 쪽 끝의 수비수를 제 몫으로 잡아 두고 다른 블로커는 그 수비수를 고르지 않는다. 값은 끝의 수비수가 맨 끝의 라인맨보다 안쪽에 서도 되는 거리(야드. 음수면 그만큼 바깥에 서 있어야 한다). 없으면 잡아 두지 않는다
   kickHelp?: "inside" | "idle"; // 갭 (N35): kick과 함께, 맡을 수비수가 없는 플레이 쪽 라인맨은 안쪽의 가장 가까운 1단계 수비수를 이웃과 함께 막는다. inside(K2)면 바깥의 2단계로 오르지도 않는다
   pull2Past?: boolean;   // Counter (N35의 K3): 두 번째 풀러는 센터의 자리를 지나기 전에는 만나는 수비수를 막지 않고 지나간다
+  wrClimb?: [number, number]; // W2 (N65, N69): 떨어져 선 리시버가 맡은 사람이 박스에 섰으면 놓고 올라간다 [폭(야드), 오르는 속도(yd/s)]. 없으면 따라간다
+  wrOne?: boolean;       // N78: wrClimb과 함께, 놓은 그 한 사람만 다시 막지 않고, 박스는 라인의 양 끝에서 잰다 (BOX_BACK의 무게가 0.5 이상)
   shared?: boolean;      // 구조의 스위치 (N14b). true면 종류마다 차례로 고르지 않고 모든 종류가 한 배정 문제를 함께 푼다 (assignShared)
 }
 // 값은 scheme_fit.ts가 실제 런(2017 시즌, 라인맨 5명)의 절반에 맞춘 것이고 params/run_scheme.json과 같아야 한다.
 export const DEFAULT_SCHEME_RULE: SchemeRule = {
   zoneFlow: { narrow: 2, wide: 4 }, zoneStep: 0, zoneTrack: 0.3, zoneClimb: 1.5, zoneBack: 0, zoneFront: 2, lineDepth: 3,
   downWin: 0.5, pullDepth: 0.25, pullPast: 5, pullSpeed: 0.5, pullMeet: 2.5, hingeFlow: 0.5,
+  wrClimb: WR_CLIMB, wrOne: true, // 맞춘 값이 아니라 뜻 (사람이 정하고 N78에서 켬). --no-wr-release로 끔
 };
 /** 새로 넣은 종류(N14b의 4, 5단계)의 상수. 손으로 정한 값이고 자료에 맞추지 않았다 (실제 런의 스킴 표시에는 Counter와 Iso가 따로 없다).
  *  pull2Inside: 두 번째 풀러는 첫 풀러보다 이만큼 안쪽에서 올라간다(야드). pull2Delay: 두 번째 풀러가 떠날 때까지(초).
  *  leadDepth: 리드가 향하는 자리는 구멍에서 스크리미지 라인을 이만큼 넘은 곳(야드). leadMeet: 가는 길에 이 거리 안으로 들어온 수비수를 막는다(야드). leadSide: 리드가 맡을 라인배커는 구멍에서 좌우로 이 거리 안(야드). */
 export const KIND_CONST = { pull2Inside: 2.5, pull2Delay: 0.3, leadDepth: 1, leadMeet: 2.5, leadSide: 4 };
-export interface BlockState { role: BlockRole; home: Vec; target: number; pullTo?: number; arrived?: boolean; reserved?: number; meetFrom?: number; touched?: boolean } // reserved: 함께 푸는 배정이 풀러에게 맡긴 수비수 (가서 만난다)
+export interface BlockState { role: BlockRole; home: Vec; target: number; pullTo?: number; arrived?: boolean; reserved?: number; meetFrom?: number; touched?: boolean; climb?: number; boxed?: number } // reserved: 함께 푸는 배정이 풀러에게 맡긴 수비수 (가서 만난다). climb: 맡은 사람을 놓고 올라가는 속도 (W2), boxed: 놓은 뒤에 막지 않을 수비수들 (비트)
 /** 다른 블로커가 맡은(또는 맡기로 한) 수비수인가. */
 export const claimedBy = (plan: BlockState[], i: number) => (q: number) => { for (let m = 0; m < plan.length; m++) if (m !== i && (plan[m].target === q || plan[m].reserved === q)) return true; return false; };
 
@@ -338,6 +349,24 @@ export const claimedBy = (plan: BlockState[], i: number) => (q: number) => { for
  * 모두 man이면 assignRunBlocks와 같다. 풀하는 선수는 여기서 정하지 않고 가면서 만난다.
  */
 export function assignSchemeBlocks(blockers: { pos: Vec; role: BlockRole }[], defenders: { pos: Vec; cls: DefClass }[], sr: SchemeRule = DEFAULT_SCHEME_RULE, maxReach = 12, leave = -1): BlockState[] {
+  const st = assignBlocks(blockers, defenders, sr, maxReach, leave);
+  if (sr.wrClimb) releaseBox(st, defenders, sr.wrClimb, sr.wrOne === true);
+  return st;
+}
+/** 떨어져 선 리시버(맨 블록, 수비 라인을 맡지 않음, 라인의 무리 밖)가 맡은 사람이 width보다 안쪽의 박스에 섰으면 놓는다. 다른 사람의 배정은 그대로. run.rs의 release_box와 같다. */
+function releaseBox(st: BlockState[], defenders: { pos: Vec }[], [width, speed]: [number, number], one: boolean): void {
+  const span = lineSpan(st.map((s) => s.home)); if (!span) return;
+  const [lo, hi] = span;
+  for (const s of st) {
+    if (!(s.role.noFront && s.role.scheme === "man" && s.role.kind === undefined && (s.home.x < lo || s.home.x > hi)) || s.target < 0) continue;
+    const inside = s.home.x < lo ? 1 : -1, edge = s.home.x < lo ? lo : hi, j = s.target;
+    const boxed = (d: Vec) => one ? boxWeight(d, span, BOX_BACK) >= 0.5 : boxWeight(d, [edge, edge], BOX_BACK) >= 0.5 || ((d.x - edge) * inside > 0 && d.y <= 7);
+    if (!boxed(defenders[j].pos) || (defenders[j].pos.x - s.home.x) * inside <= width) continue;
+    s.target = -1; s.climb = speed;
+    s.boxed = one ? 1 << j : defenders.reduce((b, d, q) => boxed(d.pos) ? b | 1 << q : b, 0);
+  }
+}
+function assignBlocks(blockers: { pos: Vec; role: BlockRole }[], defenders: { pos: Vec; cls: DefClass }[], sr: SchemeRule, maxReach: number, leave: number): BlockState[] {
   if (sr.shared) return assignShared(blockers, defenders, sr, maxReach, leave);
   const st: BlockState[] = blockers.map((b) => ({ role: b.role, home: { ...b.pos }, target: -1 }));
   const taken = new Set<number>(leave >= 0 ? [leave] : []); // leave: 아무도 맡지 못하게 비워 둘 수비수 (N36의 대조군 U)
@@ -462,7 +491,7 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
   const close = (d: Vec) => { if (first && rule.pullGain !== undefined && dist(d, b.pos) < rule.contact) st.touched = true; stepRunBlocker(b, d, carrier, rule, dt, so, first && !st.touched ? rule.pullGain : undefined); }; // N52: 맡은 수비수에게 다가간다
   const nearestFree = (ok: (o: number, depth: number) => boolean, reach: number) => {
     let best = -1, bd = reach;
-    defenders.forEach((d, j) => { if (claimed(j)) return; const s = dist(d, b.pos); if (s < bd && ok((d.x - b.pos.x) * r.dir, d.y - b.pos.y)) { bd = s; best = j; } });
+    defenders.forEach((d, j) => { if ((st.boxed ?? 0) >> j & 1 || claimed(j)) return; const s = dist(d, b.pos); if (s < bd && ok((d.x - b.pos.x) * r.dir, d.y - b.pos.y)) { bd = s; best = j; } });
     return best;
   };
   if (r.kind === "lead" && !tgt) { // 리드: 구멍으로 먼저 들어가, 올라오는 수비수를 만나면 막는다
@@ -472,6 +501,11 @@ export function stepSchemeBlocker(b: Mover, st: BlockState, t: number, defenders
     if (b.pos.y >= hole.y - 0.3) st.arrived = true;
     if (st.arrived) { const up = res >= 0 ? res : nearestFree((_, depth) => depth > -1, 8); if (up >= 0) { st.target = up; stepRunBlocker(b, defenders[up], carrier, rule, dt, so); return; } moveTo(b, { x: b.pos.x, y: b.pos.y + 2 }, rule.blockGain, dt); return; }
     moveTo(b, hole, 4, dt); return;
+  }
+  if (!tgt && st.climb !== undefined) { // 박스의 사람을 놓은 리시버. 곧게 올라가며 앞에서 만나는, 아무도 맡지 않은 수비수를 막는다
+    const up = st.climb; st.target = nearestFree((_, depth) => depth > -0.5, sr.pullMeet);
+    if (st.target >= 0) close(defenders[st.target]); else moveTo(b, { x: st.home.x, y: st.home.y + up * t }, rule.blockGain, dt, 1, { x: 0, y: up });
+    return;
   }
   if (r.scheme === "man" || (tgt && !(r.scheme === "zone"))) {
     if (tgt) close(tgt);

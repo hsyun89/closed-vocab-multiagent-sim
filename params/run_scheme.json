@@ -1,5 +1,5 @@
 {
- "note": "스킴 블로킹 규칙. sim/src/scheme_fit.ts가 2017 시즌 핸드오프 런(라인맨 5명)의 절반에 맞추고 나머지 절반으로 잰 값이다. 스킴과 방향은 analysis/run_schemes.py가 읽은 값. 단위는 초, 야드, yd/s.",
+ "note": "스킴 블로킹 규칙. sim/src/scheme_fit.ts가 2017 시즌 핸드오프 런(라인맨 5명)의 절반에 맞추고 나머지 절반으로 잰 값이다. 스킴과 방향은 analysis/run_schemes.py가 읽은 값. 단위는 초, 야드, yd/s. wrClimb과 wrOne(박스로 들어간 수비수를 리시버가 놓아줌)은 맞춘 값이 아니라 사람이 정한 뜻이다 (N78).",
  "rule": {
   "zoneFlow": {
    "narrow": 2,
@@ -16,7 +16,12 @@
   "pullPast": 5,
   "pullSpeed": 0.5,
   "pullMeet": 2.5,
-  "hingeFlow": 0.5
+  "hingeFlow": 0.5,
+  "wrClimb": [
+   2.5,
+   2.2
+  ],
+  "wrOne": true
  },
  "wide_zone_flow_at_1s": 1.76,
  "n_fit": 1678,

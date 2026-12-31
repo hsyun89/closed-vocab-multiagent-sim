@@ -54,7 +54,7 @@ for (const set of [all.filter((p) => !p.heldOut), every(3), every(7, 2)]) add("w
 // ---- 규칙 ----
 const FLAGS = ["--no-lane", "--lane=off", "--lane=inside", "--lane=inside:0.3:blind", "--lane=pick:-0.2,-0.3,-0.5,-0.1,-1,-0.3,0.4", "--no-edge", "--edge-one", "--edge-follow", "--edge-contain=0.6", "--edge-standoff=3", "--edge-standoff-q=1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6", "--edge-go=1.4", "--box-back", "--box-back=depth", "--box-back=0.3,5.5", "--w-aim=0", "--w-aim=2", "--aim-kind=lane", "--aim-kind=line", "--front-hold=0.5",
   "--contact=mine", "--contact=brush", "--contact=pick", "--chip=2", "--chase-through", "--lb-hold=3.5", "--lb-hold-q=2,2.5,3,3.5,4,4,4.5,5,5,6,7", "--lb-gap=1", "--contact-q=0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5,2", "--pull-standoff=0.5", "--pull-gain=5", "--seven=5.5,0.4,2,0.5,0.9,1.2,1.5", "--standoff=1.2"];
-const KICK = [[], [], ["--kick"], ["--kick=help"], ["--kick=k3"], ["--reach=1,5"], ["--reach=0.8,4.5,2,0.1"], ["--wide-zone=0.7,5"], ["--reach=0.6,3", "--wide-zone=0.5,6", "--kick"]], flags = (p = 0.7) => (has(p) ? Array.from({ length: int(1, 3) }, () => pick(FLAGS)) : []);
+const KICK = [[], [], ["--kick"], ["--kick=help"], ["--kick=k3"], ["--reach=1,5"], ["--reach=0.8,4.5,2,0.1"], ["--wide-zone=0.7,5"], ["--reach=0.6,3", "--wide-zone=0.5,6", "--kick"], ["--wr-climb"], ["--wr-release"], ["--no-wr-release"], ["--wr-climb=1.5,3", "--kick=k3"]], flags = (p = 0.7) => (has(p) ? Array.from({ length: int(1, 3) }, () => pick(FLAGS)) : []);
 const ruleOf = (argv) => ({ ...DEFAULT_RUN_RULE, ...ruleOverrides(argv) }), schemeOf = (s) => ({ ...DEFAULT_SCHEME_RULE, shared: s.shared, ...schemeOverrides(s.argv) }), scheme = () => ({ shared: has(0.3), argv: pick(KICK) });
 const policy = (c, ds, bs, x0, x1) => 0.4 * Math.sin(c.pos.x + ds[0].pos.y - bs[0].x) + (ds[1].engaged ? 0.1 : 0) + 0.001 * (x1 + x0);
 
@@ -65,7 +65,7 @@ if (!REAL) { writeFileSync(cellsFile, JSON.stringify({ cells: CONCEPTS.flatMap((
 const cli = RUNS.map((run, k) => new Promise((done) => {
   const argv = run.labels ? [] : run, file = near(`out${k}`), q = spawn(process.execPath, [...process.execArgv, "src/aim_check.ts", ...argv, `--out=${file}`], { cwd: fileURLToPath(new URL("../../sim", import.meta.url)), env: { ...process.env, ...(run.labels ? { RUN_LABELS: run.labels } : {}) } });
   let text = "", err = ""; q.stdout.setEncoding("utf8").on("data", (d) => { text += d; }); q.stderr.setEncoding("utf8").on("data", (d) => { err += d; });
-  q.on("close", (code) => done([{ argv, ...(run.labels ? run : {}) }, code === 0 ? { text, json: readFileSync(file, "utf8") } : { error: err.match(/^Error: (.*)$/m)[1] }]));
+  q.on("close", (code) => done([{ argv, ...(run.labels ? run : {}) }, code === 0 ? { text, json: readFileSync(file, "utf8") } : { error: (err.match(/^Error: (.*)$/m) ?? [, (() => { throw new Error(`aim_check ${argv.join(" ")}: 끝난 값 ${code}\n${err.slice(0, 1500)}`); })()])[1] }]));
 }));
 
 // ---- 런마다: 표시, 대형, 역할, 입력 ----

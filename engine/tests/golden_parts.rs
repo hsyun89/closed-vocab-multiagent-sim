@@ -85,12 +85,12 @@ fn run(name: &str, a: &Value, limits: &Limits) -> Value {
         }
         "cornerSpeed" => n(corner_speed(f(&a["theta"]), f(&a["aLat"]), f(&a["tol"]))),
         "stepTowardVelocity" => { let (x, v) = step_toward_velocity(get(&a["pos"]), get(&a["vel"]), get(&a["want"]), &lim(), f(&a["accelScale"]), f(&a["dt"])); json!([p(x), p(v)]) }
-        "coverReceiver" => cover_receiver(&points("rec"), get(&a["start"]), &lim(), &get(&a["rule"])).into_iter().map(p).collect(),
+        "coverReceiver" => cover_receiver(&points("rec"), get(&a["start"]), &lim(), &get(&a["rule"]), f(&a["ballX"])).into_iter().map(p).collect(),
         "stepManDefender" => {
             let d = &a["d"];
-            let d = DefenderState { pos: get(&d["pos"]), vel: get(&d["vel"]), trailing: d["trailing"] == true, leverage: f(&d["leverage"]), peak: f(&d["peak"]), broke: d["broke"] == true };
+            let d = DefenderState { pos: get(&d["pos"]), vel: get(&d["vel"]), trailing: d["trailing"] == true, leverage: f(&d["leverage"]), peak: f(&d["peak"]), broke: d["broke"] == true, wide: f(&d["wide"]) };
             let s = step_man_defender(&d, &observed(&a["seen"]), &lim(), &get(&a["rule"]), 0.02);
-            json!({ "pos": p(s.pos), "vel": p(s.vel), "trailing": s.trailing, "leverage": n(s.leverage), "peak": n(s.peak), "broke": s.broke })
+            json!({ "pos": p(s.pos), "vel": p(s.vel), "trailing": s.trailing, "leverage": n(s.leverage), "peak": n(s.peak), "broke": s.broke, "wide": n(s.wide) })
         }
         "assignBlockers" => json!(assign_blockers(&points("rush"), &points("block"))),
         "stepRush" => {

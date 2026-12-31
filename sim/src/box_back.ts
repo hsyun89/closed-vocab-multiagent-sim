@@ -2,6 +2,7 @@
 // 사용법: node src/box_back.ts --r9 [--jobs=8] [--drawings=400] [--seeds=25] [--why]     A와 조건 ①: 의도 시험 R9를 다시 그린 그림들로 나누어 잰다
 //         node src/box_back.ts --real [--held]                                   B1~B3, 고르기, 조건 ⓪ (기본은 맞추는 절반. --held는 남긴 절반에서 ⓪만, 한 번)
 //         node src/box_back.ts --blocked [--q=0.4,0.3] [--touch=0.9] [--cut]                           결과를 본 뒤에 더한 읽기: 박스의 세컨더리가 블로커에게 막히는 몫, 실제와 22명 모두 엔진 (맞추는 절반)
+//   N55의 숫자는 --no-lane을 붙여야 다시 나온다 (N58에서 기본값이 바뀜).
 //   실제 자료는 RUN_SAMPLES, RUN_LABELS로, 다운과 남은 거리는 RUN_PLAYS(plays.csv)로 자리를 줄 수 있다. 플레이마다의 값은 내지 않는다.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -13,6 +14,7 @@ import { loadLimits } from "./sim.ts";
 import { loadPlay } from "./validate.ts";
 import { runInputOf } from "./runplay.ts";
 import { matchupOf } from "./matchup.ts";
+import { laneArg } from "./lane.ts";
 import { BOX_BACK, BOX_BACK_DEPTH, boxWeight, DEFAULT_RUN_RULE, lineEdges, lineSpan, simulateRun, type BoxBack, type RunRule } from "./run.ts";
 import type { Play, Vec } from "./types.ts";
 
@@ -20,7 +22,7 @@ const me = fileURLToPath(import.meta.url), root = new URL("../../", import.meta.
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), has = (n: string) => process.argv.includes(`--${n}`);
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const quant = (a: number[], q: number) => { const b = [...a].sort((x, y) => x - y), h = q * (b.length - 1), i = Math.floor(h); return b[i] + (h - i) * ((b[i + 1] ?? b[i]) - b[i]); };
-const OFF: RunRule = { ...DEFAULT_RUN_RULE, boxBack: undefined }, on = (b: BoxBack): RunRule => ({ ...OFF, boxBack: b });
+const OFF: RunRule = { ...DEFAULT_RUN_RULE, boxBack: undefined, ...laneArg() }, on = (b: BoxBack): RunRule => ({ ...OFF, boxBack: b });
 
 // ---- A: R9 ----
 const FULL: BoxBack = { side: [3.5, 5], depth: [6, 8] }; // 흔든 그림에서도 두 명의 무게가 꼭 1

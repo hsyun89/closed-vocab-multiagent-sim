@@ -5,6 +5,7 @@
 // --speed: 붙음의 갈래마다 겨냥점 쪽 속도와, 스침 ÷ 붙지 않음의 비 b (N36의 M1. run.ts의 brushSlow)
 // 사용법: node src/brush.ts [--speed] [--engine] [--rho=2.315]   (--engine: 지금의 엔진을 같은 런에 돌린 궤적을 같은 자로 잰 것과, 엔진이 붙었다고 한 시간의 몫. 그 몫과 ρ로 후보 C의 벗기는 비율을 셈한다)
 import type { Vec } from "./types.ts";
+import { laneArg } from "./lane.ts";
 import { DEFAULT_RUN_RULE, assignSchemeBlocks, simulateRun, type DefClass, type RunRule } from "./run.ts";
 import { rng } from "./protection.ts";
 import { dist, loadRunPlays, velAt, wideZoneFlow, type LabPlay } from "./run_lab.ts";
@@ -58,7 +59,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/brush.ts")) {
   const games = new Map<number, Tally>(), eng = { mine: 0, brush: 0 };
   fit.forEach((pl, i) => { if (!inputOf(pl, l3, wide)) return;
     const inp = inputOf(pl, VARIANTS[0], wide)!, target = assignSchemeBlocks(inp.blockers.map((b) => ({ pos: b.pos, role: b.role ?? { scheme: "man", dir: 1 } })), inp.defenders.map((d) => ({ pos: d.pos, cls: d.cls }))).map((s) => s.target), g = games.get(pl.s.g) ?? none(); games.set(pl.s.g, g);
-    if (ENG) for (let s = 1; s <= 2; s++) { const r = simulateRun(inp, { ...DEFAULT_RUN_RULE, chip: 1 }, 12, rng(s * 100003 + i)); eng.mine += r.engaged?.mine ?? 0; eng.brush += r.engaged?.brush ?? 0; contacts(r.blockers, r.defenders, target, r.contactTime !== undefined ? Math.floor(r.contactTime / 0.1) : r.carrier.length - 1, C, g); }
+    if (ENG) for (let s = 1; s <= 2; s++) { const r = simulateRun(inp, { ...DEFAULT_RUN_RULE, ...laneArg(), chip: 1 }, 12, rng(s * 100003 + i)); eng.mine += r.engaged?.mine ?? 0; eng.brush += r.engaged?.brush ?? 0; contacts(r.blockers, r.defenders, target, r.contactTime !== undefined ? Math.floor(r.contactTime / 0.1) : r.carrier.length - 1, C, g); }
     else contacts(pl.off.map((o) => o.p), pl.def.map((d) => d.p), target, pl.stop, C, g); });
   const list = [...games.values()], sum = (ts: Tally[]) => { const o = none(); for (const t of ts) for (const k of ["mine", "brush", "unknown"] as Kind[]) { o.time[k] += t.time[k]; o.ends[k] += t.ends[k]; } return o; }, rate = (t: Tally, k: Kind) => t.ends[k] / t.time[k], T = sum(list);
   let z = 20261224; const rnd = () => ((z = (Math.imul(z, 1664525) + 1013904223) >>> 0) / 2 ** 32), rho = Array.from({ length: 1000 }, () => { const t = sum(list.map(() => list[Math.floor(rnd() * list.length)])); return rate(t, "brush") / rate(t, "mine"); }).sort((a, b) => a - b);

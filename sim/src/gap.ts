@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Play, Vec } from "./types.ts";
 import { clsOf, GROUP, groupOf, limOf, lineOf, loadRunPlays, rolesOf, wideZoneFlow, type LabPlay } from "./run_lab.ts";
+import { laneArg } from "./lane.ts";
 import { DEFAULT_RUN_RULE, NO_EDGE, simulateRun, type BlockRole, type RunInput, type RunRule } from "./run.ts";
 import { limits, mean, quantile } from "./realroutes.ts";
 import { rng } from "./protection.ts";
@@ -58,7 +59,7 @@ export function aimOf(sc: Scene, c: RunConcept, dir: number): Vec {
   return { x: anchor.p.x + c.aim.dx * dir, y: anchor.p.y };
 }
 /** 2026-12-15까지의 칸의 방식의 볼캐리어: 제자리에서 출발해 겨냥점으로 HANDOFF_TIME 동안 달린다 (runplay.ts의 legacyHandoffScript. N20의 숫자는 이것으로 쟀다). */
-const RULE: RunRule = { ...DEFAULT_RUN_RULE, ...(process.argv.includes("--no-edge") ? NO_EDGE : {}) }; // --no-edge: N28까지의 규칙으로
+const RULE: RunRule = { ...DEFAULT_RUN_RULE, ...(process.argv.includes("--no-edge") ? NO_EDGE : {}), ...laneArg() }; // --no-edge: N28까지의 규칙으로, --no-lane: N57까지의 규칙으로
 export const scriptCarrier = (sc: Scene, c: RunConcept, dir: number, rule: RunRule = DEFAULT_RUN_RULE, accel = HANDOFF_ACCEL): Vec[] => legacyHandoffScript(sc.carrier, aimOf(sc, c, dir), limits.S, rule, accel);
 /** N21의 칸의 방식의 볼캐리어 (handoff.ts의 handoffScriptN21). */
 export const scriptCarrierV2 = (sc: Scene, c: RunConcept, dir: number): Vec[] => handoffScriptN21(sc.carrier, aimOf(sc, c, dir), 0);

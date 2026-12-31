@@ -1,4 +1,4 @@
-// N56: 컷백 허용을 읽는 네 가지 방법. 기본값은 꺼져 있다.
+// N56: 컷백 허용을 읽는 네 가지 방법. 기본값은 N58의 D 0.5 (사람이 켬)이고 --no-lane으로 끈다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -17,8 +17,8 @@ const iz = loadPlay(file("examples/inside_zone.json")), pw = loadPlay(file("exam
 const input = (o: typeof iz, seed: number | undefined = 1) => runInputOf(o, c3, { setup: { ballX: 160 / 6, losY: 30 }, limits, seed, duration: 10 }).input;
 const W = { in: -0.2, out: -0.2, back: -0.5 }, KINDS: LaneRule[] = [{ kind: "off" }, { kind: "inside" }, { kind: "inside", turn: 0.5 }, { kind: "pick", w: W }], on = (lane?: LaneRule): RunRule => ({ ...DEFAULT_RUN_RULE, lane });
 
-test("기본값은 꺼져 있고, 컷백을 허용하지 않은 작전은 켜도 비트까지 같다", () => {
-  assert.equal(DEFAULT_RUN_RULE.lane, undefined); assert.equal(input(iz).lane!.cutback, true); assert.equal(input(pw).lane!.cutback, false);
+test("기본값은 라인 앞에서 꺾는 백(D 0.5)이고, 컷백을 허용하지 않은 작전은 켜도 꺼도 비트까지 같다", () => {
+  assert.deepEqual(DEFAULT_RUN_RULE.lane, { kind: "inside", turn: 0.5 }); assert.equal(({ ...DEFAULT_RUN_RULE, ...laneArg(["--no-lane"]) }).lane, undefined); assert.equal(input(iz).lane!.cutback, true); assert.equal(input(pw).lane!.cutback, false);
   for (const k of KINDS) { assert.deepEqual(simulateRun(input(pw), on(k), 10, rng(7)), simulateRun(input(pw), on(), 10, rng(7))); assert.notDeepEqual(simulateRun(input(iz), on(k), 10, rng(7)).carrier, simulateRun(input(iz), on(), 10, rng(7)).carrier); }
   const bare = edit(iz, (p) => { delete (p.assignments.find((a) => a.task.kind === "carry")!.task as any).allowCutback; }); assert.equal(input(bare).lane!.cutback, true); // 적지 않으면 허용 (스키마의 기본값)
 });

@@ -28,7 +28,7 @@ const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, share = (
 const sorted = (a: number[]) => [...a].sort((x, y) => x - y), qs = (b: number[], q: number) => { const h = q * (b.length - 1), i = Math.floor(h); return b[i] + (h - i) * ((b[i + 1] ?? b[i]) - b[i]); };
 const rule = (lane?: LaneRule): RunRule => ({ ...DEFAULT_RUN_RULE, lane });
 const LANE_ARGS = process.argv.filter((a) => a.startsWith("--lane=")), nameOf = (a: string) => (a.includes("pick") ? `pick(${a.slice(12)})` : a.slice(7) === "off" ? "A 겨냥점을 놓음" : a.slice(7) === "inside" ? "B 안쪽을 풀어 줌" : `${a.endsWith(":blind") ? "X" : "D"} ${a.slice(7)}`);
-const ARMS: { name: string; lane?: LaneRule }[] = [{ name: "지금" }, ...LANE_ARGS.map((a) => ({ name: nameOf(a), lane: laneArg([a]).lane }))];
+const ARMS: { name: string; lane?: LaneRule }[] = [{ name: "끔 (N57까지의 기본값)" }, ...LANE_ARGS.map((a) => ({ name: nameOf(a), lane: laneArg([a]).lane }))];
 
 // ---- 무게 맞추기와 ⓪, ② ----
 type Row = { pl: LabPlay; y: number; t: Record<LaneTerm, number[]>[] };

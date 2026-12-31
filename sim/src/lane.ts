@@ -1,4 +1,4 @@
-// N56: 작전의 "컷백 허용"(allowCutback)을 엔진이 읽는 네 가지 방법. 허용하지 않은 작전은 건드리지 않는다.
+// N56: 작전의 "컷백 허용"(allowCutback)을 엔진이 읽는 네 가지 방법. 허용하지 않은 작전은 건드리지 않는다. 기본값은 inside:0.5 (N58, DEFAULT_RUN_RULE.lane). 읽지 않던 때의 숫자는 --no-lane.
 //   off(A): 공을 받은 뒤 겨냥점의 항을 끈다. inside(B): 겨냥점의 바깥으로 빗나가는 것만 벌한다.
 //     inside:f(N57의 D): 거기에 더해, 겨냥점의 깊이에 닿기 전까지 방향을 바꾸는 것을 아끼는 무게(wInertia)에 f를 곱한다. inside:f:blind(대조 X)는 그동안 수비수의 항도 끈다.
 //   pick(L0, L): 공을 받는 순간 라인을 넘을 구멍을 뽑아 겨냥점의 좌우를 그리로 옮긴다. 달리는 식(run.ts의 chooseHeading)은 그대로다.
@@ -39,7 +39,7 @@ export function pickLane(c: Body, defenders: Body[], blockers: Vec[], aimX: numb
   let s = 0, i = 0; for (; i < pr.length - 1; i++) { s += pr[i]; if (u < s) break; } while (!ok(i)) i--;
   return at(LANES[i] + v - 0.5);
 }
-/** 명령줄: --lane=off (A), --lane=inside (B), --lane=inside:0.5 (N57의 D), --lane=pick:무게 일곱 (LANE_TERMS의 차례. L0은 뒤의 셋이 0), --no-lane (끔). */
+/** 명령줄: --lane=off (A), --lane=inside (B), --lane=inside:0.5 (N57의 D), --lane=pick:무게 일곱 (LANE_TERMS의 차례. L0은 뒤의 셋이 0), --no-lane (끔. N57까지의 기본값). 없으면 기본값 그대로. */
 export function laneArg(argv: string[] = process.argv): { lane?: LaneRule } {
   if (argv.includes("--no-lane")) return { lane: undefined };
   const v = argv.find((a) => a.startsWith("--lane="))?.slice(7); if (v === undefined) return {};

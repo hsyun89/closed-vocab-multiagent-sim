@@ -2,7 +2,7 @@
 //   P: 수비수만 엔진으로 움직인 자리의 오차 (run_lab.ts의 simDefenders. edge_check.ts --real과 같은 값)
 //   Y: 실제 스냅에서 22명을 모두 돌린 L0(aim_check.ts와 같은 런, 같은 시드)의 |평균 야드 − 실제| / 0.2 + |0야드 이하 − 실제| / 0.02
 //   Q: 같은 시뮬레이션에서 자리의 오차 (front, lb, back, 볼캐리어. checks.ts의 trajectoryErrors와 같은 정의: 실제 첫 접촉까지, 먼저 끝나면 끝난 자리)
-// "지금"은 N28까지의 기본값이다 (N29가 W를 기본값으로 넣은 뒤에도 같은 숫자를 내려고 NO_EDGE를 건다)
+// "지금"은 N28까지의 기본값이다 (N29가 W를, N58이 라인 앞에서 꺾는 백을 기본값으로 넣은 뒤에도 같은 숫자를 내려고 NO_EDGE를 걸고 lane을 끈다)
 // 재기:   node src/parts_vs_full.ts [--shard=0/3] [--seeds=4] [--only=이름,이름] --out=파일          (맞추는 절반)
 //         --held-half: 남긴 절반에서 지금의 규칙과 W만 (고른 뒤에 한 번만)
 //         --now --only=지금,명령줄: 명령줄의 규칙(run.ts의 ruleOverrides: --contact, --seven 등)을 지금의 기본값과 견준다 (N36)
@@ -14,7 +14,7 @@ import { DEFAULT_RUN_RULE, NO_EDGE, ruleOverrides, simulateRun, type DefClass, t
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const NOW = process.argv.includes("--now"); // N32: N29 뒤의 기본값에서 견준다
-const B: RunRule = Object.fromEntries(Object.entries({ ...DEFAULT_RUN_RULE, ...(NOW ? {} : NO_EDGE) }).filter(([, v]) => v !== undefined)) as unknown as RunRule, mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+const B: RunRule = Object.fromEntries(Object.entries({ ...DEFAULT_RUN_RULE, ...(NOW ? {} : { ...NO_EDGE, lane: undefined }) }).filter(([, v]) => v !== undefined)) as unknown as RunRule, mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 const W: Partial<RunRule> = { edgeStandoff: 3.83, edgeOne: true, edgeGo: 1.7 };
 export const VARIANTS: { name: string; kind: "base" | "cand" | "shake"; over: Partial<RunRule> }[] = [
   { name: "지금", kind: "base", over: {} },

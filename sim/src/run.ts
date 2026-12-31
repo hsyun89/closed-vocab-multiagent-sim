@@ -304,7 +304,7 @@ export interface SchemeRule {
   zoneStep: number;      // 흐르기 시작할 때까지(초)
   zoneTrack: number;     // 자기 길(0이면 맡은 수비수만 따라가고 1이면 자기 길만 간다)
   zoneTrackWide?: number; // 넓은 존만 따로 두는 zoneTrack (N59의 W). 없으면 zoneTrack 그대로
-  reach?: { until: number; speed: number; accel?: number; delay?: number }; // 넓은 존의 첫걸음 (N59의 R): 스냅 뒤 until초까지 좌우로는 맡은 수비수를 보지 않고 speed(yd/s)로 옆으로 간다. 앞뒤는 그대로. accel: 그동안 가속 한계에 곱하는 값, delay: 떠날 때까지 서 있는 시간(초) (N60의 A. 없으면 1과 0). 없으면 끔
+  reach?: { until: number; speed: number; accel?: number; delay?: number }; // 넓은 존의 첫걸음 (N59의 R): 스냅 뒤 until초까지 좌우로는 맡은 수비수를 보지 않고 speed(yd/s)로 옆으로 간다. 앞뒤는 그대로. 라인에 선 타이트엔드도 넓은 존의 배역이면 함께 간다. accel: 그동안 가속 한계에 곱하는 값, delay: 떠날 때까지 서 있는 시간(초) (N60의 A. 없으면 1과 0). 없으면 끔
   zoneClimb: number;     // 맡은 수비수가 없을 때 올라가는 속도(yd/s)
   zoneBack: number;      // 자기보다 백사이드로 이만큼까지의 수비수는 자기 몫(야드)
   zoneFront: number;     // 자기보다 플레이 쪽으로 이만큼까지의 수비수는 자기 몫(야드)

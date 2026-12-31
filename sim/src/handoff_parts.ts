@@ -43,7 +43,7 @@ if (arg("merge")) {
   if (arg("out")) writeFileSync(arg("out")!, JSON.stringify(out, null, 1) + "\n");
 } else if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/handoff_parts.ts")) {
   const { loadRunPlays, velAt, wideZoneFlow } = await import("./run_lab.ts"), { aimOf, conceptOf, inputOf, isShotgun, realScene, VARIANTS } = await import("./gap.ts"), { rng } = await import("./protection.ts"), { limits } = await import("./realroutes.ts");
-  const { DEFAULT_RUN_RULE, simulateRun } = await import("./run.ts"), { handoffScript, handoffStateOf, handoffSpot, MIN_HANDOFF_DEPTH, straightScript } = await import("./handoff.ts"), lim = limits.S;
+  const { DEFAULT_RUN_RULE, simulateRun } = await import("./run.ts"), { laneArg } = await import("./lane.ts"), { handoffScript, handoffStateOf, handoffSpot, MIN_HANDOFF_DEPTH, straightScript } = await import("./handoff.ts"), lim = limits.S;
   const all = loadRunPlays("game"), wide = wideZoneFlow(all.filter((p) => !p.heldOut)), HELD = process.argv.includes("--held-half"), half = all.filter((p) => p.heldOut === HELD), l3 = VARIANTS.find((v) => v.name.startsWith("L3"))!, nSeed = +(arg("seeds") ?? 4);
   const runs = half.map((pl, i) => ({ pl, i })).filter(({ pl }) => inputOf(pl, l3, wide)).map(({ pl, i }) => {
     const k = conceptOf(pl, wide)!, sc = realScene(pl), aim = aimOf(sc, k.concept, k.dir), start = pl.car[0], h = pl.s.handoff, H = pl.car[h], v = velAt(pl.car, h), st = handoffStateOf(start, aim, 0, sc.shotgun), S = handoffSpot(start, aim, st), side = k.dir * start.x;
@@ -63,7 +63,7 @@ if (arg("merge")) {
   const [si, sn] = (arg("shard") ?? "0/1").split("/").map(Number), only = arg("only")?.split(","), rows: Row[] = [];
   for (const p of PARTS.filter((p, k) => (only ? only.includes(p.name) : k % sn === si))) {
     const row: Row = { name: p.name, seeds: nSeed, g: runs.map((q) => q.pl.s.g), fam: runs.map((q) => q.back), concept: runs.map((q) => q.concept), real: runs.map((q) => q.pl.s.gain), gain: [], late: [] };
-    runs.forEach((q, n) => { const g: number[] = [], l: boolean[] = []; for (let s = 0; s < nSeed; s++) { const cs = script(p, n, s), r = simulateRun({ ...q.base, carrierScript: cs, ...(p.aim ? { aim: q.aim } : {}) }, DEFAULT_RUN_RULE, 12, rng((s + 1) * 100003 + q.i)); g.push(+r.gain.toFixed(4)); l.push(r.carrier.length - 1 - (cs.length - 1) >= 8); } row.gain.push(g); row.late.push(l); });
+    runs.forEach((q, n) => { const g: number[] = [], l: boolean[] = []; for (let s = 0; s < nSeed; s++) { const cs = script(p, n, s), r = simulateRun({ ...q.base, carrierScript: cs, ...(p.aim ? { aim: q.aim } : {}) }, { ...DEFAULT_RUN_RULE, ...laneArg() }, 12, rng((s + 1) * 100003 + q.i)); g.push(+r.gain.toFixed(4)); l.push(r.carrier.length - 1 - (cs.length - 1) >= 8); } row.gain.push(g); row.late.push(l); });
     rows.push(row); console.log(p.name, mean(row.gain.flat()).toFixed(3), mean(row.gain.flat().map((x) => (x <= 0 ? 1 : 0))).toFixed(4)); if (arg("out")) writeFileSync(arg("out")!, JSON.stringify(rows));
   }
 }

@@ -1,9 +1,10 @@
 // 통과하지 못한 런의 의도 시험 넷(R3, R5, R9, R11)의 까닭: 하나씩만 바꿔 같은 자로 다시 잰다 (연구 그래프의 N54, A1~A4). 고르는 도구가 아니다.
-// 사용법: node src/intent_why.ts [--seed-base=7919]
+// 사용법: node src/intent_why.ts [--seed-base=7919] [--no-lane: N54의 숫자]
 import { fileURLToPath } from "node:url";
 import type { Play } from "./types.ts";
 import { edit, N_RUN } from "./intent.ts";
 import { ruleEngine, type Engine } from "./engine.ts";
+import { laneArg } from "./lane.ts";
 import { DEFAULT_RUN_RULE, type RunRule } from "./run.ts";
 import { loadLimits, type PlayerTrace } from "./sim.ts";
 import { loadPlay } from "./validate.ts";
@@ -11,7 +12,7 @@ import { loadPlay } from "./validate.ts";
 const root = new URL("../../", import.meta.url), file = (rel: string) => fileURLToPath(new URL(rel, root)), ex = (n: string) => loadPlay(file(`examples/${n}.json`));
 const CTX = { setup: { ballX: 160 / 6, losY: 30 }, limits: loadLimits(file("params/l0_kinematics.json")) }, BASE = +(process.argv.find((a) => a.startsWith("--seed-base="))?.slice(12) ?? 7919);
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, se = (a: number[]) => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1) / a.length); };
-const eng = (o: Partial<RunRule> = {}, noAim = false): Engine => ruleEngine({ runRule: { ...DEFAULT_RUN_RULE, ...o }, noAim });
+const eng = (o: Partial<RunRule> = {}, noAim = false): Engine => ruleEngine({ runRule: { ...DEFAULT_RUN_RULE, ...laneArg(), ...o }, noAim });
 const tr = (l: PlayerTrace[], s: string) => l.find((p) => p.slot === s)!.frames;
 interface One { gain: number; cross?: number; side: number[] }
 const OL = ["LT", "LG", "C", "RG", "RT"];

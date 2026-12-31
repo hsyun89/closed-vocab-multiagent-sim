@@ -19,7 +19,7 @@ export interface RunRule {
   readDelay: Record<DefClass, number>;     // 스냅 뒤 움직이기 시작할 때까지(초)
   leadGain: Record<DefClass, number>;      // 볼캐리어의 속도를 얼마나 앞질러 겨냥하는가 (0이면 지금 위치, 1이면 만날 지점)
   pursuitSpeed: Record<DefClass, number>;  // 추격 속도의 상한 (최고 속도에 곱하는 값)
-  lane?: LaneRule;       // N56: 작전의 컷백 허용을 읽는 방법 (lane.ts). 컷백을 허용한 작전에서만 겨냥점의 항을 바꾼다. 없으면 끔 (읽지 않음)
+  lane?: LaneRule;       // N56: 작전의 컷백 허용을 읽는 방법 (lane.ts). 컷백을 허용한 작전에서만 겨냥점의 항을 바꾼다. 없으면 끔 (읽지 않음. N57까지의 기본값, --no-lane)
   boxBack?: BoxBack;     // N55: 스냅 때 박스에 선 세컨더리(back)의 읽기와 추격을 선 자리의 무게만큼 라인배커 쪽으로 옮긴다. 없으면 끔 (종류는 포지션으로만)
   chaseSpeed: number;    // 볼캐리어가 스크리미지 라인을 넘은 뒤의 추격 속도 (최고 속도에 곱하는 값)
   contact: number;       // 블로커가 이 거리 안에서 앞을 막고 있으면 붙은 것으로 본다(야드)
@@ -108,6 +108,7 @@ export const DEFAULT_RUN_RULE: RunRule = {
   contact: 0.9, engagedSpeed: 0, shedRate: 0.15, blockCarry: 1, standoff: 1, blockGain: 2,
   tackleRadius: 1.2, contactDrag: 0.4, tackleRate: 0.7,
   edgeStandoff: 3.83, edgeOne: true, edgeGo: 1.7, // 라인의 끝의 수비수 한 명은 1.7초까지 볼캐리어와 3.83야드를 두고 그 뒤에 들어간다 (N26의 W, N29에서 기본값으로). 맞춘 값이 아니라 실제의 궤적에서 잰 값
+  lane: { kind: "inside", turn: 0.5 }, // 컷백을 허용한 작전에서 라인 앞에서 꺾는 백 (N58의 D 0.5. 미리 적은 조건 하나를 못 채웠지만 의도를 앞에 두어 사람이 켬, 2026-12-31)
 };
 /** N28까지의 규칙(끝의 규칙이 꺼짐)으로 되돌린다: { ...DEFAULT_RUN_RULE, ...NO_EDGE }. 명령줄에서는 --no-edge. */
 export const NO_EDGE: Partial<RunRule> = { edgeStandoff: undefined, edgeOne: undefined, edgeGo: undefined };
@@ -553,7 +554,7 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   if (inp.planFrom) plan.forEach((st, i) => { st.home = { ...bs[i].pos }; });
   const out: RunOutcome = { carrier: [{ ...c.pos }], blockers: bs.map((b) => [{ ...b.pos }]), defenders: ds.map((d) => [{ ...d.pos }]), endTime: duration, gain: 0, ended: "time" };
   const kind = rule.contactKind ?? "any", narrow = kind !== "any", claimed = plan.map((_, i) => { const by = claimedBy(plan, i); return inp.leave === undefined && !inp.ghosts ? by : (q: number) => q === inp.leave || !!inp.ghosts?.includes(q) || by(q); });
-  let touching = 0, touched = 0, policyDir: Vec | undefined, aim = inp.aim, aimSide = 0;
+  let touching = 0, touched = 0, policyDir: Vec | undefined, aim = inp.aim, aimSide = 0, loose: RunRule | undefined;
   const finish = (t: number, how: RunOutcome["ended"]) => { out.endTime = +t.toFixed(2); out.ended = how; out.gain = c.pos.y; return out; };
   for (let k = 1; k <= Math.round(duration / 0.1); k++) {
     if (inp.planSchedule) inp.planSchedule[Math.min(k - 1, inp.planSchedule.length - 1)].forEach((q, i) => { if (q >= 0) { plan[i].target = q; plan[i].reserved = undefined; } });
@@ -564,11 +565,11 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
         c.vel = { x: (b.x - a.x) / 0.1, y: (b.y - a.y) / 0.1 }; c.pos = p;
       } else {
         if (k === hand + 1 && j === 0 && rule.lane && inp.lane?.cutback && aim) { // N56
-          if (rule.lane.kind === "off") aim = undefined; else if (rule.lane.kind === "inside") aimSide = inp.lane.dir;
+          if (rule.lane.kind === "off") aim = undefined; else if (rule.lane.kind === "inside") { aimSide = inp.lane.dir; if (rule.lane.turn !== undefined || rule.lane.blind) loose = { ...rule, wInertia: rule.wInertia * (rule.lane.turn ?? 1), ...(rule.lane.blind ? { wThreat: 0 } : {}) }; } // N57: 겨냥점의 깊이에 닿기 전까지만
           else { aim = { x: pickLane(c, ds, bs.map((b) => b.pos), aim.x, inp.lane, rule.lane.w, inp.xMin, inp.xMax), y: aim.y }; out.laneX = aim.x; }
         }
         if (inp.carrierPolicy && j === 0) policyDir = turned(c, inp.carrierPolicy(c, ds, bs.map((b) => b.pos), inp.xMin ?? -Infinity, inp.xMax ?? Infinity));
-        stepCarrier(c, ds, rule, dt, inp.xMin, inp.xMax, touching > 0 ? rule.contactDrag : 1, policyDir, aim, aimSide);
+        stepCarrier(c, ds, loose && aim && c.pos.y < aim.y ? loose : rule, dt, inp.xMin, inp.xMax, touching > 0 ? rule.contactDrag : 1, policyDir, aim, aimSide);
       }
       const bpos = bs.map((b) => b.pos);
       const bvel = bs.map((b) => b.vel);

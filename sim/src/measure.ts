@@ -5,6 +5,7 @@
 // 사용법: node src/measure.ts --name=이름 [--rule=파일] [--scheme=파일] [--no-scheme] [--shared] [--engage-assigned] [--split=game] [--set=held|fit] [--seeds=4] [--seed-base=7919] [--what=parts,realism,tests] [--carrier=배운 볼캐리어 모델] [--out=파일]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { ruleEngine } from "./engine.ts";
+import { laneArg } from "./lane.ts";
 import { DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE, NO_EDGE, type CarrierPolicy, type RunRule, type SchemeRule } from "./run.ts";
 import { spreadArg } from "./handoff.ts";
 import { policyOf } from "./carrier_learn.ts";
@@ -33,7 +34,7 @@ export function measure(c: Candidate, opt: MeasureOptions): Measured {
   if (opt.what.includes("tests")) out.checks.push(...testChecks(engine, opt.seedBase ?? 7919, opt.runOnly ? (id) => /^[RX]/.test(id) : undefined));
   return out;
 }
-export const loadRule = (file?: string): RunRule => ({ ...DEFAULT_RUN_RULE, ...(file ? JSON.parse(readFileSync(file, "utf8")).rule : {}), ...(process.argv.includes("--no-edge") ? NO_EDGE : {}) });
+export const loadRule = (file?: string): RunRule => ({ ...DEFAULT_RUN_RULE, ...(file ? JSON.parse(readFileSync(file, "utf8")).rule : {}), ...(process.argv.includes("--no-edge") ? NO_EDGE : {}), ...laneArg() });
 export const loadScheme = (file?: string): { rule: SchemeRule; wide?: number } => { if (!file) return { rule: DEFAULT_SCHEME_RULE }; const j = JSON.parse(readFileSync(file, "utf8")); return { rule: { ...DEFAULT_SCHEME_RULE, ...j.rule }, wide: j.wide_zone_flow_at_1s }; };
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/measure.ts")) {

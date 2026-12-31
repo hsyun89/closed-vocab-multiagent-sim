@@ -40,7 +40,7 @@ fn assign(a: &Value) -> Value {
     let d: Vec<(Vec2, DefClass)> = list(&a["defenders"]).iter().map(|x| (get(&x["pos"]), get(&x["cls"]))).collect();
     let (bp, dp): (Vec<Vec2>, Vec<Vec2>) = (b.iter().map(|x| x.0).collect(), d.iter().map(|x| x.0).collect());
     let sr = over(&DEFAULT_SCHEME_RULE, &a["scheme"]).unwrap();
-    let plan: Vec<Value> = assign_scheme_blocks(&b, &d, &sr, f(&a["maxReach"]), index(&a["leave"])).iter().map(|s| json!({ "home": s.home, "target": no(s.target), "reserved": no(s.reserved), "pullTo": s.pull_to, "meetFrom": s.meet_from })).collect();
+    let plan: Vec<Value> = assign_scheme_blocks(&b, &d, &sr, f(&a["maxReach"]), index(&a["leave"])).iter().map(|s| json!({ "home": s.home, "target": no(s.target), "reserved": no(s.reserved), "pullTo": s.pull_to, "meetFrom": s.meet_from, "climb": s.climb, "boxed": s.boxed })).collect();
     let ([left, right], span) = (line_edges(&bp, &dp), line_span(&bp));
     let boxes: Vec<Vec<f64>> = [BOX_BACK, BOX_BACK_DEPTH].iter().map(|bb| dp.iter().map(|p| box_weight(*p, span, bb)).collect()).collect();
     json!({ "plan": plan, "run": assign_run_blocks(&bp, &dp, f(&a["maxReach"])).into_iter().map(no).collect::<Vec<_>>(), "edges": { "left": no(left), "right": no(right) }, "span": span, "box": boxes })

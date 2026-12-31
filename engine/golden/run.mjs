@@ -18,14 +18,14 @@ const RULE_ARGS = [["w-aim", n1(0, 3)], ["aim-kind", () => pickOf(["lane", "miss
   ["seven", () => [U(0.4, 1), U(0, 0.6), U(0.3, 2), U(0.2, 0.9), U(0.4, 0.9), U(0.8, 1.6), U(0, 1.5)].map((x) => x.toFixed(3)).join(",")]];
 const flag = ([name, val]) => (val ? `--${name}=${val()}` : `--${name}`);
 const argvOf = () => { const n = pickOf([0, 1, 1, 2, 2, 3, 5]); return Array.from({ length: n }, () => flag(pickOf(RULE_ARGS))); };
-const KICKS = [[], ["--kick"], ["--kick=help"], ["--kick=k3"], ["--reach=1,5"], ["--reach=0.8,4.5,2,0.1"], ["--wide-zone=0.7,5"], ["--reach=0.6,3", "--wide-zone=0.5,6", "--kick"]];
+const KICKS = [[], ["--kick"], ["--kick=help"], ["--kick=k3"], ["--reach=1,5"], ["--reach=0.8,4.5,2,0.1"], ["--wide-zone=0.7,5"], ["--reach=0.6,3", "--wide-zone=0.5,6", "--kick"], ["--wr-climb"], ["--wr-release"], ["--wr-climb=1.5,3", "--kick=k3"]];
 const addArgs = (argv) => add("rule_args", { argv }, run(() => nulls(R.ruleOverrides(argv))));
 for (const a of RULE_ARGS) addArgs([flag(a)]);
 for (const s of ["--seven=1,2", "--seven=1,2,3,4,5,6,x", "--contact=foo", "--contact-q=1,2", "--contact-q=1,1,1,1,1,1,1,1,1,1,0", "--box-back=1", "--box-back=-1,1", "--box-back=a,b", "--box-back=1,0", "--box-back=", "--lane=foo", "--lane=inside:x", "--lane=inside:-1", "--lane=pick:1,2", "--w-aim=", "--w-aim= 0x10", "--w-aim=+1e-1", "--w-aim=.5", "--w-aim=5.", "--pursuit-speed=", "--unknown=3", "--box-back=1,2,3"]) addArgs([s]);
 for (const v of ["pick:1,2,3,4,5,6,", "pick: 1,2,3,4,5,6 ,7", "pick:0x1,2,3,4,5,6,7", "pick:inf,2,3,4,5,6,7", "pick:nan,2,3,4,5,6,7", "inside:inf", "inside:infinity", "inside:0x1", "inside: 0.5", "inside: ", "inside:", "inside:0.5:", "inside:0.5:blind:x", "inside:0.5:x", "inside:nan", "inside:-0"]) addArgs([`--lane=${v}`]); // 자바스크립트의 Number로 읽는다
 addArgs(["--no-edge", "--edge-standoff=2.94", "--edge-one"]); addArgs(["--box-back", "--no-box-back"]); addArgs(["--chase-speed=0.9", "--seven=1,2,3,4,5,6,7"]); addArgs(["--w-aim=1", "--w-aim=2"]);
 for (let i = 0; i < 300; i++) addArgs(argvOf());
-for (const argv of [...KICKS, ["--kick=foo"], ["--kick", "--kick=help"], ["--no-reach"], ["--no-reach", "--reach=1,5"], ["--reach=1"], ["--reach=1,-5"], ["--wide-zone=1,x"]]) add("scheme_args", { argv }, run(() => nulls(R.schemeOverrides(argv))));
+for (const argv of [...KICKS, ["--kick=foo"], ["--kick", "--kick=help"], ["--no-reach"], ["--no-reach", "--reach=1,5"], ["--reach=1"], ["--reach=1,-5"], ["--wide-zone=1,x"], ["--no-wr-release"], ["--wr-release", "--wr-climb=1"], ["--wr-climb=x"], ["--wr-climb=1,2,3"], ["--wr-climb="]]) add("scheme_args", { argv }, run(() => nulls(R.schemeOverrides(argv))));
 for (const argv of [[], ["--no-handoff-spread"], ["--no-handoff-spread", "--handoff-spread=all"], ...["lateral", "all", "none", "n30", "n30_all", "foo", ""].map((x) => [`--handoff-spread=${x}`])]) add("spread_arg", { argv }, run(() => H.spreadArg(argv) ?? null));
 
 // ---- 장면 ----
@@ -57,7 +57,7 @@ const SHARED0 = { ...R.SHARED }, SHAREDS = [SHARED0, { firstLevel: 10, secondLev
 const policy = (c, ds, bs, x0, x1) => 0.4 * Math.sin(c.pos.x + ds[0].pos.y - bs[0].x) + (ds[1].engaged ? 0.1 : 0) + (x1 < 100 ? 0.001 * (x1 + x0) : 0);
 
 // ---- 부품 ----
-const plain = (st) => st.map((s) => ({ home: s.home, target: s.target, reserved: s.reserved ?? -1, pullTo: s.pullTo ?? null, meetFrom: s.meetFrom ?? null }));
+const plain = (st) => st.map((s) => ({ home: s.home, target: s.target, reserved: s.reserved ?? -1, pullTo: s.pullTo ?? null, meetFrom: s.meetFrom ?? null, climb: s.climb ?? null, boxed: s.boxed ?? 0 }));
 for (let i = 0; i < 4000; i++) {
   const s = sceneOf(), b = s.blockers.map((x) => ({ pos: x.pos, role: x.role ?? { scheme: "man", dir: 1 } })), d = s.defenders.map(({ pos, cls }) => ({ pos, cls })), bp = b.map((x) => x.pos), dp = d.map((x) => x.pos);
   const scheme = { ...schemePatch(), ...R.schemeOverrides(KICKS[i % KICKS.length]) }, sr = { ...R.DEFAULT_SCHEME_RULE, ...scheme }, leave = chance(0.2) ? int(d.length) : -1, maxReach = pickOf([12, 12, 4]), shared = pickOf(SHAREDS); Object.assign(R.SHARED, shared);

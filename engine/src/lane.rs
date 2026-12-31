@@ -1,5 +1,5 @@
 //! 작전의 "컷백 허용"을 읽는 방법 (lane.ts, N56~N58). 기본값은 inside:0.5.
-use crate::{js, js::{hyp, Rng}, types::*};
+use crate::{js, js::{hyp, Rng}, run::number, types::*};
 use serde::{Deserialize, Serialize};
 
 /// 작전에서 읽는 것: 플레이의 방향, 공의 좌우, 컷백을 허용하는가. seed: 구멍을 뽑는 난수의 줄기 (없으면 점수가 가장 높은 구멍).
@@ -49,7 +49,7 @@ pub fn pick_lane(c: (Vec2, Vec2), defenders: &[(Vec2, Vec2)], blockers: &[Vec2],
     let at = |x: f64| p.ball_x + p.dir * x;
     let ok = |i: usize| at(lane(i)) >= x_min + SIDE && at(lane(i)) <= x_max - SIDE;
     let pr = lane_probs(&lane_terms(c, defenders, blockers, aim_x, p), w, &ok);
-    let Some(seed) = p.seed else { let m = js::max_of(pr.iter().copied()); return at(lane(pr.iter().position(|&x| x == m).unwrap())); };
+    let Some(seed) = p.seed else { let m = js::max_of(pr.iter().copied()); return pr.iter().position(|&x| x == m).map_or(f64::NAN, |i| at(lane(i))); }; // 고를 구멍이 없거나 점수가 NaN이면 자바스크립트처럼 NaN
     let mut r = Rng::of(seed * 2654435761.0 + 97531.0);
     let (u, v) = (r.next(), r.next());
     let (mut s, mut i) = (0.0, 0);
@@ -65,12 +65,13 @@ pub fn lane_arg(argv: &[String]) -> Res<Option<Option<LaneRule>>> {
         "off" => LaneRule::Off,
         "inside" => LaneRule::Inside { turn: None, blind: false },
         _ => if let Some(r) = v.strip_prefix("inside:") {
-            let (f, b) = match r.split_once(':') { Some((f, b)) => (f, Some(b)), None => (r, None) };
-            let turn = f.parse::<f64>().ok().filter(|t| *t >= 0.0);
+            let mut parts = r.split(':'); // 셋째부터는 TypeScript처럼 보지 않는다
+            let (f, b) = (parts.next().unwrap_or(""), parts.next());
+            let turn = Some(number(f)).filter(|t| !f.is_empty() && *t >= 0.0 && t.is_finite());
             if turn.is_none() || b.is_some_and(|b| b != "blind") { return Err(format!("--lane=inside:f[:blind]의 f는 0 이상: {v}")); }
             LaneRule::Inside { turn, blind: b.is_some() }
         } else {
-            let w: Vec<f64> = v.strip_prefix("pick:").map(|s| s.split(',').map(|x| x.parse().unwrap_or(f64::NAN)).collect()).unwrap_or_default();
+            let w: Vec<f64> = v.strip_prefix("pick:").map(|s| s.split(',').map(number).collect()).unwrap_or_default();
             LaneRule::Pick { w: w.try_into().ok().filter(|w: &LaneWeights| w.iter().all(|x| x.is_finite())).ok_or_else(|| format!("--lane은 off, inside, pick:{} 가운데 하나: {v}", LANE_TERMS.join(",")))? }
         },
     })))

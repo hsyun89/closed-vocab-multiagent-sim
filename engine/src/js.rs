@@ -34,7 +34,7 @@ pub fn min_of(a: impl IntoIterator<Item = f64>) -> f64 { a.into_iter().fold(f64:
 pub fn sign(x: f64) -> f64 { if x > 0.0 { 1.0 } else if x < 0.0 { -1.0 } else { x } }
 /// Math.round: 반은 위로 (-2.5는 -2).
 #[inline]
-pub fn round(x: f64) -> f64 { let f = x.floor(); if x - f >= 0.5 { f + 1.0 } else { f } }
+pub fn round(x: f64) -> f64 { let f = x.floor(); (if x - f >= 0.5 { f + 1.0 } else { f }).copysign(x) }
 /// `x || y`: x가 0이나 NaN이면 y.
 #[inline]
 pub fn or(x: f64, y: f64) -> f64 { if x == 0.0 || x.is_nan() { y } else { x } }
@@ -52,6 +52,7 @@ pub fn to_fixed(x: f64, d: usize) -> String {
     if x.is_nan() { return "NaN".into(); }
     if x.is_infinite() { return if x > 0.0 { "Infinity".into() } else { "-Infinity".into() }; }
     let a = x.abs();
+    if a >= 1e21 { return num(x); }
     let mut s = format!("{a:.d$}");
     // f64의 십진 전개는 유한하다. d자리 뒤가 정확히 5로 끝나면(반) 위로 올린다
     let full = format!("{a:.1080}");
@@ -72,6 +73,7 @@ pub fn to_fixed(x: f64, d: usize) -> String {
 }
 /// `+x.toFixed(d)`.
 pub fn fix(x: f64, d: usize) -> f64 {
+    if x == 0.0 { return 0.0; } // (-0).toFixed(d)는 "0"이다
     // 궤적의 시각(0, 0.1, 0.2, …)에 자주 부르므로 빠른 길을 둔다: 반에서 멀면 짧은 십진수를 바로 읽는다
     let p = [1.0, 10.0, 100.0, 1000.0, 10000.0];
     if d < p.len() && x.abs() < 1e9 {
@@ -81,8 +83,15 @@ pub fn fix(x: f64, d: usize) -> f64 {
     }
     to_fixed(x, d).parse().unwrap()
 }
-/// `${x}`: 자바스크립트가 수를 글로 쓰는 꼴 (보통 크기의 수만).
-pub fn num(x: f64) -> String { if x == 0.0 { "0".into() } else if x.is_nan() { "NaN".into() } else if x.is_infinite() { if x > 0.0 { "Infinity".into() } else { "-Infinity".into() } } else { format!("{x}") } }
+/// `${x}`: 자바스크립트가 수를 글로 쓰는 꼴. 1e-6보다 작거나 1e21부터는 지수로 쓴다.
+pub fn num(x: f64) -> String {
+    let a = x.abs();
+    if x == 0.0 { "0".into() } else if x.is_nan() { "NaN".into() } else if x.is_infinite() { if x > 0.0 { "Infinity".into() } else { "-Infinity".into() } } else if a >= 1e21 { format!("{x:e}").replace('e', "e+") } else if a < 1e-6 { format!("{x:e}") } else {
+        // 가장 짧은 글이 둘이면(정확히 가운데) 자바스크립트는 짝수 쪽, Rust의 {x}는 위쪽이다. 자릿수를 준 format!은 짝수 쪽이다
+        let s = format!("{x}");
+        match s.split_once('.') { Some((_, d)) => format!("{x:.*}", d.len()), None => s }
+    }
+}
 
 /// JSON.stringify(v, null, indent)와 같은 글. 정수인 수는 소수점 없이, NaN과 무한대는 null로.
 pub fn stringify(v: &Value, indent: usize) -> String { let mut s = String::new(); write(v, indent, 0, &mut s); s }

@@ -84,6 +84,7 @@ Big Data Bowl 2024와 2025의 데이터는 Kaggle에서 내려갔습니다 (2026
 ## 시뮬레이션 코어
 
 - [sim/](sim/): 플레이북 DSL을 실행하는 헤드리스 시뮬레이터 (TypeScript, Node 24 이상, 외부 패키지 없음)
+- [engine/](engine/): 같은 엔진을 Rust로 옮긴 것. 같은 시드에 비트까지 같은 결과를 내고 약 50배 빠름. 앞으로의 연구는 여기서 함
 - [docs/sim_prototype.md](docs/sim_prototype.md): 구조, 보정 결과, 한계
 - [docs/replay_validation.md](docs/replay_validation.md): 실제 루트 재현 검증 (위치 오차 평균 0.85야드)
 - [docs/tempo_rule.md](docs/tempo_rule.md): 루트 깊이로 속도를 정하는 규칙과 지연 출발

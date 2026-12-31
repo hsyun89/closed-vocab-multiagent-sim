@@ -35,9 +35,16 @@
 2. `docs/research_graph.md`의 "지금 상태"와 "여기까지의 요약과 다음" (다음 노드와 새 스레드의 첫 메시지 문구가 거기에 있습니다). 그다음 가장 최근 노드 하나 (노드마다의 본문은 `docs/nodes/N번호.md`). 노드가 아닌 일을 이어 받으면 `docs/handoff/`의 가장 최근 메모.
 3. `docs/design_recommendation.md` (권고. 무엇이 정해졌고 무엇이 열려 있는지), 필요하면 `docs/engine_spec.md` (명세)와 `docs/intent_tests.md` (의도 시험).
 4. `prompts/research_orchestrator.md` (연구의 틀과 단계. "시작하는 법"의 `wip/n3-n4-scheme`은 옛 재개 지점이고 그 커밋은 모두 지금의 브랜치에 들어 있습니다).
-5. 손댈 코드: `sim/src/`에서 런 쪽은 `run.ts`(엔진), `runplay.ts`와 `handoff.ts`(손으로 그린 작전을 엔진의 입력으로), `cells.ts`(칸의 표), `intent.ts`(의도 시험), `gap.ts`와 `aim_check.ts`(실제 런으로 확인).
+5. 손댈 코드: `sim/src/`에서 런 쪽은 `run.ts`(엔진), `runplay.ts`와 `handoff.ts`(손으로 그린 작전을 엔진의 입력으로), `cells.ts`(칸의 표), `intent.ts`(의도 시험), `gap.ts`와 `aim_check.ts`(실제 런으로 확인). 같은 이름의 Rust 파일이 `engine/src/`에 있고, **규칙을 고치고 재는 일은 Rust에서 합니다** (`engine/README.md`, 까닭은 `docs/handoff/2026-12-31_Rust로_옮기기.md`).
 
-## 자주 쓰는 명령 (`sim/`에서)
+## 자주 쓰는 명령 (Rust, `engine/`에서)
+
+- 테스트: `cargo test --release`. TypeScript와 비트까지 견주려면 `golden/*.mjs`로 답을 만들고 `GOLDEN_DIR`을 줍니다 (`engine/README.md`)
+- 의도 시험: `cargo run --release --bin intent` (약 10초. 기록은 `--write`를 줄 때만 씁니다)
+- 칸의 표: `cargo run --release --bin cells -- --bundle=v2 --step=5 --jitter=0.1 --seed-bases=7919,100000,200000 --out=<저장소 밖의 파일>`
+- 실제 런으로 확인: `cargo run --release --bin aim_check -- --fit-half --seeds=1` (고를 때), 남긴 절반은 `--seeds=4`로 한 번만
+
+## 예전 명령 (TypeScript, `sim/`에서. 옛 숫자를 다시 낼 때와 맞추는 도구)
 
 - 테스트: `npm test` (실패한 것만 다시 돌리며 고칩니다)
 - 의도 시험: `node src/intent.ts` (기록 `params/intent_tests.json`을 다시 씁니다)

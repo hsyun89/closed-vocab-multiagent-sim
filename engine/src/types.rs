@@ -56,7 +56,8 @@ pub struct BlockTask { pub scheme: String, #[serde(default, skip_serializing_if 
 #[serde(rename_all = "snake_case")]
 pub enum HotTrigger { BlitzUnaccounted, PressureTime }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct HotRead { pub trigger: HotTrigger, pub target: String }
+/// 스키마는 둘 다 없어도 받는다. 없으면 핫 리드가 없는 것과 같다.
+pub struct HotRead { #[serde(default, skip_serializing_if = "Option::is_none")] pub trigger: Option<HotTrigger>, #[serde(default, skip_serializing_if = "Option::is_none")] pub target: Option<String> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PassTask { pub drop: String, pub progression: Vec<String>, #[serde(rename = "hotRead", default, skip_serializing_if = "Option::is_none")] pub hot_read: Option<HotRead> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -72,17 +73,23 @@ pub enum Task {
     CoverZone { coverage: String, zone: String },
     Rush {},
 }
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Side { Offense, Defense }
+pub enum Side { #[default] Offense, Defense }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Player { pub slot: String, pub position: String, pub align: AnchoredPoint }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Formation { #[serde(default, skip_serializing_if = "Option::is_none")] pub name: Option<String>, pub players: Vec<Player> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Assignment { pub slot: String, pub task: Task }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Play { pub id: String, pub name: String, pub side: Side, pub formation: Formation, pub assignments: Vec<Assignment> }
+/// format과 coaching_points는 작전 파일에 있지만 엔진은 읽지 않는다. 일부만 채울 때는 ..Default::default().
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Play {
+    pub id: String, pub name: String, pub side: Side,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub format: Option<String>,
+    pub formation: Formation, pub assignments: Vec<Assignment>,
+    #[serde(rename = "coachingPoints", default, skip_serializing_if = "Option::is_none")] pub coaching_points: Option<Vec<String>>,
+}
 impl Play {
     pub fn task(&self, slot: &str) -> Option<&Task> { self.assignments.iter().find(|a| a.slot == slot).map(|a| &a.task) }
     pub fn player(&self, slot: &str) -> Option<&Player> { self.formation.players.iter().find(|p| p.slot == slot) }

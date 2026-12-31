@@ -139,14 +139,14 @@ fn look(lab: &Lab, cand: &SchemeRule) {
     const BINS: [(&str, f64, f64); 6] = [("백사이드 -1.0~-0.3", -1.0, -0.3), ("정면 -0.3~0.3", -0.3, 0.3), ("플레이 쪽 0.3~1.0", 0.3, 1.0), ("플레이 쪽 1.0~1.7", 1.0, 1.7), ("플레이 쪽 1.7~2.5", 1.7, 2.5), ("없음", 2.5, f64::INFINITY)];
     let sims: Vec<[Vec<Vec<Vec2>>; 2]> = lab.oz.par_iter().map(|p| { let r = roles_of(p, true, lab.wide, None); [sim_blockers(p, &DEFAULT_RUN_RULE, &DEFAULT_SCHEME_RULE, &r), sim_blockers(p, &DEFAULT_RUN_RULE, cand, &r)] }).collect();
     // 앞이나 플레이 쪽 1야드 안(-0.3~1.0)에 1선 수비수가 있는 라인맨: 1.0초에 그 수비수보다 플레이 쪽으로 나간 거리의 분위. 라인에 선 타이트엔드의 이동도 함께
-    let (mut past, mut te) = (vec![], [vec![], vec![]]);
-    for p in lab.oz.iter().filter(|p| p.stop >= 10) {
+    let (mut past, mut te) = ([vec![], vec![], vec![]], [vec![], vec![]]);
+    for (p, sim) in lab.oz.iter().zip(&sims).filter(|(p, _)| p.stop >= 10) {
         let (d, l) = (label_dir(p), line_of(p));
-        for &i in &l { let b = &p.off[i].p; if let Some((_, q)) = p.def.iter().filter(|q| q.p[0].y - b[0].y <= 3.0).map(|q| (d * (q.p[0].x - b[0].x), q)).filter(|(o, _)| (-0.3..1.0).contains(o)).reduce(|a, b| if b.0.abs() < a.0.abs() { b } else { a }) { past.push(d * (b[10].x - q.p[10].x)); } }
+        for &i in &l { let b = &p.off[i].p; if let Some(j) = guard_of(b[0], d, p.def.iter().map(|q| q.p[0]), 3.0) { for (out, x) in past.iter_mut().zip([b[10].x, sim[0][i][10].x, sim[1][i][10].x]) { out.push(d * (x - p.def[j].p[10].x)); } } }
         let ends = [p.off[l[0]].p[0].x, p.off[l[4]].p[0].x];
         for o in p.off.iter().filter(|o| o.pos == "TE" && o.p[0].y > -1.5) { let out = js::max(ends[0] - o.p[0].x, o.p[0].x - ends[1]); if out > 0.0 && out < 2.5 { te[(d * (o.p[0].x - p.off[l[2]].p[0].x) > 0.0) as usize].push(d * (o.p[10].x - o.p[0].x)); } }
     }
-    println!("1.0초에 앞의 수비수를 지나친 거리(실제, 라인맨 {}): {}", past.len(), [0.1, 0.25, 0.5, 0.75, 0.9].iter().map(|&q| f2(quantile(&past, q))).collect::<Vec<_>>().join(" / "));
+    for (name, past) in ["실제", "지금", "후보"].iter().zip(&past) { println!("1.0초에 앞의 수비수를 지나친 거리({name}, 라인맨 {}): {}", past.len(), [0.1, 0.25, 0.5, 0.75, 0.9].iter().map(|&q| f2(quantile(past, q))).collect::<Vec<_>>().join(" / ")); }
     println!("라인에 붙어 선 타이트엔드의 1.0초의 이동(실제): 백사이드 {} ({}명), 플레이 쪽 {} ({}명)", f2(mean(&te[0])), te[0].len(), f2(mean(&te[1])), te[1].len());
     println!("| 묶음 | 라인맨 | 0.5초의 이동 실제 / 지금 / 후보 | 1.0초의 이동 | 1.0초에 수비수를 지나친 거리의 중앙값 | 0.5야드 넘게 지나친 비율 |");
     for slots in [&[0u8, 1, 2, 3, 4][..], &[4][..], &[3][..], &[2][..], &[0, 1][..]] {

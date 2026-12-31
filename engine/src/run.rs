@@ -194,6 +194,10 @@ pub fn reach_arg(argv: &[String]) -> Res<Value> {
     };
     let mut out = json!({});
     if let Some(r) = nums("reach", &[2, 4])? { out["reach"] = if r.len() > 2 { json!({ "until": r[0], "speed": r[1], "accel": r[2], "delay": r[3] }) } else { json!({ "until": r[0], "speed": r[1] }) }; }
+    if let Some(p) = nums("reach-past", &[1])? { // N61. 첫걸음에 붙는 값이라 --reach와 함께만
+        if out["reach"].is_null() { return Err("--reach-past는 --reach와 함께 준다".into()); }
+        out["reach"]["past"] = json!(p[0]);
+    }
     if let Some(w) = nums("wide-zone", &[2])? { out["zoneTrackWide"] = json!(w[0]); out["zoneFlow"] = json!({ "narrow": DEFAULT_SCHEME_RULE.zone_flow.narrow, "wide": w[1] }); }
     Ok(out)
 }
@@ -457,8 +461,12 @@ pub struct Reach {
     pub until: f64, pub speed: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub accel: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub delay: Option<f64>,
+    /// N61: 앞의 수비수(GUARD_SIDE)보다 플레이 쪽으로 이만큼까지만 간다
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub past: Option<f64>,
 }
-pub const NO_REACH: Reach = Reach { until: 0.0, speed: 0.0, accel: None, delay: None };
+pub const NO_REACH: Reach = Reach { until: 0.0, speed: 0.0, accel: None, delay: None, past: None };
+/// N61: 스냅 때 플레이 쪽으로 이 안, line_depth 안에 선 가장 가까운 수비수가 라인맨의 "앞의 수비수".
+pub const GUARD_SIDE: [f64; 2] = [-0.3, 1.0];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum KickHelp { Inside, Idle }
@@ -489,16 +497,27 @@ impl Default for SchemeRule { fn default() -> Self { DEFAULT_SCHEME_RULE } }
 #[serde(rename_all = "camelCase")]
 pub struct KindConst { pub pull2_inside: f64, pub pull2_delay: f64, pub lead_depth: f64, pub lead_meet: f64, pub lead_side: f64 }
 pub const KIND_CONST: KindConst = KindConst { pull2_inside: 2.5, pull2_delay: 0.3, lead_depth: 1.0, lead_meet: 2.5, lead_side: 4.0 };
-/// target: 막고 있는 수비수. reserved: 풀러나 리드가 가서 만날 수비수. pull_to: 올라갈 자리의 x.
+/// target: 막고 있는 수비수. reserved: 풀러나 리드가 가서 만날 수비수. pull_to: 올라갈 자리의 x. guard: 첫걸음에 지나치지 않을 앞의 수비수 (N61), guard_x: 그 수비수의 바로 앞의 x (속도를 잰다).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BlockState { pub role: BlockRole, pub home: Vec2, pub target: Option<usize>, pub pull_to: Option<f64>, pub arrived: bool, pub reserved: Option<usize>, pub meet_from: Option<f64>, pub touched: bool }
-impl BlockState { pub fn new(role: BlockRole, home: Vec2, target: Option<usize>) -> Self { BlockState { role, home, target, pull_to: None, arrived: false, reserved: None, meet_from: None, touched: false } } }
+pub struct BlockState { pub role: BlockRole, pub home: Vec2, pub target: Option<usize>, pub pull_to: Option<f64>, pub arrived: bool, pub reserved: Option<usize>, pub meet_from: Option<f64>, pub touched: bool, pub guard: Option<usize>, pub guard_x: Option<f64> }
+impl BlockState { pub fn new(role: BlockRole, home: Vec2, target: Option<usize>) -> Self { BlockState { role, home, target, pull_to: None, arrived: false, reserved: None, meet_from: None, touched: false, guard: None, guard_x: None } } }
 /// 수비수 q를 i가 아닌 다른 블로커가 맡았는가 (또는 맡기로 했는가).
 #[inline]
 pub fn claimed_by(plan: &[BlockState], i: usize, q: usize) -> bool { plan.iter().enumerate().any(|(m, s)| m != i && (s.target == Some(q) || s.reserved == Some(q))) }
 
 /// 블로커마다 맡을 수비수를 정한다. 스킴이 있는 라인맨이 먼저 규칙대로 고르고, 나머지(man)는 남은 수비수 중 가까운 짝부터 맺는다. max_reach는 보통 12. leave: 아무도 맡지 않을 수비수.
 pub fn assign_scheme_blocks(blockers: &[(Vec2, BlockRole)], defenders: &[(Vec2, DefClass)], sr: &SchemeRule, max_reach: f64, leave: Option<usize>) -> Vec<BlockState> {
+    let mut st = assign_blocks(blockers, defenders, sr, max_reach, leave);
+    if sr.reach.is_some_and(|q| q.past.is_some()) { for (s, (b, r)) in st.iter_mut().zip(blockers) { if r.scheme == Scheme::Zone && r.wide { s.guard = guard_of(*b, r.dir, defenders.iter().map(|d| d.0), sr.line_depth); } } }
+    st
+}
+/// 라인맨 b의 앞의 수비수 (N61): GUARD_SIDE와 depth 안에서 좌우로 가장 가까운 수비수. 같으면 앞의 번호.
+pub fn guard_of(b: Vec2, dir: f64, defenders: impl Iterator<Item = Vec2>, depth: f64) -> Option<usize> {
+    let (mut best, mut bd) = (None, f64::INFINITY);
+    for (j, d) in defenders.enumerate() { let o = (d.x - b.x) * dir; if o >= GUARD_SIDE[0] && o <= GUARD_SIDE[1] && d.y - b.y <= depth && o.abs() < bd { bd = o.abs(); best = Some(j); } }
+    best
+}
+fn assign_blocks(blockers: &[(Vec2, BlockRole)], defenders: &[(Vec2, DefClass)], sr: &SchemeRule, max_reach: f64, leave: Option<usize>) -> Vec<BlockState> {
     if sr.shared == Some(true) { return assign_shared(blockers, defenders, sr, max_reach, leave); }
     let mut st: Vec<BlockState> = blockers.iter().map(|b| BlockState::new(b.1, b.0, None)).collect();
     let mut taken = vec![false; defenders.len()];
@@ -718,8 +737,12 @@ pub fn step_scheme_blocker(b: &mut Mover, st: &mut BlockState, t: f64, defenders
                 Some(g) => (g.y + ((carrier.y - g.y) / js::or(hyp(carrier.x - g.x, carrier.y - g.y), 1e-9)) * rule.standoff, 0.0),
                 None => (st.home.y + sr.zone_climb * t, sr.zone_climb),
             };
-            let x = st.home.x + r.dir * reach.speed * (t - delay);
-            let vx = r.dir * reach.speed;
+            let (mut x, mut vx) = (st.home.x + r.dir * reach.speed * (t - delay), r.dir * reach.speed);
+            if let (Some(past), Some(j)) = (reach.past, st.guard) { // N61: 앞의 수비수보다 past 넘게 나가지 않는다
+                let (g, before) = (defenders[j].x, st.guard_x.replace(defenders[j].x));
+                let most = g + r.dir * past;
+                if (x - most) * r.dir > 0.0 { (x, vx) = (most, before.map_or(0.0, |q| (g - q) / dt)); } // 목표는 그 수비수와 함께 움직인다
+            }
             drive_scaled(b, v2(vx + rule.block_gain * (x - b.pos.x), vy + rule.block_gain * (y - b.pos.y)), b.lim.v_max, dt, reach.accel.unwrap_or(1.0));
             return;
         }

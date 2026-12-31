@@ -235,6 +235,19 @@ fn mirror(plays: &[LabPlay], wide: f64) {
             println!("| {name} | {}~{}초 | {} | {} | {} | {} | {} |", to_fixed(0.1 * (lo - 1) as f64, 1), to_fixed(0.1 * (hi - 1) as f64, 1), rows.len(), f2(my), f2(mx), four(&slope), four(&corr));
         }
     }
+    // 엔진의 읽는 시간(0.4초)에 드는 창에서, 모든 런의 원점을 지나는 기울기 하나 (늦음 0.1초). 경기 단위 95%
+    let mut by: BTreeMap<i64, (f64, f64)> = BTreeMap::new();
+    for p in plays.iter().filter(|p| group_of(p, wide) != SchemeGroup::Other && p.stop >= 10 && line_of(p).len() == 5) {
+        let l = line_of(p);
+        for q in p.def.iter().filter(|q| q.p[0].y - p.off[l[2]].p[0].y <= 3.0) {
+            let Some(&i) = l.iter().min_by(|a, b| js::cmp((p.off[**a].p[0].x - q.p[0].x).abs(), (p.off[**b].p[0].x - q.p[0].x).abs())) else { continue };
+            if (p.off[i].p[0].x - q.p[0].x).abs() > 1.5 { continue; }
+            for k in 3..8 { let (y, x) = (q.p[k].x - q.p[k - 1].x, p.off[i].p[k - 1].x - p.off[i].p[k - 2].x); let e = by.entry(p.s.g).or_default(); e.0 += x * y; e.1 += x * x; }
+        }
+    }
+    let games: Vec<i64> = by.keys().copied().collect();
+    let slope = |g: &[i64]| { let (a, b) = g.iter().filter_map(|g| by.get(g)).fold((0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1)); vec![a / b] };
+    println!("모든 런, 0.2~0.7초, 늦음 0.1초의 기울기: {} ({})", f3(slope(&games)[0]), ci(boot(&games, slope)[0], 1.0));
     // 1선 수비수 넷 안팎의 평균 속력이 1 yd/s를 넘는 때와 라인의 출발의 차
     let mut lag: Vec<f64> = vec![];
     for p in plays.iter().filter(|p| line_of(p).len() == 5) {

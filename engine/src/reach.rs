@@ -2,7 +2,7 @@
 //! 자는 N60의 것이다: 런마다 라인의 출발에 시간을 맞추고, 맞춘 1.0초의 흐름으로 넓은 존의 표시를 다시 단다.
 //! 사용법: reach --fit                       다섯 겹의 고르기, 자리의 오차, 1.0초의 이동 (맞추는 절반)
 //!         reach --full --reach=until,speed  22명 모두 엔진, 넓은 존의 런 (맞추는 절반)
-//!         reach --held --reach=until,speed  남긴 절반에서 자리의 오차, 1.0초의 이동, 22명 모두 (고른 하나만, 한 번)
+//!         reach --held --chosen --reach=until,speed  남긴 절반에서 자리의 오차, 1.0초의 이동, 22명 모두 (고른 하나만, 한 번)
 //!         reach --cells --reach=until,speed Outside Zone 27칸의 라인의 이동
 //!   실제 자료의 자리는 RUN_SAMPLES, RUN_LABELS. 플레이마다의 값은 내지 않는다.
 use crate::{aim_check::crossing_x, args, bundle::*, engine::*, gap::*, js, js::{Rng, to_fixed}, run::*, run_lab::*, sim::load_limits, stats::{mean, quantile}, types::*};

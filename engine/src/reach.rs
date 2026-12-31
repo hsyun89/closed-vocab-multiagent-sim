@@ -211,6 +211,47 @@ fn front(plays: &[LabPlay], wide: f64, cand: &SchemeRule) -> Res<()> {
     Ok(())
 }
 
+/// 진단 (N62 앞에서 봄): 1선 수비수의 좌우 속도가 바로 앞 라인맨(스냅 때 좌우로 가장 가까운, 1.5야드 안)의 좌우 속도를 따르는 정도. 실제만. 기울기, 상관, 원점을 지나는 기울기.
+fn mirror(plays: &[LabPlay], wide: f64) {
+    const LAG: usize = 3;
+    println!("| 런 | 때 | 짝 | 수비수의 좌우 속도 | 라인맨의 좌우 속도 | 기울기 (늦음 0, 0.1, 0.2, 0.3초) | 상관 |");
+    for (name, group) in [("넓은 존", SchemeGroup::ZoneWide), ("좁은 존", SchemeGroup::ZoneNarrow), ("갭", SchemeGroup::Gap)] {
+        for (lo, hi) in [(1usize, 3usize), (3, 5), (5, 7), (7, 10)] {
+            let mut rows: Vec<(f64, [f64; LAG + 1])> = vec![];
+            for p in plays.iter().filter(|p| group_of(p, wide) == group && p.stop >= 10 && line_of(p).len() == 5) {
+                let (d, l) = (label_dir(p), line_of(p));
+                for q in p.def.iter().filter(|q| q.p[0].y - p.off[l[2]].p[0].y <= 3.0) {
+                    let Some(&i) = l.iter().min_by(|a, b| js::cmp((p.off[**a].p[0].x - q.p[0].x).abs(), (p.off[**b].p[0].x - q.p[0].x).abs())) else { continue };
+                    if (p.off[i].p[0].x - q.p[0].x).abs() > 1.5 { continue; }
+                    let v = |a: &[Vec2], k: usize| if k == 0 { 0.0 } else { d * (a[k].x - a[k - 1].x) / 0.1 };
+                    for k in lo..hi { rows.push((v(&q.p, k), std::array::from_fn(|g| if k >= g { v(&p.off[i].p, k - g) } else { 0.0 }))); }
+                }
+            }
+            if rows.len() < 50 { continue; }
+            let slope = |g: usize| js::sum(rows.iter().map(|r| r.0 * r.1[g])) / js::max(js::sum(rows.iter().map(|r| r.1[g] * r.1[g])), 1e-9);
+            let (my, mx) = (mean(&rows.iter().map(|r| r.0).collect::<Vec<_>>()), mean(&rows.iter().map(|r| r.1[0]).collect::<Vec<_>>()));
+            let corr = |g: usize| { let m = mean(&rows.iter().map(|r| r.1[g]).collect::<Vec<_>>()); js::sum(rows.iter().map(|r| (r.0 - my) * (r.1[g] - m))) / (js::sum(rows.iter().map(|r| (r.0 - my).powi(2))) * js::sum(rows.iter().map(|r| (r.1[g] - m).powi(2)))).sqrt() };
+            let four = |f: &dyn Fn(usize) -> f64| (0..=LAG).map(|g| f2(f(g))).collect::<Vec<_>>().join(" / ");
+            println!("| {name} | {}~{}초 | {} | {} | {} | {} | {} |", to_fixed(0.1 * (lo - 1) as f64, 1), to_fixed(0.1 * (hi - 1) as f64, 1), rows.len(), f2(my), f2(mx), four(&slope), four(&corr));
+        }
+    }
+    // 1선 수비수 넷 안팎의 평균 속력이 1 yd/s를 넘는 때와 라인의 출발의 차
+    let mut lag: Vec<f64> = vec![];
+    for p in plays.iter().filter(|p| line_of(p).len() == 5) {
+        let Some(on) = onset_of(p) else { continue };
+        let c = p.off[line_of(p)[2]].p[0];
+        let ds: Vec<&LabDefender> = p.def.iter().filter(|q| q.p[0].y - c.y <= 3.0 && (q.p[0].x - c.x).abs() <= 6.0).collect();
+        if ds.len() < 3 { continue; }
+        let mut prev = 0.0;
+        for k in 1..=15.min(ds[0].p.len() - 1) {
+            let v = mean(&ds.iter().map(|q| dist(q.p[k], q.p[k - 1]) / 0.1).collect::<Vec<_>>());
+            if v >= 1.0 { lag.push(0.1 * (k as f64 - 0.5) - (0.1 * (v - 1.0)) / js::max(v - prev, 1e-6) - on); break; }
+            prev = v;
+        }
+    }
+    println!("수비 라인의 출발 − 공격 라인의 출발 (런 {}): {}", lag.len(), [0.1, 0.25, 0.5, 0.75, 0.9].iter().map(|&x| f2(quantile(&lag, x))).collect::<Vec<_>>().join(" / "));
+}
+
 /// 한 런의 야드, 0야드 이하의 비율, 넘는 자리들.
 #[derive(Clone)]
 struct Out { gain: f64, loss: f64, cross: Vec<f64> }
@@ -289,6 +330,7 @@ pub fn main(argv: &[String]) -> Res<()> {
         let (all, _) = aligned(load_run_plays(Split::Game)?);
         let half: Vec<LabPlay> = all.into_iter().filter(|p| !p.held_out && p.lab.scheme.is_some()).collect();
         let wide = wide_zone_flow(half.iter());
+        if has("--mirror") { mirror(&half, wide); return Ok(()); }
         return front(&half, wide, &cand);
     }
     let held = has("--held");

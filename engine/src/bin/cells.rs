@@ -17,7 +17,7 @@ fn run(argv: &[String]) -> Res<()> {
         let [first_level, second_level, box_pad, ..] = v[..] else { return Err(format!("--shared-constants는 수 셋: {s}")) };
         set_shared(Shared { first_level, second_level, box_pad, ..shared() });
     }
-    let (rule_over, scheme_over, spread, snap) = (rule_overrides(argv)?, scheme_overrides(argv), spread_arg(argv)?, snap_arg(argv)?);
+    let (rule_over, scheme_over, spread, snap) = (rule_overrides(argv)?, scheme_overrides(argv)?, spread_arg(argv)?, snap_arg(argv)?);
     let mut run_rule = load_rule(given(argv, "rule"), argv)?;
     if flag("--engage-assigned") { run_rule.engage_assigned_only = Some(true); }
     let scheme_rule = SchemeRule { shared: Some(flag("--shared")), ..load_scheme(given(argv, "scheme"))?.0 };

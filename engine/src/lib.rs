@@ -23,6 +23,7 @@ pub mod passengine;
 pub mod passplay;
 pub mod protection;
 pub mod qb;
+pub mod reach;
 pub mod redraw;
 pub mod route;
 pub mod run;

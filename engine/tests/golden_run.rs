@@ -114,7 +114,7 @@ fn answer(a: &Value) -> Value {
             if let Some(w) = o.pointer_mut("/lane/w") { *w = LANE_TERMS.iter().zip(list(w)).map(|(k, x)| (k.to_string(), x.clone())).collect::<Map<_, _>>().into(); }
             o
         }
-        "scheme_args" => scheme_overrides(&argv(a)),
+        "scheme_args" => scheme_overrides(&argv(a)).map_or_else(|e| json!({ "error": e }), |v| v),
         "spread_arg" => res(spread_arg(&argv(a)).map(|k| json!(k))),
         "pick_lane" => {
             let (body, p) = (|v: &Value| (get::<Vec2>(&v["pos"]), get::<Vec2>(&v["vel"])), &a["p"]);

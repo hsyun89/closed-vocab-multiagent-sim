@@ -188,7 +188,11 @@ pub fn scheme_overrides(argv: &[String]) -> Res<Value> {
         let v = a.split_once('=').map_or(vec![], |x| numbers(x.1));
         if a.contains('=') && v.is_empty() || v.len() > 2 || v.iter().any(|x| !(*x >= 0.0)) { return Err(format!("--wr-climb은 0 이상의 수 하나나 둘: {a}")); }
         out["wrClimb"] = json!([v.first().copied().unwrap_or(WR_CLIMB[0]), v.get(1).copied().unwrap_or(WR_CLIMB[1])]);
+        out["wrOne"] = json!(null);
     }
+    // N78: --wr-release는 놓은 한 사람만 (박스의 양 끝도 봄), --no-wr-release는 끔
+    if args::has(argv, "--wr-release") { (out["wrClimb"], out["wrOne"]) = (json!(WR_CLIMB), json!(true)); }
+    if args::has(argv, "--no-wr-release") { (out["wrClimb"], out["wrOne"]) = (json!(null), json!(null)); }
     Ok(out)
 }
 /// W2의 기본값: 박스의 사람이 자기보다 이만큼(야드) 넘게 안쪽에 섰을 때만 놓고, 이 속도(yd/s)로 올라간다. 속도는 실제 런의 맞추는 절반에서 잰 값 (N65).
@@ -519,10 +523,12 @@ pub struct SchemeRule {
     #[serde(default, skip_serializing_if = "Option::is_none")] pub reach: Option<Reach>,
     /// W2 (N65, N69): 떨어져 선 리시버가 맡은 사람이 박스에 섰으면 놓고 올라간다 (WR_CLIMB). 없으면 끔
     #[serde(default, skip_serializing_if = "Option::is_none")] pub wr_climb: Option<[f64; 2]>,
+    /// N78: wr_climb과 함께, 놓은 그 한 사람만 다시 막지 않고, 박스는 라인의 양 끝에서 잰다 (BOX_BACK의 무게가 0.5 이상)
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub wr_one: Option<bool>,
 }
 pub const DEFAULT_SCHEME_RULE: SchemeRule = SchemeRule {
     zone_flow: ZoneFlow { narrow: 2.0, wide: 4.0 }, zone_step: 0.0, zone_track: 0.3, zone_climb: 1.5, zone_back: 0.0, zone_front: 2.0, line_depth: 3.0,
-    down_win: 0.5, pull_depth: 0.25, pull_past: 5.0, pull_speed: 0.5, pull_meet: 2.5, hinge_flow: 0.5, kick: None, kick_help: None, pull2_past: None, shared: None, zone_track_wide: None, reach: None, wr_climb: None,
+    down_win: 0.5, pull_depth: 0.25, pull_past: 5.0, pull_speed: 0.5, pull_meet: 2.5, hinge_flow: 0.5, kick: None, kick_help: None, pull2_past: None, shared: None, zone_track_wide: None, reach: None, wr_climb: None, wr_one: None,
 };
 impl Default for SchemeRule { fn default() -> Self { DEFAULT_SCHEME_RULE } }
 /// 두 번째 풀러와 리드의 상수 (N14b. 손으로 정한 값).
@@ -543,19 +549,21 @@ pub fn claimed_by(plan: &[BlockState], i: usize, q: usize) -> bool { plan.iter()
 /// 블로커마다 맡을 수비수를 정한다. 스킴이 있는 라인맨이 먼저 규칙대로 고르고, 나머지(man)는 남은 수비수 중 가까운 짝부터 맺는다. max_reach는 보통 12. leave: 아무도 맡지 않을 수비수.
 pub fn assign_scheme_blocks(blockers: &[(Vec2, BlockRole)], defenders: &[(Vec2, DefClass)], sr: &SchemeRule, max_reach: f64, leave: Option<usize>) -> Vec<BlockState> {
     let mut st = assign_blocks(blockers, defenders, sr, max_reach, leave);
-    if let Some(w) = sr.wr_climb { release_box(&mut st, defenders, w); }
+    if let Some(w) = sr.wr_climb { release_box(&mut st, defenders, w, sr.wr_one == Some(true)); }
     if sr.reach.is_some_and(|q| q.past.is_some()) { for (s, (b, r)) in st.iter_mut().zip(blockers) { if r.scheme == Scheme::Zone && r.wide { s.guard = guard_of(*b, r.dir, defenders.iter().map(|d| d.0), sr.line_depth); } } }
     st
 }
 /// W2: 떨어져 선 리시버(맨 블록, 수비 라인을 맡지 않음, 라인의 무리 밖)가 맡은 사람이 width보다 안쪽의 박스에 섰으면 놓는다. 다른 사람의 배정은 그대로.
-fn release_box(st: &mut [BlockState], defenders: &[(Vec2, DefClass)], [width, speed]: [f64; 2]) {
+/// one(N78): 놓은 그 한 사람만 다시 막지 않는다. 박스는 라인의 양 끝에서 4야드, 깊이 7야드 안 (라인의 반대쪽 너머는 박스가 아니다).
+fn release_box(st: &mut [BlockState], defenders: &[(Vec2, DefClass)], [width, speed]: [f64; 2], one: bool) {
     let Some([lo, hi]) = line_span(&st.iter().map(|s| s.home).collect::<Vec<_>>()) else { return };
     for s in st.iter_mut().filter(|s| s.role.no_front && s.role.scheme == Scheme::Man && s.role.kind.is_none() && (s.home.x < lo || s.home.x > hi)) {
         let (inside, edge) = if s.home.x < lo { (1.0, lo) } else { (-1.0, hi) };
         let Some(j) = s.target else { continue };
-        if !in_box(defenders[j].0, inside, edge) || (defenders[j].0.x - s.home.x) * inside <= width { continue; }
+        let boxed = |d: Vec2| if one { box_weight(d, Some([lo, hi]), &BOX_BACK) >= 0.5 } else { in_box(d, inside, edge) };
+        if !boxed(defenders[j].0) || (defenders[j].0.x - s.home.x) * inside <= width { continue; }
         (s.target, s.climb) = (None, Some(speed));
-        s.boxed = defenders.iter().enumerate().filter(|(_, d)| in_box(d.0, inside, edge)).fold(0, |b, (q, _)| b | 1 << q);
+        s.boxed = if one { 1 << j } else { defenders.iter().enumerate().filter(|(_, d)| boxed(d.0)).fold(0, |b, (q, _)| b | 1 << q) };
     }
 }
 /// 라인맨 b의 앞의 수비수 (N61): GUARD_SIDE와 depth 안에서 좌우로 가장 가까운 수비수. 같으면 앞의 번호.

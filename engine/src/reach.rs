@@ -5,7 +5,7 @@
 //!         reach --held --reach=until,speed  남긴 절반에서 자리의 오차, 1.0초의 이동, 22명 모두 (고른 하나만, 한 번)
 //!         reach --cells --reach=until,speed Outside Zone 27칸의 라인의 이동
 //!   실제 자료의 자리는 RUN_SAMPLES, RUN_LABELS. 플레이마다의 값은 내지 않는다.
-use crate::{aim_check::crossing_x, args, bundle::*, engine::*, gap::*, js, js::{Rng, to_fixed}, run::*, run_lab::*, sim::load_limits, stats::mean, types::*};
+use crate::{aim_check::crossing_x, args, bundle::*, engine::*, gap::*, js, js::{Rng, to_fixed}, run::*, run_lab::*, sim::load_limits, stats::{mean, quantile}, types::*};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
@@ -133,6 +133,47 @@ fn fit(lab: &Lab) {
     compare(lab, "고른 값", &now, if d[1] < 0.0 { &fa } else { &fr });
 }
 
+/// 진단 (N61 앞에서 봄): 라인맨을 스냅 때 앞이나 플레이 쪽에 붙어 선 1선 수비수까지의 좌우 거리로 나누어, 옆으로 간 거리와 1.0초에 그 수비수를 얼마나 지나쳤는지. 평균과 분위만 낸다.
+fn look(lab: &Lab, cand: &SchemeRule) {
+    // (거리의 묶음, 자리) → (실제, 지금, 후보)의 (0.5초의 이동, 1.0초의 이동, 1.0초에 수비수보다 플레이 쪽으로 나간 거리)
+    const BINS: [(&str, f64, f64); 6] = [("백사이드 -1.0~-0.3", -1.0, -0.3), ("정면 -0.3~0.3", -0.3, 0.3), ("플레이 쪽 0.3~1.0", 0.3, 1.0), ("플레이 쪽 1.0~1.7", 1.0, 1.7), ("플레이 쪽 1.7~2.5", 1.7, 2.5), ("없음", 2.5, f64::INFINITY)];
+    let sims: Vec<[Vec<Vec<Vec2>>; 2]> = lab.oz.par_iter().map(|p| { let r = roles_of(p, true, lab.wide, None); [sim_blockers(p, &DEFAULT_RUN_RULE, &DEFAULT_SCHEME_RULE, &r), sim_blockers(p, &DEFAULT_RUN_RULE, cand, &r)] }).collect();
+    // 앞이나 플레이 쪽 1야드 안(-0.3~1.0)에 1선 수비수가 있는 라인맨: 1.0초에 그 수비수보다 플레이 쪽으로 나간 거리의 분위. 라인에 선 타이트엔드의 이동도 함께
+    let (mut past, mut te) = (vec![], [vec![], vec![]]);
+    for p in lab.oz.iter().filter(|p| p.stop >= 10) {
+        let (d, l) = (label_dir(p), line_of(p));
+        for &i in &l { let b = &p.off[i].p; if let Some((_, q)) = p.def.iter().filter(|q| q.p[0].y - b[0].y <= 3.0).map(|q| (d * (q.p[0].x - b[0].x), q)).filter(|(o, _)| (-0.3..1.0).contains(o)).reduce(|a, b| if b.0.abs() < a.0.abs() { b } else { a }) { past.push(d * (b[10].x - q.p[10].x)); } }
+        let ends = [p.off[l[0]].p[0].x, p.off[l[4]].p[0].x];
+        for o in p.off.iter().filter(|o| o.pos == "TE" && o.p[0].y > -1.5) { let out = js::max(ends[0] - o.p[0].x, o.p[0].x - ends[1]); if out > 0.0 && out < 2.5 { te[(d * (o.p[0].x - p.off[l[2]].p[0].x) > 0.0) as usize].push(d * (o.p[10].x - o.p[0].x)); } }
+    }
+    println!("1.0초에 앞의 수비수를 지나친 거리(실제, 라인맨 {}): {}", past.len(), [0.1, 0.25, 0.5, 0.75, 0.9].iter().map(|&q| f2(quantile(&past, q))).collect::<Vec<_>>().join(" / "));
+    println!("라인에 붙어 선 타이트엔드의 1.0초의 이동(실제): 백사이드 {} ({}명), 플레이 쪽 {} ({}명)", f2(mean(&te[0])), te[0].len(), f2(mean(&te[1])), te[1].len());
+    println!("| 묶음 | 라인맨 | 0.5초의 이동 실제 / 지금 / 후보 | 1.0초의 이동 | 1.0초에 수비수를 지나친 거리의 중앙값 | 0.5야드 넘게 지나친 비율 |");
+    for slots in [&[0u8, 1, 2, 3, 4][..], &[4][..], &[3][..], &[2][..], &[0, 1][..]] {
+        println!("자리 {slots:?} (0 백사이드 태클 … 4 플레이사이드 태클)");
+        for (name, lo, hi) in BINS {
+            let mut rows: Vec<[[f64; 3]; 3]> = vec![];
+            for (p, sim) in lab.oz.iter().zip(&sims) {
+                if p.stop < 10 { continue; }
+                let d = label_dir(p);
+                for (k, i) in line_of(p).into_iter().enumerate() {
+                    if !slots.contains(&(if d > 0.0 { k } else { 4 - k } as u8)) { continue; }
+                    let b = p.off[i].p[0];
+                    let near = p.def.iter().filter(|q| q.p[0].y - b.y <= 3.0).map(|q| (d * (q.p[0].x - b.x), q)).filter(|(o, _)| *o >= -1.0).reduce(|a, b| if b.0.abs() < a.0.abs() { b } else { a });
+                    let o = near.map_or(f64::INFINITY, |n| n.0);
+                    if !(o >= lo && (o < hi || hi.is_infinite())) { continue; }
+                    let f = |path: &[Vec2]| { let past = near.filter(|_| o < 2.5).map_or(f64::NAN, |(_, q)| d * (path[10].x - q.p[10].x)); [d * (path[5].x - path[0].x), d * (path[10].x - path[0].x), past] };
+                    rows.push([f(&p.off[i].p), f(&sim[0][i]), f(&sim[1][i])]);
+                }
+            }
+            if rows.is_empty() { continue; }
+            let col = |w: usize, m: usize| rows.iter().map(|r| r[w][m]).collect::<Vec<_>>();
+            let three = |f: &dyn Fn(usize) -> String| (0..3).map(f).collect::<Vec<_>>().join(" / ");
+            println!("| {name} | {} | {} | {} | {} | {} |", rows.len(), three(&|w| f2(mean(&col(w, 0)))), three(&|w| f2(mean(&col(w, 1)))), three(&|w| f2(quantile(&col(w, 2), 0.5))), three(&|w| format!("{}%", to_fixed(100.0 * col(w, 2).iter().filter(|x| **x > 0.5).count() as f64 / rows.len() as f64, 0))));
+        }
+    }
+}
+
 /// 한 런의 야드, 0야드 이하의 비율, 넘는 자리들.
 #[derive(Clone)]
 struct Out { gain: f64, loss: f64, cross: Vec<f64> }
@@ -212,6 +253,7 @@ pub fn main(argv: &[String]) -> Res<()> {
     if !has("--fit") { given()?; }
     let lab = Lab::load(held)?;
     if has("--fit") { fit(&lab); return Ok(()); }
+    if has("--look") && !held { look(&lab, &cand); return Ok(()); }
     compare(&lab, if held { "남긴 절반" } else { "맞추는 절반" }, &lab.rows(&DEFAULT_SCHEME_RULE), &lab.rows(&cand));
     full(&lab, &cand)
 }

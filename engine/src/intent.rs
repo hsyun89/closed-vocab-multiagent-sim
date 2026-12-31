@@ -24,12 +24,14 @@ pub struct IntentOptions {
     pub old_back: bool,
     /// --r10-one: R10을 2026-12-30까지의 방식(그린 그대로의 그림 한 장 × 시드 1,000)으로 판정한다
     pub r10_one: bool,
+    /// --p11-throw: P11의 거리를 공이 닿을 때가 아니라 던지는 순간에 잰다 (N80)
+    pub p11_throw: bool,
     /// N63: 패스 시험의 공격과 수비를 모두 ±0.1야드 다시 그린 그림의 번호 (없으면 그린 그대로). 뒤집은 작전을 견주는 시험에는 쓰지 않는다
     pub drawing: Option<u32>,
     /// N63: 패스 시험의 공을 필드 가운데에서 오른쪽으로 옮기는 거리(야드)
     pub ball_dx: f64,
 }
-impl Default for IntentOptions { fn default() -> Self { IntentOptions { seed_base: 7919.0, old_back: false, r10_one: false, drawing: None, ball_dx: 0.0 } } }
+impl Default for IntentOptions { fn default() -> Self { IntentOptions { seed_base: 7919.0, old_back: false, r10_one: false, p11_throw: false, drawing: None, ball_dx: 0.0 } } }
 /// drawing과 ball_dx를 읽을 수 있는 시험 (타깃의 몫만 보는 것).
 pub const DRAWN_TESTS: [&str; 6] = ["P1", "P2", "P3", "P4", "P5", "P6"];
 
@@ -329,10 +331,10 @@ static INTENT: [IntentTest; 27] = [
     } },
     IntentTest { id: "P11", title: "코너백이 붙으면 Hitch가 덜 열린다", run: |b| {
         let press = edit(&b.c1, |p| for s in ["LC", "RC"] { align(p, s).dy = 1.5; });
-        let sep = |rs: &[PassPlayResult]| mean(&thrown(rs).filter(|(_, p)| OUTSIDE.contains(&p.target.as_str())).map(|(_, p)| p.separation_at_arrival).collect::<Vec<_>>());
+        let sep = |rs: &[PassPlayResult]| mean(&thrown(rs).filter(|(_, p)| OUTSIDE.contains(&p.target.as_str())).map(|(_, p)| if b.opt.p11_throw { p.separation_at_throw } else { p.separation_at_arrival }).collect::<Vec<_>>());
         let (p, q) = (b.passes(&b.smash, &b.c1)?, b.passes(&b.smash, &press)?);
         let (ds, dh) = (sep(&p) - sep(&q), target_share(&p, &OUTSIDE) - target_share(&q, &OUTSIDE));
-        verdict(ds >= 0.5 || dh >= 0.2, format!("Hitch의 도착 때 거리가 {} 줄고, Hitch 비율이 {}%p 줄어듦", if ds.is_nan() { "(던진 Hitch 없음)".into() } else { yd(ds) }, to_fixed(100.0 * dh, 0)))
+        verdict(ds >= 0.5 || dh >= 0.2, format!("Hitch의 {} 때 거리가 {} 줄고, Hitch 비율이 {}%p 줄어듦", if b.opt.p11_throw { "던질" } else { "도착" }, if ds.is_nan() { "(던진 Hitch 없음)".into() } else { yd(ds) }, to_fixed(100.0 * dh, 0)))
     } },
     IntentTest { id: "Y1", title: "Slant는 Hitch보다 잡은 뒤 더 나간다", run: |b| {
         let yac = |play, def| Ok::<_, String>(caught(&b.passes(play, def)?, &OUTSIDE).map(|r| r.after_catch.as_ref().map(|a| a.run.yards)).collect::<Option<Vec<_>>>().filter(|v| !v.is_empty()));

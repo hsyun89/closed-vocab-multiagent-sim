@@ -2,7 +2,7 @@
 //!   --md: 문서에 붙일 표. --only: 이 글자로 시작하는 번호나 그 번호만. --write: params/intent_tests.json을 쓴다 (지금의 엔진으로 모두 돌릴 때만). --out: 같은 내용을 다른 파일에 쓴다.
 //!   --seed-base=100000: 같은 시험을 다른 시드 묶음으로 (기본 7919).
 //!   --drawings=60: 공격과 수비를 ±0.1야드 다시 그린 그림마다 시험을 돌려 통과한 그림의 수. --ball-dx=3.08: 공을 가운데에서 옮김. 둘은 P1~P6에만 (N63).
-//!   --pass=이름(passengine.rs), --pass-n39, --qb=…(qb.rs), --no-drop-kinds, --no-rollout, --shared, --kick…, --handoff=n21, --no-aim, --handoff-spread=…, --snap-spread=…, --gun-back=play_side, --r10-one과 run.rs의 rule_overrides가 읽는 것 모두.
+//!   --pass=이름(passengine.rs), --pass-n39, --qb=…(qb.rs), --no-drop-kinds, --no-rollout, --shared, --kick…, --handoff=n21, --no-aim, --handoff-spread=…, --snap-spread=…, --gun-back=play_side, --r10-one, --p11-throw(P11을 던지는 순간의 거리로. N80)와 run.rs의 rule_overrides가 읽는 것 모두.
 use football_engine::{args::*, dropkinds::drop_arg, engine::*, handoff::spread_arg, intent::*, js, passengine::{engine_of, n39_pass}, passplay::PassRules, qb::qb_arg, run::*, runplay::snap_arg, sim::root, types::Res};
 
 /// 명령줄이 고른 엔진. 지금의 엔진 그대로면 None.
@@ -29,11 +29,11 @@ fn run(argv: &[String]) -> Res<()> {
     let only: Option<Vec<&str>> = arg(argv, "only").map(|s| s.split(',').collect());
     let number = |n: &str| arg(argv, n).map(|s| s.parse::<f64>().map_err(|_| format!("--{n}는 수: {s}"))).transpose();
     let seed_base = number("seed-base")?; // 잡음을 볼 때
-    let opt = IntentOptions { old_back: has(argv, "--gun-back=play_side"), r10_one: has(argv, "--r10-one"), seed_base: seed_base.unwrap_or(IntentOptions::default().seed_base), ball_dx: number("ball-dx")?.unwrap_or(0.0), drawing: None };
+    let opt = IntentOptions { old_back: has(argv, "--gun-back=play_side"), r10_one: has(argv, "--r10-one"), p11_throw: has(argv, "--p11-throw"), seed_base: seed_base.unwrap_or(IntentOptions::default().seed_base), ball_dx: number("ball-dx")?.unwrap_or(0.0), drawing: None };
     let drawings = number("drawings")?;
     if (drawings.is_some() || opt.ball_dx != 0.0) && !only.as_ref().is_some_and(|o| o.iter().all(|x| DRAWN_TESTS.contains(x))) { return Err(format!("--drawings와 --ball-dx는 --only={} 가운데서만", DRAWN_TESTS.join(","))); }
     let (engine, write, md) = (engine_from(argv)?, has(argv, "--write"), has(argv, "--md"));
-    if write && (engine.is_some() || only.is_some() || opt.old_back || opt.r10_one || seed_base.is_some() || drawings.is_some() || opt.ball_dx != 0.0) { return Err("--write는 다른 선택 없이 지금의 엔진으로 모두 돌릴 때만 쓴다".into()); }
+    if write && (engine.is_some() || only.is_some() || opt.old_back || opt.r10_one || opt.p11_throw || seed_base.is_some() || drawings.is_some() || opt.ball_dx != 0.0) { return Err("--write는 다른 선택 없이 지금의 엔진으로 모두 돌릴 때만 쓴다".into()); }
     if let Some(n) = drawings {
         let (engine, only) = (engine.unwrap_or_default(), only.unwrap());
         let all: Vec<Vec<TestResult>> = (0..n as u32).map(|d| Ok(run_all_tests(&engine, IntentOptions { drawing: Some(d), ..opt }, |id| only.contains(&id))?.intent)).collect::<Res<_>>()?;

@@ -1,0 +1,18 @@
+[package]
+name = "mathwasm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Rust 엔진과 같은 수학 함수를 Node에서도 쓰게 하는 WebAssembly (두 엔진을 비트까지 견줄 때만 쓴다)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+libm = "0.2"
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+strip = true

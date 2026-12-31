@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 sim/out/
 node_modules/
+
+engine/target/
+engine/mathwasm/target/

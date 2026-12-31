@@ -18,6 +18,7 @@ export interface RunRule {
   readDelay: Record<DefClass, number>;     // 스냅 뒤 움직이기 시작할 때까지(초)
   leadGain: Record<DefClass, number>;      // 볼캐리어의 속도를 얼마나 앞질러 겨냥하는가 (0이면 지금 위치, 1이면 만날 지점)
   pursuitSpeed: Record<DefClass, number>;  // 추격 속도의 상한 (최고 속도에 곱하는 값)
+  boxBack?: BoxBack;     // N55: 스냅 때 박스에 선 세컨더리(back)의 읽기와 추격을 선 자리의 무게만큼 라인배커 쪽으로 옮긴다. 없으면 끔 (종류는 포지션으로만)
   chaseSpeed: number;    // 볼캐리어가 스크리미지 라인을 넘은 뒤의 추격 속도 (최고 속도에 곱하는 값)
   contact: number;       // 블로커가 이 거리 안에서 앞을 막고 있으면 붙은 것으로 본다(야드)
   engagedSpeed: number;  // 붙어 있는 수비수의 속도 상한(yd/s)
@@ -59,6 +60,17 @@ export interface RunRule {
   tackleRate: number;    // 접촉 중인 수비수 한 명이 1초마다 볼캐리어를 쓰러뜨릴 확률 비율(1/초)
 }
 
+/** N55: 박스의 무게. 좌우는 라인의 끝에서 바깥으로 side[0]야드까지 1, side[1]에서 0. 깊이는 depth[0]까지 1, depth[1]에서 0. 둘의 곱. side가 없으면 깊이만 본다 (후보 D). read, speed를 주면 라인배커의 값 대신 쓴다 (후보 Q). */
+export interface BoxBack { side?: [number, number]; depth: [number, number]; read?: number; speed?: number }
+export const BOX_BACK: BoxBack = { side: [3, 5], depth: [6, 8] }, BOX_BACK_DEPTH: BoxBack = { depth: [6, 10] };
+/** 명령줄에서: --box-back (후보 P), --box-back=읽기,추격 (후보 Q), --box-back=depth (후보 D), --no-box-back (끔). */
+export function boxBackArg(argv: string[] = process.argv): { boxBack?: BoxBack } {
+  if (argv.includes("--no-box-back")) return { boxBack: undefined };
+  const a = argv.find((x) => x === "--box-back" || x.startsWith("--box-back=")); if (!a) return {};
+  const v = a.slice("--box-back=".length); if (!v) return { boxBack: BOX_BACK }; if (v === "depth") return { boxBack: BOX_BACK_DEPTH };
+  const [read, speed] = v.split(",").map(Number); if (!(read >= 0) || !(speed > 0)) throw new Error(`--box-back은 값 없이, depth, 또는 읽기(초),추격: ${v}`);
+  return { boxBack: { ...BOX_BACK, read, speed } };
+}
 export type ContactKind = "any" | "mine" | "brush" | "pick";
 /** 경합의 일곱 값. 최종 결과에 함께 맞춘다 (run_fit.ts의 full 단계, contact_fit.ts). --seven=값,값,…은 이 차례다. */
 export const SEVEN = ["chaseSpeed", "shedRate", "tackleRate", "contactDrag", "carrierSpeed", "tackleRadius", "engagedSpeed"] as const;
@@ -84,7 +96,7 @@ export function ruleOverrides(argv: string[] = process.argv): Partial<RunRule> {
     pullGain: num("pull-gain"), pullMeet: num("pull-meet"), // N52
     edgeStandoffQ: arg("edge-standoff-q")?.split(",").map(Number) };
   // --no-edge: 기본값의 끝의 규칙(N29)을 끈다. N28까지의 숫자를 다시 내려면 다른 인자와 함께 붙인다 (예: N24의 C는 --no-edge --edge-contain=2.94)
-  return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
+  return { ...(argv.includes("--no-edge") ? NO_EDGE : {}), ...boxBackArg(argv), ...(seven ? Object.fromEntries(SEVEN.map((k, i) => [k, seven[i]])) : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) } as Partial<RunRule>;
 }
 /** 명령줄로 바꾸는 스킴의 규칙 (N35). --kick: 끝의 수비수를 풀러에게 비워 둔다 (K). --kick=help: K2, --kick=k3: K3 */
 export const schemeOverrides = (argv: string[] = process.argv): Partial<SchemeRule> => (argv.includes("--kick=k3") ? { kick: -1, kickHelp: "idle", pull2Past: true } : argv.includes("--kick=help") ? { kick: 0.5, kickHelp: "inside" } : argv.includes("--kick") ? { kick: 0.5 } : {});
@@ -99,7 +111,7 @@ export const DEFAULT_RUN_RULE: RunRule = {
 export const NO_EDGE: Partial<RunRule> = { edgeStandoff: undefined, edgeOne: undefined, edgeGo: undefined };
 
 export interface Mover { pos: Vec; vel: Vec; lim: MotionLimits }
-export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; brushed?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number; lbDepth?: number; reach?: number;
+export interface RunDefender extends Mover { cls: DefClass; engaged?: boolean; brushed?: boolean; engagedTime?: number; shedAfter?: number; free?: boolean; snapY?: number; edge?: boolean; standoff?: number; lbDepth?: number; reach?: number; box?: number; // box: N55의 무게 (0~1). 스냅 때 markBox가 정한다
   why?: SlowBy } // why: 진단용 (N28). 마지막 걸음에서 속도가 무엇에 걸렸는가. 엔진은 읽지 않는다
 /** N28: 수비수의 속도를 정한 것. read 읽는 중, engaged 블로커와 붙음, hold 버팀(N24 D, N27 K1), accel 목표 속도에 못 미침, lead와 near 목표 속도가 4 × 남은 거리에 걸림(볼캐리어까지의 거리로는 상한에 닿으면 lead), cap 상한. */
 export type SlowBy = "read" | "engaged" | "hold" | "accel" | "lead" | "near" | "cap";
@@ -115,13 +127,29 @@ export const EDGE_LINE = { onLine: -2.5, gap: 2.5, inside: 1, outside: 4.5 };
 /** N26 후보 S: 분위 열한 개(0, 10, …, 100%)를 선형으로 이은 분포에서 u(0~1)에 맞는 값. */
 export const quantileDraw = (q: number[], u: number): number => { const f = Math.min(Math.max(u, 0), 1) * (q.length - 1), i = Math.min(Math.floor(f), q.length - 2); return q[i] + (q[i + 1] - q[i]) * (f - i); };
 export function lineEdges(blockers: Vec[], defenders: Vec[]): { left: number; right: number } {
+  const line = lineSpan(blockers); if (!line) return { left: -1, right: -1 };
+  const pick = (end: number, sg: number) => { let best = -1, bx = -Infinity; defenders.forEach((d, j) => { const u = sg * (d.x - end); if (d.y <= EDGE_SNAP_DEPTH && u >= -EDGE_LINE.inside && u <= EDGE_LINE.outside && u > bx) { bx = u; best = j; } }); return best; };
+  return { left: pick(line[0], -1), right: pick(line[1], 1) };
+}
+/** 라인의 무리의 좌우 끝 (lineEdges의 정의 그대로). 라인에 아무도 없으면 undefined. */
+export function lineSpan(blockers: Vec[]): [number, number] | undefined {
   const xs = blockers.filter((b) => b.y >= EDGE_LINE.onLine).map((b) => b.x).sort((a, b) => a - b);
-  if (!xs.length) return { left: -1, right: -1 };
+  if (!xs.length) return undefined;
   const runs: number[][] = [[xs[0]]];
   for (let i = 1; i < xs.length; i++) { if (xs[i] - xs[i - 1] > EDGE_LINE.gap) runs.push([]); runs[runs.length - 1].push(xs[i]); }
   const mid = (xs[0] + xs[xs.length - 1]) / 2, line = runs.reduce((a, b) => (b.length > a.length || (b.length === a.length && Math.abs((b[0] + b[b.length - 1]) / 2 - mid) < Math.abs((a[0] + a[a.length - 1]) / 2 - mid)) ? b : a));
-  const pick = (end: number, sg: number) => { let best = -1, bx = -Infinity; defenders.forEach((d, j) => { const u = sg * (d.x - end); if (d.y <= EDGE_SNAP_DEPTH && u >= -EDGE_LINE.inside && u <= EDGE_LINE.outside && u > bx) { bx = u; best = j; } }); return best; };
-  return { left: pick(line[0], -1), right: pick(line[line.length - 1], 1) };
+  return [line[0], line[line.length - 1]];
+}
+/** N55: 스냅의 자리에서 박스에 선 정도(0~1). span은 라인의 양 끝. 나머지 인자는 규칙. */
+export function boxWeight(d: Vec, span: [number, number] | undefined, b: BoxBack): number {
+  const fade = (u: number, [one, zero]: [number, number]) => Math.min(1, Math.max(0, (zero - u) / (zero - one)));
+  if (!b.side) return fade(d.y, b.depth);
+  return span ? fade(d.y, b.depth) * fade(Math.max(span[0] - d.x, d.x - span[1]), b.side) : 0;
+}
+/** 세컨더리마다 box를 적는다. 규칙이 꺼져 있거나 무게가 0이면 적지 않는다 (그때는 예전과 비트까지 같다). */
+export function markBox(ds: { pos: Vec; cls: DefClass; box?: number }[], blockers: Vec[], rule: RunRule): void {
+  if (!rule.boxBack) return;
+  const span = lineSpan(blockers); for (const d of ds) if (d.cls === "back") { const w = boxWeight(d.pos, span, rule.boxBack); if (w > 0) d.box = w; }
 }
 const dist = (a: Vec, b: Vec) => hyp(a.x - b.x, a.y - b.y);
 const TURNS = Array.from({ length: 13 }, (_, i) => ((i - 6) * 10 * Math.PI) / 180); // 지금 달리는 방향 기준 -60도 ~ +60도
@@ -189,8 +217,9 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
     d.engagedTime = (d.engagedTime ?? 0) + dt * shedPace;
     if (d.shedAfter !== undefined && d.engagedTime >= d.shedAfter) { d.free = true; d.engaged = false; }
   }
-  if (t < rule.readDelay[d.cls]) { const n = stepTowardVelocity(d.pos, d.vel, { x: 0, y: 0 }, d.lim, 1, dt); d.pos = n.pos; d.vel = n.vel; d.why = "read"; return; }
-  const gap = dist(d.pos, carrier.pos), T = Math.min(1.5, gap / d.lim.vMax) * rule.leadGain[d.cls];
+  const w = d.box, lbs = rule.boxBack, by = (r: Record<DefClass, number>, own?: number) => (w === undefined ? r[d.cls] : r[d.cls] + w * ((own ?? r.lb) - r[d.cls])), pursuit = by(rule.pursuitSpeed, lbs?.speed); // N55
+  if (t < by(rule.readDelay, lbs?.read)) { const n = stepTowardVelocity(d.pos, d.vel, { x: 0, y: 0 }, d.lim, 1, dt); d.pos = n.pos; d.vel = n.vel; d.why = "read"; return; }
+  const gap = dist(d.pos, carrier.pos), T = Math.min(1.5, gap / d.lim.vMax) * by(rule.leadGain);
   const aim = { x: carrier.pos.x + carrier.vel.x * T, y: carrier.pos.y + carrier.vel.y * T };
   if (rule.frontHold !== undefined && d.cls === "front" && carrier.pos.y < 0) aim.y = Math.max(aim.y, -rule.frontHold); // 라인을 지킨다 (N23): 공이 라인 뒤에 있는 동안 백필드 깊이 쫓아 들어가지 않는다
   // 라인배커가 버티는 깊이 (N38). 라인에 선 수비수(스냅 깊이 EDGE_SNAP_DEPTH 안)와 라인의 끝은 뺀다. 볼캐리어가 라인을 넘으면 풀린다
@@ -214,7 +243,7 @@ export function stepRunDefender(d: RunDefender, t: number, carrier: Mover, block
   }
   const dx = aim.x - d.pos.x, dy = aim.y - d.pos.y, dd = hyp(dx, dy) || 1e-9;
   const goSpeed = rule.edgeSpeed !== undefined && d.edge === true && rule.edgeGo !== undefined && t >= rule.edgeGo ? rule.edgeSpeed : undefined; // N27 K2
-  const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, rule.pursuitSpeed[d.cls]) : goSpeed ?? rule.pursuitSpeed[d.cls]) * slow, sp = hold ? 0 : Math.min(cap, 4 * dd);
+  const cap = d.engaged ? Math.min(rule.engagedSpeed, d.lim.vMax) : d.lim.vMax * (carrier.pos.y > 0 ? Math.max(rule.chaseSpeed, pursuit) : goSpeed ?? pursuit) * slow, sp = hold ? 0 : Math.min(cap, 4 * dd);
   const cs = hyp(carrier.vel.x, carrier.vel.y), fk = cs > cap ? cap / cs : 1; // N27 K1: 볼캐리어의 속도 (상한은 같음)
   let want = follow ? { x: carrier.vel.x * fk, y: carrier.vel.y * fk } : { x: (dx / dd) * sp, y: (dy / dd) * sp };
   if (rule.chaseThrough && !d.engaged && !hold && !follow && 4 * dd < cap) { // N28: 움직이는 점을 쫓는 몫을 더한다
@@ -475,6 +504,7 @@ export interface RunInput {
   planFrom?: { blockers: Vec[]; defenders: Vec[] }; // 진단용 (N31): 스냅 때의 결정(누가 누구를 맡는가, 누가 라인의 끝인가)을 이 자리로 정한다. 움직임은 진짜 자리에서 시작한다
   planSchedule?: number[][]; // 진단용 (N37의 D4): 0.1초마다 블로커의 맡은 수비수를 이것으로 바꾼다 (끝난 뒤에는 마지막 것. -1은 그대로 둠)
   planTargets?: number[];  // 진단용 (N37의 천장): 스냅 때의 배정을 규칙 대신 이것으로 한다 (블로커마다 수비수의 번호, -1은 스냅 때 아무도 맡지 않음). fixedTargets와 달리 존의 흐름은 그대로다. 수비수를 받은 풀러와 리드는 돌아가지 않고 곧장 그 수비수에게 간다
+  ghosts?: number[];       // 진단용 (N55의 A2): 이 수비수들은 어느 블로커와도 붙지 않고 어느 블로커도 맡지 않는다
   leave?: number;          // 진단용 (N36의 대조군 U): 이 번호의 수비수는 스냅 때도 가면서도 어느 블로커도 맡지 않는다
   fixedTargets?: number[]; // 진단용: 블로커마다 맡을 수비수를 정해 준다 (-1은 아무도 맡지 않고 제자리). 주면 스킴의 움직임 없이 모두 그 수비수만 따라가 막는다
 }
@@ -508,14 +538,16 @@ export function simulateRun(inp: RunInput, rule: RunRule = DEFAULT_RUN_RULE, dur
   const ds: RunDefender[] = inp.defenders.map((d) => ({ pos: { ...d.pos }, vel: { x: 0, y: 0 }, lim: d.lim, cls: d.cls,
     shedAfter: random && rule.shedRate > 0 ? -Math.log(1 - random()) / rule.shedRate : undefined }));
   if (rule.edgeOne) { const e = lineEdges(inp.planFrom?.blockers ?? inp.blockers.map((b) => b.pos), inp.planFrom?.defenders ?? inp.defenders.map((d) => d.pos)); for (const j of [e.left, e.right]) if (j >= 0) { ds[j].edge = true; if (rule.edgeStandoffQ) ds[j].standoff = quantileDraw(rule.edgeStandoffQ, random ? random() : 0.5); } } // N25, N26 S
+  markBox(ds, bs.map((b) => b.pos), rule); // N55
   if (rule.lbHoldQ) for (const d of ds) if (d.cls === "lb") d.lbDepth = quantileDraw(rule.lbHoldQ, random ? random() : 0.5); // N38 Q
   if (rule.contactQ && random) for (const d of ds) d.reach = quantileDraw(rule.contactQ, random()); // N50 B
   const sr = inp.schemeRule ?? DEFAULT_SCHEME_RULE;
-  const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: inp.planFrom?.blockers[i] ?? b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d, i) => ({ pos: inp.planFrom?.defenders[i] ?? d.pos, cls: d.cls })), sr, undefined, inp.leave);
+  const plan: BlockState[] = inp.fixedTargets ? inp.fixedTargets.map((target, i) => ({ role: { scheme: "man", dir: 1 }, home: { ...bs[i].pos }, target })) : assignSchemeBlocks(bs.map((b, i) => ({ pos: inp.planFrom?.blockers[i] ?? b.pos, role: inp.blockers[i].role ?? { scheme: "man", dir: 1 } })), ds.map((d, i) => ({ pos: inp.ghosts?.includes(i) ? { x: d.pos.x, y: 1e6 } : inp.planFrom?.defenders[i] ?? d.pos, cls: d.cls })), sr, undefined, inp.leave);
+  for (const g of inp.ghosts ?? []) ds[g].free = true;
   if (inp.planTargets) plan.forEach((st, i) => { st.target = inp.planTargets![i]; st.reserved = undefined; });
   if (inp.planFrom) plan.forEach((st, i) => { st.home = { ...bs[i].pos }; });
   const out: RunOutcome = { carrier: [{ ...c.pos }], blockers: bs.map((b) => [{ ...b.pos }]), defenders: ds.map((d) => [{ ...d.pos }]), endTime: duration, gain: 0, ended: "time" };
-  const kind = rule.contactKind ?? "any", narrow = kind !== "any", claimed = plan.map((_, i) => { const by = claimedBy(plan, i); return inp.leave === undefined ? by : (q: number) => q === inp.leave || by(q); });
+  const kind = rule.contactKind ?? "any", narrow = kind !== "any", claimed = plan.map((_, i) => { const by = claimedBy(plan, i); return inp.leave === undefined && !inp.ghosts ? by : (q: number) => q === inp.leave || !!inp.ghosts?.includes(q) || by(q); });
   let touching = 0, touched = 0, policyDir: Vec | undefined;
   const finish = (t: number, how: RunOutcome["ended"]) => { out.endTime = +t.toFixed(2); out.ended = how; out.gain = c.pos.y; return out; };
   for (let k = 1; k <= Math.round(duration / 0.1); k++) {

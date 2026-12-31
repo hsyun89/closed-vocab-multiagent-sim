@@ -174,8 +174,28 @@ pub fn rule_overrides(argv: &[String]) -> Res<Value> {
     Ok(Value::Object(out))
 }
 /// 명령줄로 바꾸는 스킴의 규칙 (N35). --kick: K, --kick=help: K2, --kick=k3: K3.
-pub fn scheme_overrides(argv: &[String]) -> Value {
-    if args::has(argv, "--kick=k3") { json!({ "kick": -1.0, "kickHelp": "idle", "pull2Past": true }) } else if args::has(argv, "--kick=help") { json!({ "kick": 0.5, "kickHelp": "inside" }) } else if args::has(argv, "--kick") { json!({ "kick": 0.5 }) } else { json!({}) }
+/// 바깥쪽 존의 첫걸음은 reach_arg.
+pub fn scheme_overrides(argv: &[String]) -> Res<Value> {
+    let mut out = reach_arg(argv)?;
+    if args::has(argv, "--kick=k3") { (out["kick"], out["kickHelp"], out["pull2Past"]) = (json!(-1.0), json!("idle"), json!(true)); }
+    else if args::has(argv, "--kick=help") { (out["kick"], out["kickHelp"]) = (json!(0.5), json!("inside")); }
+    else if args::has(argv, "--kick") { out["kick"] = json!(0.5); }
+    Ok(out)
+}
+
+/// 바깥쪽 존의 첫걸음 (N59, N60): --reach=until,speed[,accel,delay] (R과 A), --wide-zone=zone_track_wide,zone_flow.wide (W), --no-reach (끔).
+pub fn reach_arg(argv: &[String]) -> Res<Value> {
+    if args::has(argv, "--no-reach") { return Ok(json!({ "reach": null, "zoneTrackWide": null })); }
+    let nums = |n: &str, len: &[usize]| -> Res<Option<Vec<f64>>> {
+        let Some(v) = args::arg(argv, n) else { return Ok(None) };
+        let q: Vec<f64> = v.split(',').map(number).collect();
+        if !len.contains(&q.len()) || q.iter().any(|x| !(*x >= 0.0)) { return Err(format!("--{n}은 0 이상의 수 {}개: {v}", len.iter().map(|n| n.to_string()).collect::<Vec<_>>().join("개나 "))); }
+        Ok(Some(q))
+    };
+    let mut out = json!({});
+    if let Some(r) = nums("reach", &[2, 4])? { out["reach"] = if r.len() > 2 { json!({ "until": r[0], "speed": r[1], "accel": r[2], "delay": r[3] }) } else { json!({ "until": r[0], "speed": r[1] }) }; }
+    if let Some(w) = nums("wide-zone", &[2])? { out["zoneTrackWide"] = json!(w[0]); out["zoneFlow"] = json!({ "narrow": DEFAULT_SCHEME_RULE.zone_flow.narrow, "wide": w[1] }); }
+    Ok(out)
 }
 
 // ---- 선수의 상태와 스냅의 자리에서 읽는 것 ----
@@ -393,10 +413,12 @@ pub fn step_run_blocker(b: &mut Mover, target: Vec2, carrier: Vec2, dt: f64, sta
 }
 /// 원하는 속도를 cap에서 자르고 한 걸음.
 #[inline]
-fn drive(b: &mut Mover, mut want: Vec2, cap: f64, dt: f64) {
+fn drive(b: &mut Mover, want: Vec2, cap: f64, dt: f64) { drive_scaled(b, want, cap, dt, 1.0); }
+/// accel: 가속 한계에 곱하는 값.
+fn drive_scaled(b: &mut Mover, mut want: Vec2, cap: f64, dt: f64, accel: f64) {
     let w = hyp(want.x, want.y);
     if w > cap { want = v2((want.x * cap) / w, (want.y * cap) / w); }
-    (b.pos, b.vel) = step_toward_velocity(b.pos, b.vel, want, &b.lim, 1.0, dt);
+    (b.pos, b.vel) = step_toward_velocity(b.pos, b.vel, want, &b.lim, accel, dt);
 }
 /// 블로커마다 맡을 수비수를 정한다: 가까운 짝부터 하나씩, 남는 블로커는 가장 가까운 수비수를 같이 막는다. max_reach(보통 12)보다 멀면 맡지 않는다.
 pub fn assign_run_blocks(blockers: &[Vec2], defenders: &[Vec2], max_reach: f64) -> Vec<Option<usize>> {
@@ -428,6 +450,15 @@ pub const MAN_ROLE: BlockRole = BlockRole { scheme: Scheme::Man, dir: 1.0, wide:
 impl Default for BlockRole { fn default() -> Self { MAN_ROLE } }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ZoneFlow { pub narrow: f64, pub wide: f64 }
+/// 넓은 존의 첫걸음 (N59의 R, N60의 A): 스냅 뒤 until초까지 좌우로는 맡은 수비수를 보지 않고 speed(yd/s)로 옆으로 간다. 앞뒤는 그대로.
+/// accel은 그동안 가속 한계에 곱하는 값, delay는 떠날 때까지 서 있는 시간(초). 없으면 1과 0.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Reach {
+    pub until: f64, pub speed: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub accel: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub delay: Option<f64>,
+}
+pub const NO_REACH: Reach = Reach { until: 0.0, speed: 0.0, accel: None, delay: None };
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum KickHelp { Inside, Idle }
@@ -444,10 +475,13 @@ pub struct SchemeRule {
     #[serde(default, skip_serializing_if = "Option::is_none")] pub pull2_past: Option<bool>,
     /// N14b: 모든 종류가 한 배정 문제를 함께 푼다 (assign_shared)
     #[serde(default, skip_serializing_if = "Option::is_none")] pub shared: Option<bool>,
+    /// 넓은 존만 따로 두는 zone_track (N59의 W)과 첫걸음 (N59의 R, N60의 A). 없으면 끔
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub zone_track_wide: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub reach: Option<Reach>,
 }
 pub const DEFAULT_SCHEME_RULE: SchemeRule = SchemeRule {
     zone_flow: ZoneFlow { narrow: 2.0, wide: 4.0 }, zone_step: 0.0, zone_track: 0.3, zone_climb: 1.5, zone_back: 0.0, zone_front: 2.0, line_depth: 3.0,
-    down_win: 0.5, pull_depth: 0.25, pull_past: 5.0, pull_speed: 0.5, pull_meet: 2.5, hinge_flow: 0.5, kick: None, kick_help: None, pull2_past: None, shared: None,
+    down_win: 0.5, pull_depth: 0.25, pull_past: 5.0, pull_speed: 0.5, pull_meet: 2.5, hinge_flow: 0.5, kick: None, kick_help: None, pull2_past: None, shared: None, zone_track_wide: None, reach: None,
 };
 impl Default for SchemeRule { fn default() -> Self { DEFAULT_SCHEME_RULE } }
 /// 두 번째 풀러와 리드의 상수 (N14b. 손으로 정한 값).
@@ -675,14 +709,28 @@ pub fn step_scheme_blocker(b: &mut Mover, st: &mut BlockState, t: f64, defenders
         let along = r.dir * if r.wide { sr.zone_flow.wide } else { sr.zone_flow.narrow };
         let flow = if t > sr.zone_step { along } else { 0.0 };
         let xf = st.home.x + along * js::max(0.0, t - sr.zone_step);
+        let show = |b: &Mover| if t > sr.zone_step { nearest_free(b.pos, 3.5, &|o, depth| (-1.0..=3.0).contains(&o) && (-0.5..=3.0).contains(&depth)) } else { None };
+        if let Some(reach) = sr.reach.filter(|q| r.wide && t <= q.until) { // 첫걸음 (N59): 좌우는 옆으로 흐르는 길, 앞뒤는 아래의 규칙과 같음
+            let delay = reach.delay.unwrap_or(0.0);
+            if t <= delay { return; }
+            if tgt.is_none() && let Some(j) = show(b) { st.target = Some(j); }
+            let (y, vy) = match st.target.map(|j| defenders[j]) {
+                Some(g) => (g.y + ((carrier.y - g.y) / js::or(hyp(carrier.x - g.x, carrier.y - g.y), 1e-9)) * rule.standoff, 0.0),
+                None => (st.home.y + sr.zone_climb * t, sr.zone_climb),
+            };
+            let x = st.home.x + r.dir * reach.speed * (t - delay);
+            let vx = r.dir * reach.speed;
+            drive_scaled(b, v2(vx + rule.block_gain * (x - b.pos.x), vy + rule.block_gain * (y - b.pos.y)), b.lim.v_max, dt, reach.accel.unwrap_or(1.0));
+            return;
+        }
+        let track = if r.wide { sr.zone_track_wide.unwrap_or(sr.zone_track) } else { sr.zone_track };
         if let Some(d) = tgt {
             let (ux, uy) = (carrier.x - d.x, carrier.y - d.y);
             let u = js::or(hyp(ux, uy), 1e-9);
-            move_to(b, v2((1.0 - sr.zone_track) * (d.x + (ux / u) * rule.standoff) + sr.zone_track * xf, d.y + (uy / u) * rule.standoff), rule.block_gain, dt, 1.0, v2(sr.zone_track * flow, 0.0));
+            move_to(b, v2((1.0 - track) * (d.x + (ux / u) * rule.standoff) + track * xf, d.y + (uy / u) * rule.standoff), rule.block_gain, dt, 1.0, v2(track * flow, 0.0));
             return;
         }
-        let show = if t > sr.zone_step { nearest_free(b.pos, 3.5, &|o, depth| (-1.0..=3.0).contains(&o) && (-0.5..=3.0).contains(&depth)) } else { None };
-        if let Some(j) = show { st.target = show; step_run_blocker(b, defenders[j], carrier, dt, standoff, rule.block_gain); return; }
+        if let Some(j) = show(b) { st.target = Some(j); step_run_blocker(b, defenders[j], carrier, dt, standoff, rule.block_gain); return; }
         move_to(b, v2(xf, st.home.y + sr.zone_climb * t), rule.block_gain, dt, 1.0, v2(flow, sr.zone_climb));
         return;
     }

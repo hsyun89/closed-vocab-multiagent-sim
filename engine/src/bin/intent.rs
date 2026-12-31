@@ -7,7 +7,7 @@ use football_engine::{args::*, dropkinds::drop_arg, engine::*, handoff::spread_a
 fn engine_from(argv: &[String]) -> Res<Option<RuleEngine>> {
     let name = if has(argv, "--pass-n39") { Some("n39") } else { arg(argv, "pass") };
     if let Some(name) = name { return engine_of(name).map(Some); }
-    let (drop, qb, over_run, over_scheme, spread, snap) = (drop_arg(argv), qb_arg(argv)?, rule_overrides(argv)?, scheme_overrides(argv), spread_arg(argv)?, snap_arg(argv)?);
+    let (drop, qb, over_run, over_scheme, spread, snap) = (drop_arg(argv), qb_arg(argv)?, rule_overrides(argv)?, scheme_overrides(argv)?, spread_arg(argv)?, snap_arg(argv)?);
     let (shared, n21, no_aim) = (has(argv, "--shared"), has(argv, "--handoff=n21"), has(argv, "--no-aim"));
     let kick = over_scheme.as_object().is_some_and(|o| !o.is_empty());
     if drop.is_none() && qb.is_none() && over_run.as_object().is_none_or(|o| o.is_empty()) && !kick && spread.is_none() && snap.is_none() && !shared && !n21 && !no_aim { return Ok(None); }

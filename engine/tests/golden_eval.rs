@@ -38,7 +38,7 @@ fn engine(e: &Value) -> Res<RuleEngine> {
     let shared = e["shared"] == true;
     Ok(rule_engine(RuleEngineOptions {
         run_rule: over(&DEFAULT_RUN_RULE, &rule_overrides(&argv(&e["argv"]))?)?,
-        scheme_rule: if e["scheme"].is_array() || shared { over(&SchemeRule { shared: Some(shared), ..DEFAULT_SCHEME_RULE }, &scheme_overrides(&argv(&e["scheme"])))? } else { DEFAULT_SCHEME_RULE },
+        scheme_rule: if e["scheme"].is_array() || shared { over(&SchemeRule { shared: Some(shared), ..DEFAULT_SCHEME_RULE }, &scheme_overrides(&argv(&e["scheme"]))?)? } else { DEFAULT_SCHEME_RULE },
         scheme_blocking: e["schemeBlocking"] != false, carrier_policy: (e["policy"] == true).then(|| Arc::new(policy) as OwnedPolicy), handoff_accel: num(&e["handoffAccel"]), handoff_n21: e["n21"] == true, no_aim: e["noAim"] == true,
         handoff_spread: get::<Option<SpreadKind>>(&e["handoffSpread"]), snap_spread: get(&e["snapSpread"]), leave_aim: e["leaveAim"] == true, pass, ..Default::default()
     }))

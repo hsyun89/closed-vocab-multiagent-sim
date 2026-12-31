@@ -29,7 +29,7 @@ fn rule(o: &Value) -> RunRule { let r = over(&DEFAULT_RUN_RULE, &rule_overrides(
 fn options<'a>(o: &Value, rule: &'a RunRule, policy: CarrierPolicy<'a>) -> RunPlayOptions<'a> {
     RunPlayOptions {
         run_rule: (o["argv"].is_array() || o["extra"].is_object()).then_some(rule),
-        scheme_rule: o["scheme"].is_object().then(|| over(&SchemeRule { shared: Some(o["scheme"]["shared"] == true), ..DEFAULT_SCHEME_RULE }, &scheme_overrides(&argv(&o["scheme"]["argv"]))).unwrap()),
+        scheme_rule: o["scheme"].is_object().then(|| over(&SchemeRule { shared: Some(o["scheme"]["shared"] == true), ..DEFAULT_SCHEME_RULE }, &scheme_overrides(&argv(&o["scheme"]["argv"])).unwrap()).unwrap()),
         scheme_blocking: o["schemeBlocking"] != false, seed: num(&o["seed"]), carrier_policy: (o["policy"] == true).then_some(policy), handoff_accel: num(&o["handoffAccel"]), handoff_n21: o["handoff"] == "n21",
         no_aim: o["noAim"] == true, handoff_spread: get::<Option<SpreadKind>>(&o["handoffSpread"]), snap_spread: get(&o["snapSpread"]), leave_aim: o["leaveAim"] == true,
         ..RunPlayOptions::new(setup(&o["setup"]), f(&o["duration"]), &LIMITS)
@@ -81,7 +81,7 @@ fn redraw(a: &Value, plays: &Plays) -> Res<Value> {
     Ok(json!([o, redrawn(def, by, &mut g, pick, (a["offense"] == true).then_some(off))?, g.next()]))
 }
 fn drawings(a: &Value, plays: &Plays) -> Res<Value> {
-    let ds = drawings_of(&plays[a["off"].as_str().unwrap()], &plays[a["def"].as_str().unwrap()], n(&a["cell"]), n(&a["drawings"]), n(&a["seeds"]), get(&a["arm"]), f(&a["by"]), get(&a["snap"]), &rule_overrides(&argv(&a["over"]))?, a["shared"] == true, &scheme_overrides(&argv(&a["scheme"])))?;
+    let ds = drawings_of(&plays[a["off"].as_str().unwrap()], &plays[a["def"].as_str().unwrap()], n(&a["cell"]), n(&a["drawings"]), n(&a["seeds"]), get(&a["arm"]), f(&a["by"]), get(&a["snap"]), &rule_overrides(&argv(&a["over"]))?, a["shared"] == true, &scheme_overrides(&argv(&a["scheme"]))?)?;
     STEER_NO_OVERSHOOT.store(false, Relaxed);
     Ok(json!({ "ds": ds, "s2": cell_s2(&ds) }))
 }

@@ -30,7 +30,7 @@ fn lab_play(p: &LabPlay) -> Value {
         "hash": hash([&p.car].into_iter().chain(p.off.iter().map(|o| &o.p)).chain(p.def.iter().map(|d| &d.p))) })
 }
 fn rule(a: &Value) -> RunRule { over(&DEFAULT_RUN_RULE, &rule_overrides(&get::<Vec<String>>(&a["argv"])).unwrap()).unwrap() }
-fn scheme(a: &Value) -> SchemeRule { over(&SchemeRule { shared: Some(a["shared"] == true), ..DEFAULT_SCHEME_RULE }, &scheme_overrides(&get::<Vec<String>>(&a["argv"]))).unwrap() }
+fn scheme(a: &Value) -> SchemeRule { over(&SchemeRule { shared: Some(a["shared"] == true), ..DEFAULT_SCHEME_RULE }, &scheme_overrides(&get::<Vec<String>>(&a["argv"])).unwrap()).unwrap() }
 fn policy(c: &Mover, ds: &[RunDefender], bs: &[Vec2], x0: f64, x1: f64) -> f64 { 0.4 * libm::sin(c.pos.x + ds[0].pos.y - bs[0].x) + (if ds[1].engaged { 0.1 } else { 0.0 }) + 0.001 * (x1 + x0) }
 fn role(r: &BlockRole) -> Value { json!({ "scheme": r.scheme, "dir": r.dir, "wide": r.wide, "slot": r.slot, "pull": r.pull, "noFront": r.no_front, "kind": r.kind, "aimX": r.aim_x }) }
 fn roles(r: &[BlockRole]) -> Value { r.iter().map(role).collect() }

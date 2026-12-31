@@ -147,7 +147,7 @@ pub fn main(argv: &[String]) -> Res<()> {
     let seeds = args::arg(argv, "seeds").map_or(Ok(4), |s| s.parse::<usize>().map_err(|_| format!("--seeds는 0 이상의 정수: {s}")))?;
     let over = rule_overrides(argv)?;
     let lab_over = args::over(&DEFAULT_RUN_RULE, &over)?;
-    let scheme = args::over(&SchemeRule { shared: Some(shared), ..DEFAULT_SCHEME_RULE }, &scheme_overrides(argv))?;
+    let scheme = args::over(&SchemeRule { shared: Some(shared), ..DEFAULT_SCHEME_RULE }, &scheme_overrides(argv)?)?;
     let all = load_run_plays(Split::Game)?;
     let lab = Lab { wide: wide_zone_flow(all.iter().filter(|p| !p.held_out)), seeds, rule: lab_over, scheme };
     let half: Vec<LabPlay> = all.into_iter().filter(|p| p.held_out != fit_half).collect();

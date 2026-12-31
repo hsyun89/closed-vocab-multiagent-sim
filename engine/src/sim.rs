@@ -43,7 +43,7 @@ pub fn simulate(play: &Play, setup: FieldSetup, duration: f64, limits: &Limits, 
         let lim = group_limits(limits, &p.position)?;
         // 같은 선수에게 임무가 둘이면 뒤의 것 (new Map과 같다)
         let task = match play.assignments.iter().rev().find(|a| a.slot == p.slot).map(|a| &a.task) { Some(Task::Route(r)) => Some(r), _ => None };
-        let route = task.map(|t| compile_route(t, start, setup));
+        let route = task.map(|t| compile_route(t, start, setup, rule.settle_length.unwrap_or(SETTLE_LENGTH)));
         let run = route.as_ref().map(|r| (Path::new(r.points.clone()), effort_for(r, rule, task.unwrap().tempo, task.unwrap().delay)));
         let mut state = MoverState::at(start);
         let mut frames = Vec::with_capacity(steps / every + 1);

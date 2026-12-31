@@ -12,6 +12,8 @@ export interface TempoRule {
   deepDepth: number;        // 끝이 열린 채 다운필드로 가는 루트에 주는 깊이
   deepAngle: [number, number]; // 마지막 구간 방향(다운필드 기준, 도). 앞 값 이하면 깊은 루트, 뒤 값 이상이면 아니다
   controlledFactor: number; // tempo "controlled"일 때 속도에 곱하는 값 (가정)
+  stopTime?: number;        // 꺾은 뒤 멈추는 루트에서 속도를 줄이는 데 쓰는 시간(초). 없으면 예전처럼 감속 한계의 0.9배로 선다 (N79)
+  settleLength?: number;    // 길이를 적지 않은 "멈춤"에서 돌아오는 길이(야드). 없으면 1.5 (N79)
 }
 
 export const DEFAULT_RULE: TempoRule = {
@@ -51,5 +53,5 @@ export function effortFor(route: CompiledRoute, rule: TempoRule = DEFAULT_RULE, 
   const auto = cruiseForDepth(designedDepth(route, rule), rule);
   const cruise = opt.tempo === "full" ? Math.max(...rule.cruiseAtKnot)
     : opt.tempo === "controlled" ? auto * rule.controlledFactor : auto;
-  return { reactionDelay: rule.reactionDelay + (opt.delay ?? 0), accelScale: rule.accelScale, cruiseSpeed: cruise, cornerTolerance: rule.cornerTolerance };
+  return { reactionDelay: rule.reactionDelay + (opt.delay ?? 0), accelScale: rule.accelScale, cruiseSpeed: cruise, cornerTolerance: rule.cornerTolerance, ...(rule.stopTime == null ? {} : { stopTime: rule.stopTime }) };
 }

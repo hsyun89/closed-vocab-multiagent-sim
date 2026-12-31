@@ -28,6 +28,7 @@ const OTHER = { // 이름이 없는 옵션
   soft: { rushRule: { ...DEFAULT_RUSH_RULE, shedRate: { edge: 1.2, interior: 0.8, other: 1 }, pressureRadius: 3 } }, noShed: { rushRule: { ...DEFAULT_RUSH_RULE, shedRate: { edge: 0, interior: 0, other: 0 } } }, slowRelease: { rushRule: { ...DEFAULT_RUSH_RULE, setSpeed: { edge: 4, interior: 3.5, other: 4 } }, qbRule: { ...Q.DEFAULT_QB_RULE, pressureRelease: 0.6, openSeparation: 6, openDeep: 6 } },
   lastRead: { rushRule: { ...DEFAULT_RUSH_RULE, pressureRadius: 0, sackRadius: 0.5 }, qbRule: { ...Q.DEFAULT_QB_RULE, openSeparation: 9, openDeep: 9 } }, lastReadP: { rushRule: { ...DEFAULT_RUSH_RULE, pressureRadius: 0 }, qbRule: { ...Q.DEFAULT_QB_RULE, pOpen: 0.97, catchRadius: 2 } },
   tempo: { rule: { ...DEFAULT_RULE, reactionDelay: 0.1, cruiseAtKnot: [4, 6, 7, 8, 8.5] } },
+  stop: { rule: { ...DEFAULT_RULE, stopTime: 1.6, settleLength: 0.3 } },
 };
 const rules = { ...NAMED, ...OTHER };
 

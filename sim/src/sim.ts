@@ -43,7 +43,7 @@ export function simulate(play: Play, opt: SimOptions): SimResult {
     const task = tasks.get(p.slot);
     const group = POSITION_GROUP[p.position];
     if (!group || !opt.limits[group]) throw new Error(`운동 파라미터가 없는 포지션: ${p.position}`);
-    const route = task?.kind === "route" ? compileRoute(task as RouteTask, start, opt.setup) : undefined;
+    const route = task?.kind === "route" ? compileRoute(task as RouteTask, start, opt.setup, undefined, opt.rule?.settleLength ?? undefined) : undefined;
     const rt = task?.kind === "route" ? (task as RouteTask) : undefined;
     const effort = opt.effort ?? (route ? effortFor(route, opt.rule ?? DEFAULT_RULE, { tempo: rt?.tempo, delay: rt?.delay }) : undefined);
     return {

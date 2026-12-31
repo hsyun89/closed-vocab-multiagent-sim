@@ -1,5 +1,5 @@
 //! 패스 쪽의 후보 엔진의 이름 (passengine.ts, N40~N49). intent의 --pass가 쓴다.
-use crate::{aftercatch::DEFAULT_AFTER_CATCH, args, ballreact::DEFAULT_BALL_RULE, coverage::DEFAULT_MAN_RULE, engine::*, passplay::PassRules, qb::*, run::number, types::Res, zone::*};
+use crate::{aftercatch::DEFAULT_AFTER_CATCH, args, ballreact::DEFAULT_BALL_RULE, coverage::DEFAULT_MAN_RULE, engine::*, passplay::PassRules, qb::*, run::number, tempo::TempoRule, types::Res, zone::*};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
@@ -21,7 +21,7 @@ fn values(s: &str, want: usize) -> Option<Vec<f64>> {
     (v.len() == want && v.iter().all(|x| x.is_finite())).then_some(v)
 }
 /// TypeScript가 ??나 참과 거짓으로만 읽는 값: null이 없는 것과 같다.
-const NULL_IS_NONE: [&str; 23] = ["arrive", "keep", "arriveMan", "keepMan", "halfCushion", "thirdCushion", "middleCushion", "deepGain", "sinkWeight", "matchRate", "readNoise", "reactScatter", "runNeed", "runFar", "manNeed", "runSkip", "fieldCheck", "foresee", "resultModel", "closeDepth", "breakSlow", "turnDelay", "keepSpeed"];
+const NULL_IS_NONE: [&str; 25] = ["stopTime", "settleLength", "arrive", "keep", "arriveMan", "keepMan", "halfCushion", "thirdCushion", "middleCushion", "deepGain", "sinkWeight", "matchRate", "readNoise", "reactScatter", "runNeed", "runFar", "manNeed", "runSkip", "fieldCheck", "foresee", "resultModel", "closeDepth", "breakSlow", "turnDelay", "keepSpeed"];
 /// { ...base, ...v }. 자바스크립트처럼 null은 셈과 크기 견주기에서 0, 참과 거짓에서 거짓이다.
 fn over<T: Serialize + DeserializeOwned>(base: &T, v: &Value) -> Res<T> {
     let mut v = v.clone();
@@ -49,7 +49,7 @@ pub fn sight_rule(name: &str) -> Res<Option<QbRule>> {
 }
 
 /// default: 지금의 기본값. v: N49의 V. n39: N39의 엔진 (N45까지의 기본값). q0: N40의 표와 경기장. r: 거기에 경기장 안의 루트. e1~e3, f1~f3, g: r 위의 후보. 그 밖에는 지역 수비의 값(JSON)을 r 위에 얹는다.
-/// 이름@{"zone":{…},"after":{…},"ball":{…},"qb":{…},"man":{…}}은 앞의 엔진(r, e1~g) 위에, k@{…}은 지금의 기본값 위에 부품마다의 값을 얹는다 (N46, N48. man과 after는 N76부터).
+/// 이름@{"zone":{…},"after":{…},"ball":{…},"qb":{…},"man":{…},"tempo":{…}}은 앞의 엔진(r, e1~g) 위에, k@{…}은 지금의 기본값 위에 부품마다의 값을 얹는다 (N46, N48. man과 after는 N76부터, tempo는 N79부터).
 pub fn engine_of(name: &str) -> Res<RuleEngine> {
     let engine = |pass: PassRules| Ok(rule_engine(RuleEngineOptions { pass, ..Default::default() }));
     let parse = |s: &str| serde_json::from_str::<Value>(s).map_err(|e| format!("{}: {e}", unreadable(name)));
@@ -57,16 +57,17 @@ pub fn engine_of(name: &str) -> Res<RuleEngine> {
     if let Some((base, json)) = name.split_once('@').filter(|(b, _)| !b.is_empty()) {
         let parts = parse(json)?;
         let parts = parts.as_object().ok_or_else(|| unreadable(name))?;
-        let mut p = if base == "k" && parts.keys().all(|k| ["zone", "after", "ball", "qb", "man"].contains(&k.as_str())) { PassRules::default() }
+        let mut p = if base == "k" && parts.keys().all(|k| ["zone", "after", "ball", "qb", "man", "tempo"].contains(&k.as_str())) { PassRules::default() }
             else { r(if base == "r" { qb_candidate(QbCandidate::default()) } else { sight_rule(base)?.ok_or_else(|| unreadable(name))? }) };
         for (k, v) in parts {
-            if v.is_null() && ["zone", "after", "ball", "qb", "man"].contains(&k.as_str()) { continue; } // 없는 것과 같다
+            if v.is_null() && ["zone", "after", "ball", "qb", "man", "tempo"].contains(&k.as_str()) { continue; } // 없는 것과 같다
             match k.as_str() {
                 "zone" => p.zone_rule = over(&p.zone_rule, v)?,
                 "after" => p.after_catch_rule = Some(over(&DEFAULT_AFTER_CATCH, v)?),
                 "ball" => p.ball_rule = over(&DEFAULT_BALL_RULE, v)?,
                 "qb" => p.qb_rule = over(&p.qb_rule, v)?,
                 "man" => p.man_rule = over(&DEFAULT_MAN_RULE, v)?,
+                "tempo" => p.rule = over(&TempoRule::default(), v)?,
                 _ => return Err(unreadable(name)),
             }
         }

@@ -132,6 +132,7 @@ pub fn sim_defenders(pl: &LabPlay, rule: &RunRule, to: usize, mut tap: Option<&m
     let u = |j: usize| edge_u(pl.s.g, pl.s.p, j);
     if rule.edge_one == Some(true) { for j in line_edges(&snap, &pl.def_snap()).into_iter().flatten() { ds[j].edge = true; if let Some(q) = &rule.edge_standoff_q { ds[j].standoff = Some(quantile_draw(q, u(j))); } } } // N25, N26 S
     mark_box(&mut ds, &snap, rule); // N55
+    mark_mirror(&mut ds, &snap, rule); // N62
     if let Some(q) = &rule.lb_hold_q { for (j, d) in ds.iter_mut().enumerate() { if d.cls == DefClass::Lb { d.lb_depth = Some(quantile_draw(q, u(j))); } } } // N38 Q
     if let Some(q) = &rule.contact_q { for (j, d) in ds.iter_mut().enumerate() { d.reach = Some(quantile_draw(q, u(j + 100))); } } // N50 B
     let mut out: Vec<Vec<Vec2>> = ds.iter().map(|d| { let mut p = Vec::with_capacity(to + 1); p.push(d.pos); p }).collect();
@@ -142,6 +143,7 @@ pub fn sim_defenders(pl: &LabPlay, rule: &RunRule, to: usize, mut tap: Option<&m
             let (f, t) = part(k, j);
             let c = Mover { pos: lerp(&pl.car, k, f), vel, lim: carrier_lim() };
             for (b, o) in bl.iter_mut().zip(&pl.off) { *b = lerp(&o.p, k, f); }
+            set_drift(&mut ds, &bv, rule);
             for d in &mut ds { step_run_defender(d, t, &c, &bl, rule, DT, Some(&bv), 1.0, 1.0); }
         }
         for (p, d) in out.iter_mut().zip(&ds) { p.push(d.pos); }

@@ -174,8 +174,11 @@ fn look(lab: &Lab, cand: &SchemeRule) {
     }
 }
 
+/// 후보: 런의 규칙과 스킴의 규칙.
+pub type Rules = (RunRule, SchemeRule);
+const NOW: Rules = (DEFAULT_RUN_RULE, DEFAULT_SCHEME_RULE);
 /// 진단 (N61 뒤): 1선 수비수가 플레이 쪽으로 흐른 거리. 같은 런, 같은 자리에서 실제, 22명 모두 엔진(지금, 후보). 묶음은 스냅 때 센터에서 플레이 쪽으로의 거리. 평균과 분위만 낸다.
-fn front(plays: &[LabPlay], wide: f64, cand: &SchemeRule) -> Res<()> {
+fn front(plays: &[LabPlay], wide: f64, cand: &Rules) -> Res<()> {
     let bs = V3_VARIANTS.iter().find(|v| v.name.starts_with("Bs")).unwrap();
     const SIDES: [(&str, f64, f64); 4] = [("백사이드 끝 -8~-3", -8.0, -3.0), ("백사이드 안 -3~0", -3.0, 0.0), ("플레이 쪽 안 0~3", 0.0, 3.0), ("플레이 쪽 끝 3~8", 3.0, 8.0)];
     println!("| 런 | 1선 수비수의 자리 | 수비수 | 0.5초의 흐름 실제 / 지금 / 후보 | 1.0초의 흐름 | 1.0초의 깊이의 변화 | 라인맨 다섯의 1.0초의 이동 |");
@@ -183,8 +186,8 @@ fn front(plays: &[LabPlay], wide: f64, cand: &SchemeRule) -> Res<()> {
         let set: Vec<&LabPlay> = plays.iter().filter(|p| group_of(p, wide) == group && p.stop >= 10 && line_of(p).len() == 5).collect();
         let sims: Vec<Option<[RunOutcome; 2]>> = set.par_iter().map(|p| -> Res<Option<[RunOutcome; 2]>> {
             let s = (100003 + p.i) as f64;
-            let one = |sr: &SchemeRule| -> Res<Option<RunOutcome>> { let Some(mut inp) = input_of(p, bs, wide, Some(s))? else { return Ok(None) }; inp.scheme_rule = Some(*sr); Ok(Some(simulate_run(&inp, &DEFAULT_RUN_RULE, 12.0, Some(&mut Rng::of(s)), DT))) };
-            Ok(match (one(&DEFAULT_SCHEME_RULE)?, one(cand)?) { (Some(a), Some(b)) => Some([a, b]), _ => None })
+            let one = |(rule, sr): &Rules| -> Res<Option<RunOutcome>> { let Some(mut inp) = input_of(p, bs, wide, Some(s))? else { return Ok(None) }; inp.scheme_rule = Some(*sr); Ok(Some(simulate_run(&inp, rule, 12.0, Some(&mut Rng::of(s)), DT))) };
+            Ok(match (one(&NOW)?, one(cand)?) { (Some(a), Some(b)) => Some([a, b]), _ => None })
         }).collect::<Res<Vec<_>>>()?;
         for (side, lo, hi) in SIDES {
             let (mut rows, mut line): (Vec<[[f64; 3]; 3]>, Vec<[f64; 3]>) = (vec![], vec![]);
@@ -268,28 +271,39 @@ fn mirror(plays: &[LabPlay], wide: f64) {
 /// 한 런의 야드, 0야드 이하의 비율, 넘는 자리들.
 #[derive(Clone)]
 struct Out { gain: f64, loss: f64, cross: Vec<f64> }
-struct Full { g: i64, gun: bool, real: Out, now: Out, cand: Out }
-/// 22명 모두 엔진 (Bs: 실제의 자리와 배역, 지금의 스크립트와 겨냥점). 시드 넷.
-fn full(lab: &Lab, cand: &SchemeRule) -> Res<()> {
+struct Full { g: i64, gun: bool, real: Out, now: Out, cand: Out, side: [f64; 3] }
+/// 22명 모두 엔진 (Bs: 실제의 자리와 배역, 지금의 스크립트와 겨냥점). 시드 넷. all이면 표시가 있는 런 모두 (N62), 아니면 Outside Zone으로 읽는 것만.
+fn full(plays: &[LabPlay], wide: f64, games: &[i64], cand: &Rules, all: bool, name: &str) -> Res<()> {
     let bs = V3_VARIANTS.iter().find(|v| v.name.starts_with("Bs")).unwrap();
-    let sim: Vec<Full> = lab.oz.par_iter().map(|p| -> Res<Option<Full>> {
-        let Some(c) = concept_of(p, lab.wide).filter(|c| c.concept.name == "Outside Zone") else { return Ok(None) };
-        if input_of(p, bs, lab.wide, Some(1.0))?.is_none() { return Ok(None); }
+    let sim: Vec<Full> = plays.par_iter().map(|p| -> Res<Option<Full>> {
+        let Some(c) = concept_of(p, wide).filter(|c| all || c.concept.name == "Outside Zone") else { return Ok(None) };
+        if input_of(p, bs, wide, Some(1.0))?.is_none() { return Ok(None); }
+        // 1선 수비수의 1.0초의 좌우 자리의 오차의 합 (엔진, N62의 ⓪)과 수
+        let near: Vec<usize> = if p.stop >= 10 { (0..p.def.len()).filter(|&j| p.def[j].p[0].y - p.off[line_of(p)[0]].p[0].y <= 3.0).collect() } else { vec![] };
         let loss = |g: f64| if g <= 0.0 { 1.0 } else { 0.0 };
-        let one = |sr: &SchemeRule| -> Res<Out> {
+        let one = |(rule, sr): &Rules| -> Res<(Out, f64)> {
             let mut rs = vec![];
             for sd in 1..=4 {
                 let s = (sd * 100003 + p.i) as f64;
-                let mut inp = input_of(p, bs, lab.wide, Some(s))?.unwrap();
+                let mut inp = input_of(p, bs, wide, Some(s))?.unwrap();
                 inp.scheme_rule = Some(*sr);
-                rs.push(simulate_run(&inp, &DEFAULT_RUN_RULE, 12.0, Some(&mut Rng::of(s)), DT));
+                rs.push(simulate_run(&inp, rule, 12.0, Some(&mut Rng::of(s)), DT));
             }
-            Ok(Out { gain: mean(&rs.iter().map(|r| r.gain).collect::<Vec<_>>()), loss: mean(&rs.iter().map(|r| loss(r.gain)).collect::<Vec<_>>()), cross: rs.iter().map(|r| c.dir * crossing_x(&r.carrier)).filter(|x| x.is_finite()).collect() })
+            let side = mean(&rs.iter().map(|r| js::sum(near.iter().map(|&j| { let a = &r.defenders[j]; (a[10.min(a.len() - 1)].x - p.def[j].p[10].x).abs() }))).collect::<Vec<_>>());
+            Ok((Out { gain: mean(&rs.iter().map(|r| r.gain).collect::<Vec<_>>()), loss: mean(&rs.iter().map(|r| loss(r.gain)).collect::<Vec<_>>()), cross: rs.iter().map(|r| c.dir * crossing_x(&r.carrier)).filter(|x| x.is_finite()).collect() }, side))
         };
         let real = Out { gain: p.s.gain, loss: loss(p.s.gain), cross: [c.dir * crossing_x(&p.car)].into_iter().filter(|x| x.is_finite()).collect() };
-        Ok(Some(Full { g: p.s.g, gun: is_shotgun(p), real, now: one(&DEFAULT_SCHEME_RULE)?, cand: one(cand)? }))
+        let ((now, a), (cand, b)) = (one(&NOW)?, one(cand)?);
+        Ok(Some(Full { g: p.s.g, gun: is_shotgun(p), real, now, cand, side: [a, b, near.len() as f64] }))
     }).collect::<Res<Vec<_>>>()?.into_iter().flatten().collect();
-    for (title, ok) in [("22명 모두, 넓은 존", (|_| true) as fn(&Full) -> bool), ("  샷건", |q| q.gun), ("  센터 밑", |q| !q.gun)] {
+    if all { // N62의 ⓪
+        let mut by: BTreeMap<i64, [f64; 3]> = BTreeMap::new();
+        for q in &sim { let e = by.entry(q.g).or_default(); for (x, y) in e.iter_mut().zip(q.side) { *x += y; } }
+        let stat = |g: &[i64]| { let s = g.iter().filter_map(|g| by.get(g)).fold([0.0; 3], |s, x| [s[0] + x[0], s[1] + x[1], s[2] + x[2]]); vec![s[0] / s[2], s[1] / s[2], (s[1] - s[0]) / s[2]] };
+        let (v, c) = (stat(games), boot(games, stat));
+        println!("{name}: 1선 수비수의 1.0초의 좌우 자리의 오차 지금 {}, 후보 {}, 차 {} ({})", f3(v[0]), f3(v[1]), f3(v[2]), ci(c[2], 1.0));
+    }
+    for (title, ok) in [("22명 모두", (|_| true) as fn(&Full) -> bool), ("  샷건", |q| q.gun), ("  센터 밑", |q| !q.gun)] {
         let set: Vec<&Full> = sim.iter().filter(|q| ok(q)).collect();
         let mut by: BTreeMap<i64, Vec<&Full>> = BTreeMap::new();
         for q in &set { by.entry(q.g).or_default().push(q); }
@@ -300,21 +314,20 @@ fn full(lab: &Lab, cand: &SchemeRule) -> Res<()> {
         };
         let text = |k: fn(&Full) -> &Out| { let c: Vec<f64> = set.iter().flat_map(|q| k(q).cross.clone()).collect();
             format!("{}야드, 0야드 이하 {}%, 5야드 넘게 바깥 {}%", f2(mean(&set.iter().map(|q| k(q).gain).collect::<Vec<_>>())), to_fixed(100.0 * mean(&set.iter().map(|q| k(q).loss).collect::<Vec<_>>()), 1), to_fixed(100.0 * c.iter().filter(|x| **x > 5.0).count() as f64 / c.len() as f64, 1)) };
-        let games: Vec<i64> = lab.games.clone();
-        let (v, c) = (stat(&games), boot(&games, stat));
-        println!("{title} 런 {}. 실제 {} / 지금 {} / 후보 {}\n  후보 − 지금 {}야드 ({}), {}%p ({}). 실제와의 차가 커진 양 {}야드 ({}, 문턱 0.2), {}%p ({}, 문턱 2)", set.len(), text(|q| &q.real), text(|q| &q.now), text(|q| &q.cand),
+        let (v, c) = (stat(games), boot(games, stat));
+        println!("{title}{} 런 {}. 실제 {} / 지금 {} / 후보 {}\n  후보 − 지금 {}야드 ({}), {}%p ({}). 실제와의 차가 커진 양 {}야드 ({}, 문턱 0.2), {}%p ({}, 문턱 2)", if title.starts_with("22") { format!(", {name}") } else { String::new() }, set.len(), text(|q| &q.real), text(|q| &q.now), text(|q| &q.cand),
             f2(v[0]), ci(c[0], 1.0), to_fixed(100.0 * v[2], 1), ci(c[2], 100.0), f2(v[1]), ci(c[1], 1.0), to_fixed(100.0 * v[3], 1), ci(c[3], 100.0));
     }
     Ok(())
 }
 
 /// Outside Zone의 칸마다 R3의 자. 같은 대형과 수비의 Inside Zone과 견준다. 시드 200.
-fn cells(cand: &SchemeRule) -> Res<()> {
+fn cells(cand: &Rules) -> Res<()> {
     const N: usize = 200;
     let limits = load_limits();
     let by = |n: &str| CONCEPTS.iter().find(|c| c.name == n).unwrap();
-    for (name, sr) in [("지금", &DEFAULT_SCHEME_RULE), ("후보", cand)] {
-        let e = rule_engine(RuleEngineOptions { scheme_rule: *sr, ..Default::default() });
+    for (name, (rule, sr)) in [("지금", &NOW), ("후보", cand)] {
+        let e = rule_engine(RuleEngineOptions { run_rule: rule.clone(), scheme_rule: *sr, ..Default::default() });
         let mut rows = vec![];
         for f in FORMATIONS { for spec in DEFENSE_BUNDLE_V2.iter().filter(|d| !d.held_out) {
             let side = |n: &str| -> Res<Vec<f64>> {
@@ -337,14 +350,28 @@ pub fn main(argv: &[String]) -> Res<()> {
     let has = |n: &str| args::has(argv, n);
     let over = reach_arg(argv)?;
     let cand = args::over(&DEFAULT_SCHEME_RULE, &over)?;
+    let both: Rules = (args::over(&DEFAULT_RUN_RULE, &rule_overrides(argv)?)?, cand);
     let given = || if over.as_object().is_none_or(|o| o.is_empty()) { Err("--reach나 --wide-zone으로 후보 하나를 준다".to_string()) } else { Ok(()) };
-    if has("--cells") { given()?; return cells(&cand); }
+    if has("--all") { // N62의 ⓪과 ④: 표시가 있는 런 모두와 넓은 존
+        let held = has("--held");
+        let (raw, _) = aligned(load_run_plays(Split::Game)?);
+        let wide = wide_zone_flow(raw.iter().filter(|p| !p.held_out));
+        let half: Vec<LabPlay> = raw.into_iter().filter(|p| p.held_out == held && p.lab.scheme.is_some() && line_of(p).len() == 5).collect();
+        let mut games: Vec<i64> = half.iter().map(|p| p.s.g).collect();
+        games.sort_unstable();
+        games.dedup();
+        println!("{}", if held { "남긴 절반" } else { "맞추는 절반" });
+        full(&half, wide, &games, &both, true, "표시가 있는 런 모두")?;
+        let oz: Vec<LabPlay> = half.into_iter().filter(|p| group_of(p, wide) == SchemeGroup::ZoneWide).collect();
+        return full(&oz, wide, &games, &both, false, "넓은 존");
+    }
+    if has("--cells") { given()?; return cells(&both); }
     if has("--front") && !has("--held") {
         let (all, _) = aligned(load_run_plays(Split::Game)?);
         let half: Vec<LabPlay> = all.into_iter().filter(|p| !p.held_out && p.lab.scheme.is_some()).collect();
         let wide = wide_zone_flow(half.iter());
         if has("--mirror") { mirror(&half, wide); return Ok(()); }
-        return front(&half, wide, &cand);
+        return front(&half, wide, &both);
     }
     let held = has("--held");
     if has("--fit") && held { return Err("고르기는 맞추는 절반에서만".into()); }
@@ -353,5 +380,5 @@ pub fn main(argv: &[String]) -> Res<()> {
     if has("--fit") { fit(&lab); return Ok(()); }
     if has("--look") && !held { look(&lab, &cand); return Ok(()); }
     compare(&lab, if held { "남긴 절반" } else { "맞추는 절반" }, &lab.rows(&DEFAULT_SCHEME_RULE), &lab.rows(&cand));
-    full(&lab, &cand)
+    full(&lab.oz, lab.wide, &lab.games, &both, false, "넓은 존")
 }

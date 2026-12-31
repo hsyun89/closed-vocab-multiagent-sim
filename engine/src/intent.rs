@@ -24,8 +24,14 @@ pub struct IntentOptions {
     pub old_back: bool,
     /// --r10-one: R10을 2026-12-30까지의 방식(그린 그대로의 그림 한 장 × 시드 1,000)으로 판정한다
     pub r10_one: bool,
+    /// N63: 패스 시험의 공격과 수비를 모두 ±0.1야드 다시 그린 그림의 번호 (없으면 그린 그대로). 뒤집은 작전을 견주는 시험에는 쓰지 않는다
+    pub drawing: Option<u32>,
+    /// N63: 패스 시험의 공을 필드 가운데에서 오른쪽으로 옮기는 거리(야드)
+    pub ball_dx: f64,
 }
-impl Default for IntentOptions { fn default() -> Self { IntentOptions { seed_base: 7919.0, old_back: false, r10_one: false } } }
+impl Default for IntentOptions { fn default() -> Self { IntentOptions { seed_base: 7919.0, old_back: false, r10_one: false, drawing: None, ball_dx: 0.0 } } }
+/// drawing과 ball_dx를 읽을 수 있는 시험 (타깃의 몫만 보는 것).
+pub const DRAWN_TESTS: [&str; 6] = ["P1", "P2", "P3", "P4", "P5", "P6"];
 
 /// examples/의 작전.
 pub fn example(name: &str, old_back: bool) -> Res<Play> {
@@ -188,7 +194,10 @@ impl<'e> Bench<'e> {
         let key = key(play, defense);
         if let Some(r) = self.pass_cache.borrow().get(&key) { return Ok(r.clone()); }
         let (engine, base) = (self.engine, self.opt.seed_base);
-        let out: Vec<PassPlayResult> = (0..N_PASS).into_par_iter().map(|k| engine.pass_play(play, defense, &ctx(), Some(base + k as f64))).collect::<Res<_>>()?;
+        let drawn = self.opt.drawing.map(|d| redraw_pair(play, defense, (d as f64 + 1.0) * 7368787.0 + 63.0)).transpose()?;
+        let (play, defense) = drawn.as_ref().map_or((play, defense), |(a, b)| (a, b));
+        let ctx = PlayContext::new(FieldSetup { ball_x: SETUP.ball_x + self.opt.ball_dx, ..SETUP }, &LIMITS);
+        let out: Vec<PassPlayResult> = (0..N_PASS).into_par_iter().map(|k| engine.pass_play(play, defense, &ctx, Some(base + k as f64))).collect::<Res<_>>()?;
         Ok(self.pass_cache.borrow_mut().entry(key).or_insert(out.into()).clone())
     }
     /// 라인 다섯 명이 1.0초 뒤까지 오른쪽으로 간 거리의 평균 (LT~RT).

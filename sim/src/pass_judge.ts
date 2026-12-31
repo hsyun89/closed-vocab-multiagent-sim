@@ -1,5 +1,5 @@
 // 여러 엔진을 같은 드롭백에서 돌려 실제와의 차를 견준다 (N41의 판정). T1, T3~T7, T9의 차를 문턱으로 나눈 값의 평균과, 야드의 차의 부트스트랩.
-// 사용법: node src/pass_judge.ts --data=<data/derived의 파일 이름들, 쉼표로> --engine=n39|q0|r|'{"readDelay":...}' [--seeds=1,2,3,4] [--fit21] [--route-to=arrive] [--step=1] [--order=break|random|deep] --out=<저장소 밖의 파일>
+// 사용법: node src/pass_judge.ts --data=<data/derived의 파일 이름들, 쉼표로> --engine=n39|q0|r|'{"readDelay":...}' [--seeds=1,2,3,4] [--fit21 | --held21] [--route-to=arrive] [--step=1] [--order=break|random|deep] --out=<저장소 밖의 파일>
 //         node src/pass_judge.ts --compare=<파일들>     위의 결과 파일을 견준다 (첫 파일이 기준선)
 //         node src/pass_judge.ts --depth=<K 꺾는 시각,K 아무렇게나,다른 엔진의 둘,...> --data=… --route-to=arrive     지역과 대인에서 깊이 던지는 몫의 차 (N48의 C)
 //         node src/pass_judge.ts --conditions=<N39의 결과,다른 결과들> --data=<그 파일을 만든 자료> --route-to=arrive     N43의 조건 (가)(나)(다)와 경기를 다시 뽑은 1,000번 (N46). --versus=<그 차례의 번호>면 N47의 (라)(마)도
@@ -65,7 +65,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/pass_judge.ts")) {
       console.log(`${r.name}\n  (가) 성공률의 차 ${pct(O[k].done)}%p (절반 ${pct(O[0].done / 2)}), 야드의 차 ${O[k].yards.toFixed(2)} (절반 ${(O[0].yards / 2).toFixed(2)}) ${half(O[k], O[0]) ? "채움" : "못 채움"}, 다시 뽑기 둘 다 ${pct(share((b) => half(B[k][b], B[0][b])))}% (성공률 ${pct(share((b) => B[k][b].done < B[0][b].done / 2))}, 야드 ${pct(share((b) => B[k][b].yards < B[0][b].yards / 2))})\n  (나) 10~20야드의 성공률 ${pct(mid)} (실제 ${pct(rate(real))})\n  (다) 일곱의 평균 ${O[k].seven.toFixed(3)} (N39 ${O[0].seven.toFixed(3)}), 다시 뽑기 ${pct(share((b) => B[k][b].seven < B[0][b].seven))}%${vs === undefined || vs === k ? "" : `\n  (라) 대인 수비의 성공률의 차 ${pct(man[k](one).done)}%p (견주는 것 ${pct(man[vs](one).done)}), 다시 뽑기 ${pct(share((b) => MB[k][b] < MB[vs][b]))}%\n  (마) 일곱의 평균 ${O[k].seven.toFixed(3)} (견주는 것 ${O[vs].seven.toFixed(3)}), 다시 뽑기 ${pct(share((b) => B[k][b].seven < B[vs][b].seven))}%`}`); });
   } else {
     const seeds = (arg("seeds") ?? "1,2,3,4").split(",").map(Number), step = +(arg("step") ?? 1), name = arg("engine")!;
-    const cases = arg("data")!.split(",").flatMap((f) => { const a = loadDropbacks(routeArg(arg("route-to")), `data/derived/${f}.json`); return a.cases.filter((_, i) => !process.argv.includes("--fit21") || !a.held[i]); }).filter((_, i) => i % step === 0);
+    const cases = arg("data")!.split(",").flatMap((f) => { const a = loadDropbacks(routeArg(arg("route-to")), `data/derived/${f}.json`); return a.cases.filter((_, i) => (!process.argv.includes("--fit21") || !a.held[i]) && (!process.argv.includes("--held21") || a.held[i])); }).filter((_, i) => i % step === 0);
     const r = check(cases, seeds, (arg("order") ?? "break") as ReadOrder, engineOf(name)); // --order=random이면 읽기의 순서를 아무렇게나 (N48)
     writeFileSync(arg("out")!, JSON.stringify({ name, seeds, real: r.real, sim: r.sim, err: r.err, plays: cases.map((c) => ({ g: c.real.g, p: c.real.p, type: c.real.type, cov: c.real.cov })) } satisfies Saved));
   }

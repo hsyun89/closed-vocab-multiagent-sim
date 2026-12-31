@@ -1,6 +1,7 @@
 //! 의도 시험의 명령줄 (intent.ts). 사용법: intent [--md] [--only=P,Y1] [--write] [--out=파일]와 예전 엔진과 후보를 고르는 선택지.
 //!   --md: 문서에 붙일 표. --only: 이 글자로 시작하는 번호나 그 번호만. --write: params/intent_tests.json을 쓴다 (지금의 엔진으로 모두 돌릴 때만). --out: 같은 내용을 다른 파일에 쓴다.
 //!   --seed-base=100000: 같은 시험을 다른 시드 묶음으로 (기본 7919).
+//!   --drawings=60: 공격과 수비를 ±0.1야드 다시 그린 그림마다 시험을 돌려 통과한 그림의 수. --ball-dx=3.08: 공을 가운데에서 옮김. 둘은 P1~P6에만 (N63).
 //!   --pass=이름(passengine.rs), --pass-n39, --qb=…(qb.rs), --no-drop-kinds, --no-rollout, --shared, --kick…, --handoff=n21, --no-aim, --handoff-spread=…, --snap-spread=…, --gun-back=play_side, --r10-one과 run.rs의 rule_overrides가 읽는 것 모두.
 use football_engine::{args::*, dropkinds::drop_arg, engine::*, handoff::spread_arg, intent::*, js, passengine::{engine_of, n39_pass}, passplay::PassRules, qb::qb_arg, run::*, runplay::snap_arg, sim::root, types::Res};
 
@@ -26,10 +27,19 @@ fn print_rows(rows: &[TestResult], md: bool) {
 }
 fn run(argv: &[String]) -> Res<()> {
     let only: Option<Vec<&str>> = arg(argv, "only").map(|s| s.split(',').collect());
-    let seed_base = arg(argv, "seed-base").map(|s| s.parse::<f64>().map_err(|_| format!("--seed-base는 수: {s}"))).transpose()?; // 잡음을 볼 때
-    let opt = IntentOptions { old_back: has(argv, "--gun-back=play_side"), r10_one: has(argv, "--r10-one"), seed_base: seed_base.unwrap_or(IntentOptions::default().seed_base) };
+    let number = |n: &str| arg(argv, n).map(|s| s.parse::<f64>().map_err(|_| format!("--{n}는 수: {s}"))).transpose();
+    let seed_base = number("seed-base")?; // 잡음을 볼 때
+    let opt = IntentOptions { old_back: has(argv, "--gun-back=play_side"), r10_one: has(argv, "--r10-one"), seed_base: seed_base.unwrap_or(IntentOptions::default().seed_base), ball_dx: number("ball-dx")?.unwrap_or(0.0), drawing: None };
+    let drawings = number("drawings")?;
+    if (drawings.is_some() || opt.ball_dx != 0.0) && !only.as_ref().is_some_and(|o| o.iter().all(|x| DRAWN_TESTS.contains(x))) { return Err(format!("--drawings와 --ball-dx는 --only={} 가운데서만", DRAWN_TESTS.join(","))); }
     let (engine, write, md) = (engine_from(argv)?, has(argv, "--write"), has(argv, "--md"));
-    if write && (engine.is_some() || only.is_some() || opt.old_back || opt.r10_one || seed_base.is_some()) { return Err("--write는 다른 선택 없이 지금의 엔진으로 모두 돌릴 때만 쓴다".into()); }
+    if write && (engine.is_some() || only.is_some() || opt.old_back || opt.r10_one || seed_base.is_some() || drawings.is_some() || opt.ball_dx != 0.0) { return Err("--write는 다른 선택 없이 지금의 엔진으로 모두 돌릴 때만 쓴다".into()); }
+    if let Some(n) = drawings {
+        let (engine, only) = (engine.unwrap_or_default(), only.unwrap());
+        let all: Vec<Vec<TestResult>> = (0..n as u32).map(|d| Ok(run_all_tests(&engine, IntentOptions { drawing: Some(d), ..opt }, |id| only.contains(&id))?.intent)).collect::<Res<_>>()?;
+        for k in 0..only.len() { println!("{} 다시 그린 그림 {n}장 가운데 {}장 통과. 잰 값: {}", all[0][k].id, all.iter().filter(|r| r[k].pass).count(), all.iter().map(|r| r[k].measured.as_str()).collect::<Vec<_>>().join(" | ")); }
+        return Ok(());
+    }
     let r = run_all_tests(&engine.unwrap_or_default(), opt, |id| only.as_ref().is_none_or(|o| o.iter().any(|x| id == *x || (x.chars().count() == 1 && id.starts_with(x)))))?;
     let (passed, passed_x) = (n_passed(&r.intent), n_passed(&r.post_hoc));
     print_rows(&r.intent, md);
